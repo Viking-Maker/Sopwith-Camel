@@ -41,6 +41,8 @@ Reproduce Xbox Edge returning to browser controls after a screen change. Trace f
 
 ## C10 · Formation and opponent logic
 
+**In review on codex/c10-formation-ai.** See the [A14 integration contract and seeded results](FORMATION_AI.md). A13 and A14 retain control mapping and presentation ownership.
+
 Use a dedicated simulation branch. Generalize the current one-opponent encounter with stable aircraft, team, pilot and shooter IDs. Preserve the fixed tick, common physics, delayed perception, damage attribution and independent weapons. Add formation spacing, collision avoidance, leader loss, target assignment, engagement, regroup, disengage and return. Expose typed orders, observed contacts, role, target, outcomes and debug metrics to A14.
 
 **Acceptance.** Seed one-versus-one and two-versus-two tests. Include occlusion, crossfire, simultaneous loss, reassignment, ground avoidance, pause and repeatable restart. Measure frame cost and behavior. Preserve the original duel tuning. Document the API and a minimal integration example.

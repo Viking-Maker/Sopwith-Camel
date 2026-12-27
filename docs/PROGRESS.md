@@ -1,5 +1,9 @@
 # Project status
 
+## C10 · Codex review handoff
+
+[Formation AI](FORMATION_AI.md) on [codex/c10-formation-ai](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c10-formation-ai) starts at develop e6cca2e. The contract includes the replay seeds, measurements and limitations. Typecheck, lint, headless tests and production build passed. See the PR for browser evidence. No physical device check or deployment. A14 can integrate 2v2 after review and merge. A11 remains independent.
+
 ## Current handoff · December 27, 2026
 
 [Resume from the master plan](MASTER_PLAN.md) · [Next assignments](TASKS.md) · [Play Quick Dogfight](https://sopwith-camel.jgust74.workers.dev/flight/?mode=dogfight)

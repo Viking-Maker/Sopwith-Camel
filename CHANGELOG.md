@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- C10 adds the headless [formation and multi-aircraft simulation](docs/FORMATION_AI.md) for A14. Existing playable modes are unchanged.
+
 - Added the [project plan and recovery guide](docs/MASTER_PLAN.md) and reconciled task status through A10 and T01.
 - A10 added replayable Quick Dogfight and RFC combat reports. A08 and A09 introduced First Contact and component damage. The Safari 15 compatibility build and Xbox audio and sight refinements remain in place.
 
