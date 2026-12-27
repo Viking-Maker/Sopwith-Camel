@@ -91,7 +91,7 @@ test('live pad drives navigation and a stable report across reconnects', async (
   await expect(page.getByRole('button', { name: 'Copy Text' })).toBeFocused()
   await press(1)
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByText('900 × 500 CSS px')).toBeVisible()
+  await expect(page.getByText('900 × 500 CSS px', { exact: true })).toBeVisible()
 })
 
 test('live reports update until frozen and resume with the latest reading', async ({ page }) => {
