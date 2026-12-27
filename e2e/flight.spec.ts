@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import * as ts from 'typescript'
 import { expect, test } from '@playwright/test'
 
 test.use({ launchOptions: {
@@ -76,4 +78,17 @@ test.describe('touch ground start', () => {
     await expect(status).toHaveText('Parked', { timeout: 15000 })
     await expect(page.locator('#speed')).toHaveText('0')
   })
+})
+
+test('iPadOS 15 can parse class initialization in the production bundles', () => {
+  const assets = readdirSync('dist/assets').filter(name => name.endsWith('.js'))
+  expect(assets.length).toBeGreaterThan(0)
+  for (const name of assets) {
+    const source = readFileSync('dist/assets/' + name, 'utf8')
+    if (!source.includes('static')) continue
+    const tree = ts.createSourceFile(name, source, ts.ScriptTarget.Latest)
+    const hasStaticBlock = (node: ts.Node): boolean =>
+      ts.isClassStaticBlockDeclaration(node) || !!ts.forEachChild(node, hasStaticBlock)
+    expect(hasStaticBlock(tree), name + ' contains a class static block').toBe(false)
+  }
 })
