@@ -4,8 +4,8 @@
 
 - Approved all 18 design decisions and the working subtitle Knights of the Western Front.
 - Documented game design, architecture, cloud workflow, device matrix and agent handoffs.
-- Next assignment is [C01](TASKS.md). Phase 0 implementation is pending.
-- No game build, automated test results, connected deployment, generated audio or physical-device benchmarks yet.
+- C01 on `codex/cloud-bootstrap` targets `develop`. Clean install, typecheck, lint, three unit tests, production build and two controller-free Chromium startup tests passed in the cloud workspace.
+- Next is C02, the diagnostics contract. Pages deployment and physical device checks remain pending.
 
 ## Handoff
 

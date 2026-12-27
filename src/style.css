@@ -1,0 +1,42 @@
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 35%, #414c39, #1a231e 85%);
+  color: #fff4db;
+  text-align: center;
+}
+
+main {
+  width: 92%;
+  padding-block: 6vh;
+  border-block: 4px double #bb9d63;
+}
+
+svg {
+  width: min(36vw, 34vh, 20rem);
+  color: #e1bc78;
+}
+
+h1 {
+  margin: 2vh 0 1vh;
+  font: bold min(10vw, 16vh, 9rem)/1 Georgia, serif;
+  letter-spacing: -0.035em;
+  text-shadow: 0 4px #151d18;
+}
+
+p {
+  margin: 0;
+  color: #ecc886;
+  font: bold clamp(0.8rem, 2vw, 1.6rem)/1.6 Georgia, serif;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+footer {
+  margin: 7vh auto 0;
+  width: fit-content;
+  font: clamp(0.875rem, 1.4vw, 1.25rem)/1.6 monospace;
+}
