@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A11 added the first-person Sopwith Camel cockpit view, live working analog mahogany instrument panel (ASI, Altimeter, Tachometer, Oil Pressure, Compass), ballistically aligned physical RFC ring-and-bead gunsight atop the Aldis tube, Xbox `Y` / keyboard `V` / touch / pause camera toggling with local persistence, and `docs/COCKPIT_VIEW.md`.
 - Added the [project plan and recovery guide](docs/MASTER_PLAN.md) and reconciled task status through A10 and T01.
 - A10 added replayable Quick Dogfight and RFC combat reports. A08 and A09 introduced First Contact and component damage. The Safari 15 compatibility build and Xbox audio and sight refinements remain in place.
 

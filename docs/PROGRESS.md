@@ -21,6 +21,8 @@ The latest gameplay milestone is A10. The owner confirmed deployment and supplie
 
 The following entries describe the state at each handoff. Earlier pending tests and proposed follow-ups are superseded by the current handoff and device matrix.
 
+**December 27, 2026 · A11 (PR pending).** Implemented on `antigravity/a11-cockpit-view` from `e6cca2e`: first-person Sopwith Camel cockpit camera (`src/flight/camera.ts`), live 5-gauge mahogany instrument panel (`src/aircraft/textures.ts`), ballistically aligned physical RFC ring-and-bead gunsight (`src/aircraft/sopwith-camel.ts`), Xbox `Y` / keyboard `V` / touch / pause toggling with local persistence, and [Cockpit View](COCKPIT_VIEW.md) with 8 Chromium screenshots. Physical Xbox Series X Edge, Android Chrome, and iPad mini 4 Safari 15 verification remain pending.
+
 **December 27, 2026 · T01.** The owner narrowed hardware verification to Xbox Series X, Android phone and iPad mini 4 after testing First Contact. Use the [device matrix](TESTING.md#physical-device-matrix) for future work. See [Decision 18](DECISIONS.md#revisions).
 
 C08 on `codex/c08-gunnery-core` adds [arcade gunnery](GUNNERY.md); A07 on `antigravity/a07-first-shots` integrates it into playable Free Flight with [First Shots and Target Practice](FIRST_SHOTS.md).
