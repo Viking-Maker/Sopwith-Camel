@@ -18,6 +18,8 @@ function revision() {
 export default defineConfig({
   define: { __BUILD_ID__: JSON.stringify(buildId(pkg.version, revision())) },
   build: {
+    // iPad mini 4 runs iPadOS 15. Lower class static blocks in Three.js too.
+    target: ['es2021', 'safari15'],
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
