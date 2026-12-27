@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { buildId } from './src/build-id.ts'
 import pkg from './package.json' with { type: 'json' }
@@ -16,4 +17,12 @@ function revision() {
 
 export default defineConfig({
   define: { __BUILD_ID__: JSON.stringify(buildId(pkg.version, revision())) },
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        diagnostics: fileURLToPath(new URL('./diagnostics/index.html', import.meta.url)),
+      },
+    },
+  },
 })
