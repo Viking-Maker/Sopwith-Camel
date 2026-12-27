@@ -35,7 +35,10 @@ function start() {
     practiceEnabled: initialPractice,
   })
   view.attachPracticeRange(gunnery.practiceTargets)
+  // Keep the flight soundtrack behind the guns at every master volume.
+  const musicLevel = 0.4
   const gunAudio = createGunAudio(input('volume').valueAsNumber)
+  music.setVolume(input('volume').valueAsNumber * musicLevel)
 
   input('practice').checked = initialPractice
   element('modeSubtitle').textContent = initialPractice ? 'Target Practice' : 'Free Flight'
@@ -151,7 +154,7 @@ function start() {
   }
   input('volume').oninput = () => {
     const vol = input('volume').valueAsNumber
-    music.setVolume(vol)
+    music.setVolume(vol * musicLevel)
     gunAudio.setVolume(vol)
   }
   input('music').onchange = () => { element('message').textContent = '' }
@@ -240,7 +243,6 @@ function start() {
       reticle.style.top = `${sight.y.toFixed(2)}%`
     }
     const g = gunnery.getHudSnapshot()
-    reticle.dataset.hit = g.killConfirm > 0 ? 'kill' : g.hitConfirm > 0 ? 'hit' : ''
     reticle.dataset.overheat = g.overheated ? 'true' : 'false'
   }
 
