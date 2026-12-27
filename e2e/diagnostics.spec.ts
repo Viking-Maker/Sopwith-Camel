@@ -99,6 +99,7 @@ for (const viewport of [
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     for (const fixture of ['connected', 'disconnected', 'missingWebGL', 'unsupported', 'error']) {
       await page.goto(`/diagnostics/?fixture=${fixture}`)
+      await expect(page.locator('.diagnostics-app')).toBeVisible()
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
