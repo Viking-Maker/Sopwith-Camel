@@ -5,7 +5,9 @@
 
 Chase a rival through the clouds, nurse a damaged fighter home and land to take another aircraft up. If your pilot is lost, a recruit takes over in the same squadron. The front remembers what happened.
 
-**Phase 0** — Select **Open diagnostics** from the home screen or visit `/diagnostics/` to test your browser and controller. Press a controller button to make it visible to the browser. Use the D-pad or left stick to move, A to select, B to close the report and the right stick to scroll. Audio and fullscreen may require a tap. Gameplay is pending.
+**[Free Flight](docs/FREE_FLIGHT.md)** starts airborne above Vert Galant. Choose Free Flight on the home screen and press A, Enter or tap to fly.
+
+**Hardware checks** — Select **Open diagnostics** from the home screen or visit `/diagnostics/` to test your browser and controller. Press a controller button to make it visible to the browser. Use the D-pad or left stick to move, A to select, B to close the report and the right stick to scroll. Audio and fullscreen may require a tap.
 
 ## Start here
 

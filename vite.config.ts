@@ -21,6 +21,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        flight: fileURLToPath(new URL('./flight/index.html', import.meta.url)),
         diagnostics: fileURLToPath(new URL('./diagnostics/index.html', import.meta.url)),
         hangar: fileURLToPath(new URL('./hangar/index.html', import.meta.url)),
         world: fileURLToPath(new URL('./world/index.html', import.meta.url)),

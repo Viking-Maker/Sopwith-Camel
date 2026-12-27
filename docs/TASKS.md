@@ -1,5 +1,7 @@
 # Phase 0 work queue
 
+Phase 1 follow-up C06 integrates the merged A03, A04 and C05 work. [Free Flight](FREE_FLIGHT.md) is in review. Ground handling remains separate.
+
 **C01, C02, A01 and C03 merged into develop.** C04 integration is in review. [Pages setup](DEPLOYMENT.md) needs an authorized account before the T01 device pass.
 
 | ID | Owner | Depends on | Deliverable and acceptance |

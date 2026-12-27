@@ -1,5 +1,25 @@
 # Controller and HUD
 
+## Playable Free Flight controls
+
+| Action | Standard Xbox mapping | Keyboard |
+| --- | --- | --- |
+| Start, resume or restart after impact | A | Enter or Space |
+| Bank and turn | Left stick horizontal | Left / Right |
+| Nose down / up | Left stick forward / back | Up / Down |
+| Free look | Right stick | WASD |
+| Less / more throttle | LB / RB | Q / E |
+| Boost while held, up to 3 seconds | A after release | Space |
+| Toggle leveling | Left stick click | L |
+| Hold rear view | Right stick click | R |
+| Cycle chase distance | D-pad up | C |
+| Pause | Menu, View or B | Escape or P |
+| Music on / off | Pause settings | M |
+
+Tap to start, drag to steer and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. The [flight guide](FREE_FLIGHT.md) includes quality settings and screenshots.
+
+## Planned game controls
+
 Use a shared action map. Support every screen from startup through restart with an Xbox controller. Detect reserved buttons and provide an alternate pause binding. Pause on disconnect and require deliberate resume.
 
 | Input | Flight action |
