@@ -5,7 +5,7 @@
 - Approved all 18 design decisions and the working subtitle Knights of the Western Front.
 - Documented game design, architecture, cloud workflow, device matrix and agent handoffs.
 - C01 on `codex/cloud-bootstrap` targets `develop`. Clean install, typecheck, lint, three unit tests, production build and two controller-free Chromium startup tests passed in the cloud workspace.
-- Next is C02, the diagnostics contract. Pages deployment and physical device checks remain pending.
+- C02 on `codex/diagnostics-contract` adds the [snapshot and fixtures](DIAGNOSTICS.md). After integration, A01 and C03 can proceed independently. Pages deployment and physical device checks remain pending.
 
 ## Handoff
 
