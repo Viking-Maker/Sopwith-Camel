@@ -1,5 +1,26 @@
 # Project status
 
+## Current handoff · December 27, 2026
+
+[Resume from the master plan](MASTER_PLAN.md) · [Next assignments](TASKS.md) · [Play Quick Dogfight](https://sopwith-camel.jgust74.workers.dev/flight/?mode=dogfight)
+
+The latest gameplay milestone is A10. The owner confirmed deployment and supplied a victory report. The device scope change followed it. Starting reference for this planning update is [bbf1547](https://github.com/Viking-Maker/Sopwith-Camel/commit/bbf1547f7b850ee1bd7f184afc740387dcf016e9). Check current develop and open PRs before resuming. The owner requested the A11 prompt. Check whether work has begun before assigning it. A12 and A13 follow.
+
+| Merged work | GitHub record |
+| --- | --- |
+| C01–C04, A01–A02 · scaffold and live diagnostics | [#1](https://github.com/Viking-Maker/Sopwith-Camel/pull/1) [#2](https://github.com/Viking-Maker/Sopwith-Camel/pull/2) [#3](https://github.com/Viking-Maker/Sopwith-Camel/pull/3) [#4](https://github.com/Viking-Maker/Sopwith-Camel/pull/4) [#5](https://github.com/Viking-Maker/Sopwith-Camel/pull/5) [#6](https://github.com/Viking-Maker/Sopwith-Camel/pull/6) |
+| C05 flight math, Worker setup, A03 Camel, A04 countryside and supplied music | [#7](https://github.com/Viking-Maker/Sopwith-Camel/pull/7) [#8](https://github.com/Viking-Maker/Sopwith-Camel/pull/8) [#9](https://github.com/Viking-Maker/Sopwith-Camel/pull/9) [#10](https://github.com/Viking-Maker/Sopwith-Camel/pull/10) [#11](https://github.com/Viking-Maker/Sopwith-Camel/pull/11) |
+| C06 Free Flight, C07 landing, A05 airfield menu | [#12](https://github.com/Viking-Maker/Sopwith-Camel/pull/12) [#13](https://github.com/Viking-Maker/Sopwith-Camel/pull/13) [#14](https://github.com/Viking-Maker/Sopwith-Camel/pull/14) |
+| C08 gunnery, A06 Dr.I, C09 pilot AI, A07 First Shots | [#15](https://github.com/Viking-Maker/Sopwith-Camel/pull/15) [#16](https://github.com/Viking-Maker/Sopwith-Camel/pull/16) [#17](https://github.com/Viking-Maker/Sopwith-Camel/pull/17) [#18](https://github.com/Viking-Maker/Sopwith-Camel/pull/18) |
+| Safari 15 startup fix, A08 First Contact, Xbox sound and sight, A09 damage | [#19](https://github.com/Viking-Maker/Sopwith-Camel/pull/19) [#20](https://github.com/Viking-Maker/Sopwith-Camel/pull/20) [#21](https://github.com/Viking-Maker/Sopwith-Camel/pull/21) [#22](https://github.com/Viking-Maker/Sopwith-Camel/pull/22) |
+| A10 Quick Dogfight including post-crash timing fix, T01 three-device scope | [#23](https://github.com/Viking-Maker/Sopwith-Camel/pull/23) [#24](https://github.com/Viking-Maker/Sopwith-Camel/pull/24) |
+
+**Current evidence.** [Quick Dogfight](QUICK_DOGFIGHT.md) adds briefing, difficulty, combat observation, one-shot result and replay. Preserve the post-crash timing fix in ec9f056. The [T01 integration run](https://github.com/Viking-Maker/Sopwith-Camel/actions/runs/52181124868) passed. See [device notes](TESTING.md#physical-device-matrix) for the owner's separate playtests. Remaining feedback includes missing enemy condition in reports, the visible enemy diamond, Xbox browser control transitions and unrealistic distant impact audio. See [Tasks](TASKS.md) for when to address each.
+
+## Historical implementation notes
+
+The following entries describe the state at each handoff. Earlier pending tests and proposed follow-ups are superseded by the current handoff and device matrix.
+
 **December 27, 2026 · T01.** The owner narrowed hardware verification to Xbox Series X, Android phone and iPad mini 4 after testing First Contact. Use the [device matrix](TESTING.md#physical-device-matrix) for future work. See [Decision 18](DECISIONS.md#revisions).
 
 C08 on `codex/c08-gunnery-core` adds [arcade gunnery](GUNNERY.md); A07 on `antigravity/a07-first-shots` integrates it into playable Free Flight with [First Shots and Target Practice](FIRST_SHOTS.md).

@@ -24,9 +24,11 @@ These three device and browser combinations define the required hardware checks 
 
 | Device | Browser | Initial focus | Result |
 | --- | --- | --- | --- |
-| Xbox Series X | Edge | Game controls, reserved buttons, viewport | Pending |
-| Android phone | Chrome | Bluetooth input, orientation, resume | Pending |
-| iPad mini 4 | Safari 15 | Audio unlock, controller recovery, safe margins | Pending |
+| Xbox Series X | Edge | Game controls, reserved buttons, viewport | Owner confirmed First Contact and controls. Recheck browser input mode after page changes |
+| Android phone | Chrome | Bluetooth input, orientation, resume | Owner reported smooth flight. Recheck Bluetooth and resume |
+| iPad mini 4 | Safari 15 | Audio unlock, controller recovery, safe margins | Owner confirmed startup on iPadOS 15.8.8 after #19 and enjoyed A09 balance |
+
+These are owner observations on earlier builds. Record build-specific results again during beta. Diagnostic FPS alone does not measure busy gameplay.
 
 ## First preview run
 
@@ -38,7 +40,7 @@ These three device and browser combinations define the required hardware checks 
 
 ## Regression scenarios
 
-- Holding X selects a weapon without firing. Holding Y issues an order without changing target. Disconnecting clears inputs.
+- Once the action map is settled, holding a weapon or order control must not trigger its tap action. Disconnecting clears inputs.
 - Replaying a fixed flight trace at different frame rates produces equivalent positions within documented tolerance.
 - A low pass, moving touchdown or enemy field never services the player. A stopped friendly landing does. Two pilots cannot take the same aircraft.
 - Skipped travel stops at threats. Clouds conceal targets equally across presets. A critical sortie affects control more than a patrol.

@@ -1,5 +1,7 @@
 # Delivery roadmap
 
+See the [master plan](MASTER_PLAN.md) for the complete delivery sequence and [task queue](TASKS.md) for next assignments. A10 delivered the first Quick Dogfight ahead of phase 3. The versions below describe scope rather than the current package number.
+
 Each milestone should leave a testable build. Versions indicate sequence, not promised dates.
 
 | Phase | Version | Scope | Exit test |

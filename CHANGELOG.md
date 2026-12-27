@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the [project plan and recovery guide](docs/MASTER_PLAN.md) and reconciled task status through A10 and T01.
+- A10 added replayable Quick Dogfight and RFC combat reports. A08 and A09 introduced First Contact and component damage. The Safari 15 compatibility build and Xbox audio and sight refinements remain in place.
+
 - T01 removed Fire TV from required platform support and release testing. Xbox, Android and iPad remain in scope.
 
 - A07 integrated C08 machine gun combat into Free Flight (`src/flight/gunnery.ts`), added pooled 4-draw-call muzzle flashes/tracers/puffs/debris (`src/flight/gun-effects.ts`), procedural Web Audio twin-Vickers SFX (`src/audio/gun-sfx.ts`), projected WWI circular gunsight with hit confirmation and compact gun temperature/overheat HUD, Xbox `RT` / keyboard `F` / multi-touch `FIRE` controls, and the optional five-balloon Vert Galant Target Practice range (`/flight/?start=air&practice=1`).
