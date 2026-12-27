@@ -41,9 +41,16 @@ footer {
   font: clamp(0.875rem, 1.4vw, 1.25rem)/1.6 monospace;
 }
 
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+  margin-top: 3.5vh;
+}
+
 main a {
   display: inline-block;
-  margin-top: 4vh;
   padding: 0.65em 1.4em;
   background: #ecc886;
   color: #1a231e;

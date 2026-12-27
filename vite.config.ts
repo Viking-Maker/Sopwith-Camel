@@ -22,6 +22,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         diagnostics: fileURLToPath(new URL('./diagnostics/index.html', import.meta.url)),
+        hangar: fileURLToPath(new URL('./hangar/index.html', import.meta.url)),
       },
     },
   },
