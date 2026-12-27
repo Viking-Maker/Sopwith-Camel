@@ -23,6 +23,7 @@ test('main menu renders all required navigation, Free Flight submenu, Credits, a
   await expect(page.getByText('Knights of the Western Front')).toBeVisible()
 
   // Primary navigation
+  await expect(page.getByRole('link', { name: /Quick Dogfight/i })).toHaveAttribute('href', '/flight/?mode=dogfight')
   await expect(page.getByRole('button', { name: /Free Flight/i })).toBeVisible()
   await expect(page.getByRole('link', { name: /Aircraft Hangar/i })).toHaveAttribute('href', '/hangar/')
   await expect(page.getByRole('link', { name: /Explore Battlefield/i })).toHaveAttribute('href', '/world/')
@@ -33,7 +34,7 @@ test('main menu renders all required navigation, Free Flight submenu, Credits, a
   await expect(page.getByRole('button', { name: 'Credits' })).toBeVisible()
 
   // No unimplemented dead buttons
-  for (const label of ['Campaign', 'Quick Dogfight', 'Survival', 'Flight School']) {
+  for (const label of ['Campaign', 'Survival', 'Flight School']) {
     await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0)
   }
 
@@ -130,7 +131,12 @@ test('Xbox controller D-pad moves focus, A opens Free Flight submenu, B returns'
   await page.goto('/')
   // Wait for neutral arming
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await expect(page.getByRole('link', { name: /Quick Dogfight/i })).toBeFocused()
+
+  // D-pad down moves focus to Free Flight
+  await setPad(13)
   await expect(page.getByRole('button', { name: /Free Flight/i })).toBeFocused()
+  await setPad(-1)
 
   // D-pad down moves focus to Aircraft Hangar
   await setPad(13)

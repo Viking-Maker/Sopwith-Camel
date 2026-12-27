@@ -697,6 +697,17 @@ body {
   }
 }
 
+/* Keep all five primary actions and the build status visible on short screens. */
+@media (max-height: 400px) {
+  .brand-insignia {
+    display: none;
+  }
+
+  .menu-column {
+    gap: 0.3rem;
+  }
+}
+
 /* Large TV display scaling with generous overscan-safe margins */
 @media (min-width: 1600px) and (min-height: 900px) {
   :root {

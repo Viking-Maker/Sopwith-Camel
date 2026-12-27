@@ -1,0 +1,597 @@
+/* Quick Dogfight — WWI RFC Preflight Order, Observation Banner & Aged Paper Combat Report */
+
+.dogfight-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(3vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(3vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  background: radial-gradient(circle at center, rgba(16, 24, 22, 0.34), rgba(10, 16, 15, 0.78));
+  pointer-events: auto;
+  overflow-y: auto;
+}
+
+.dogfight-overlay[hidden] {
+  display: none;
+}
+
+/* Shared aged RFC paper surface */
+.rfc-sheet {
+  position: relative;
+  width: min(92vw, 44rem);
+  max-height: 92vh;
+  overflow-y: auto;
+  color: #261e15;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.35) 0%, transparent 48%, rgba(120, 94, 58, 0.1) 50%, transparent 52%, rgba(92, 68, 38, 0.14) 100%),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.025) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top left, #f5ebd2 0%, #ead8b1 58%, #dcc291 100%);
+  border: 2px solid #594732;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.58),
+    inset 0 0 0 5px #f0e2c0,
+    inset 0 0 0 6.5px rgba(89, 71, 50, 0.55),
+    inset 0 0 42px rgba(104, 78, 42, 0.22);
+  padding: clamp(1rem, 2.8vw, 2rem) clamp(1.1rem, 3.2vw, 2.4rem);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* Slight worn corner shadow accent */
+.rfc-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 92% 10%, rgba(130, 95, 52, 0.16), transparent 36%),
+              radial-gradient(circle at 6% 94%, rgba(110, 80, 44, 0.14), transparent 34%);
+}
+
+/* Header block */
+.rfc-letterhead {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  border-bottom: 2px solid #3c3022;
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.rfc-letterhead-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.rfc-kicker {
+  font: 700 0.68em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #6b5336;
+}
+
+.rfc-title {
+  margin: 0;
+  font: 700 clamp(1.25rem, 2.6vw, 1.95rem)/1.1 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.rfc-meta-right {
+  text-align: right;
+  font: 700 0.66em/1.35 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: #5b4832;
+  white-space: nowrap;
+}
+
+.rfc-roundel {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(#a62f23 0 26%, #f5ebd2 27% 50%, #1d3c5c 51% 100%);
+  border: 2px solid #3c3022;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.28);
+}
+
+/* Military ink stamp */
+.rfc-stamp {
+  position: relative;
+  display: inline-block;
+  transform: rotate(-6deg);
+  padding: 0.34em 0.78em;
+  border: 3px double #9e2a22;
+  border-radius: 4px;
+  color: #9e2a22;
+  font: 900 clamp(0.76rem, 1.3vw, 0.98rem)/1.1 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(158, 42, 34, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(158, 42, 34, 0.25);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.rfc-stamp[data-outcome="victory"] {
+  border-color: #8f231b;
+  color: #8f231b;
+  background: rgba(143, 35, 27, 0.07);
+}
+
+.rfc-stamp[data-outcome="defeat"] {
+  border-color: #3a3028;
+  color: #3a3028;
+  background: rgba(58, 48, 40, 0.08);
+}
+
+.rfc-stamp[data-outcome="draw"] {
+  border-color: #384e3d;
+  color: #384e3d;
+  background: rgba(56, 78, 61, 0.07);
+}
+
+/* Preflight body */
+.preflight-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.88em;
+}
+
+.preflight-orders {
+  border-left: 3px solid #8c6e46;
+  padding: 0.25rem 0 0.25rem 0.75rem;
+}
+
+.preflight-label {
+  display: block;
+  font: 700 0.68em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b5336;
+  margin-bottom: 0.18rem;
+}
+
+.preflight-value {
+  font-weight: 700;
+  color: #211911;
+}
+
+.preflight-sub {
+  display: block;
+  margin-top: 0.15rem;
+  font: 400 0.84em/1.35 'Courier New', Courier, ui-monospace, monospace;
+  color: #4a3b2a;
+}
+
+.difficulty-section {
+  position: relative;
+  border-top: 1px dashed rgba(89, 71, 50, 0.55);
+  border-bottom: 1px dashed rgba(89, 71, 50, 0.55);
+  padding: 0.72rem 0;
+  margin-bottom: 0.9rem;
+}
+
+.difficulty-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+  margin-top: 0.42rem;
+}
+
+.rfc-chip {
+  position: relative;
+  font: 700 0.88em/1.2 Georgia, 'Times New Roman', serif;
+  color: #2d2318;
+  background: rgba(255, 248, 229, 0.55);
+  border: 1.5px solid #6e593f;
+  border-radius: 3px;
+  padding: 0.58em 0.6em;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.rfc-chip:hover {
+  background: rgba(255, 248, 229, 0.9);
+}
+
+.rfc-chip[aria-pressed="true"] {
+  background: #2b3f33;
+  border-color: #1c2a21;
+  color: #f8ecd0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.rfc-chip:focus-visible {
+  outline: 3px solid #b67d1a;
+  outline-offset: 2px;
+}
+
+.difficulty-brief {
+  margin: 0.48rem 0 0;
+  font: 400 0.8em/1.35 'Courier New', Courier, ui-monospace, monospace;
+  color: #3d3123;
+  min-height: 1.4em;
+}
+
+/* Typewritten Combat Report body */
+.report-status-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.72rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px dashed rgba(89, 71, 50, 0.6);
+}
+
+.report-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.report-outcome-text {
+  font: 700 clamp(1.2rem, 2.3vw, 1.7rem)/1.1 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1f1710;
+}
+
+.report-cause {
+  font: 600 0.82em/1.3 'Courier New', Courier, ui-monospace, monospace;
+  color: #4b3a27;
+}
+
+.report-ledger {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.34rem 1.4rem;
+  font: 600 0.8em/1.35 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.72rem;
+}
+
+.ledger-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  border-bottom: 1px dotted rgba(89, 71, 50, 0.5);
+  padding-bottom: 0.22rem;
+}
+
+.ledger-key {
+  color: #5c4831;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.88em;
+}
+
+.ledger-val {
+  color: #1e160f;
+  font-weight: 700;
+  text-align: right;
+}
+
+.report-victory-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.4rem 0 0.72rem;
+  padding: 0.46rem 0.72rem;
+  background: rgba(110, 84, 48, 0.09);
+  border: 1px solid rgba(89, 71, 50, 0.45);
+  font: 700 0.78em/1.3 'Courier New', Courier, ui-monospace, monospace;
+}
+
+.report-victory-line[data-confirmed="true"] {
+  background: rgba(143, 35, 27, 0.09);
+  border-color: rgba(143, 35, 27, 0.45);
+  color: #7d1d16;
+}
+
+.report-parts-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.32rem;
+  margin-bottom: 0.85rem;
+}
+
+.part-cell {
+  border: 1px solid rgba(89, 71, 50, 0.45);
+  background: rgba(255, 249, 232, 0.45);
+  padding: 0.24rem 0.28rem;
+  text-align: center;
+  font: 700 0.68em/1.25 'Courier New', Courier, ui-monospace, monospace;
+}
+
+.part-cell span {
+  display: block;
+  color: #6b5336;
+  font-size: 0.86em;
+  letter-spacing: 0.04em;
+}
+
+.part-cell b {
+  color: #1e160f;
+  font-size: 1.08em;
+}
+
+/* Action buttons on aged paper */
+.rfc-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 0.55rem;
+  border-top: 1.5px solid #3c3022;
+}
+
+.rfc-btn {
+  font: 700 0.86em/1.2 Georgia, 'Times New Roman', serif;
+  padding: 0.62em 1.2em;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  border: 1.5px solid #3c3022;
+  color: #211911;
+  background: rgba(255, 248, 229, 0.72);
+  pointer-events: auto;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rfc-btn:hover {
+  background: #fff7e1;
+}
+
+.rfc-btn-primary {
+  background: #23382c;
+  border-color: #16241c;
+  color: #f9eed4;
+}
+
+.rfc-btn-primary:hover {
+  background: #2e4a3a;
+}
+
+.rfc-btn:focus-visible {
+  outline: 3px solid #b67d1a;
+  outline-offset: 2px;
+}
+
+.rfc-hint {
+  margin-right: auto;
+  font: 400 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  color: #5c4831;
+}
+
+/* Post-destruction 4s observation banner — compact so sky/wreck stay unobstructed */
+#dogfightObserve {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  z-index: 6;
+  background: rgba(18, 29, 26, 0.86);
+  border: 1px solid #e0c182;
+  border-radius: 4px;
+  padding: 0.55rem 1.2rem 0.62rem;
+  text-align: center;
+  pointer-events: none;
+  min-width: min(82vw, 18rem);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48);
+}
+
+#dogfightObserve[hidden] {
+  display: none;
+}
+
+#dogfightObserveTitle {
+  display: block;
+  font: 700 0.96em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffdb8c;
+}
+
+#dogfightObserveSub {
+  display: block;
+  margin-top: 0.16rem;
+  font: 600 0.72em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  color: #f1e6ca;
+}
+
+.observe-track {
+  display: block;
+  height: 3px;
+  margin-top: 0.45rem;
+  background: rgba(255, 236, 184, 0.2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+#dogfightObserveBar {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #ffdb8c;
+  transform-origin: left center;
+}
+
+/* Inline abandon confirmation inside pause dialog */
+#abandonConfirm {
+  grid-column: 1 / -1;
+  margin-top: 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d97c60;
+  border-radius: 0.4em;
+  background: rgba(84, 29, 22, 0.45);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+#abandonConfirm[hidden] {
+  display: none;
+}
+
+#abandonConfirm span {
+  font-size: 0.9em;
+  color: #ffecd8;
+}
+
+.abandon-btns {
+  display: flex;
+  gap: 0.5rem;
+}
+
+#confirmAbandon {
+  background: #a53124;
+  border-color: #f1c5b6;
+  color: #fff6e8;
+}
+
+#abandonDogfight {
+  border-color: #d97c60;
+  color: #ffd8cb;
+}
+
+#abandonDogfight[hidden] {
+  display: none;
+}
+
+/* Responsive layouts: Landscape Phone */
+@media (max-height: 500px) {
+  .dogfight-overlay {
+    align-items: flex-start;
+    padding: 0.55rem 3.5vw;
+  }
+
+  .rfc-sheet {
+    width: min(94vw, 48rem);
+    max-height: 94vh;
+    padding: 0.65rem 1.05rem;
+    font-size: 0.84em;
+  }
+
+  .rfc-letterhead {
+    padding-bottom: 0.35rem;
+    margin-bottom: 0.42rem;
+  }
+
+  .rfc-roundel {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  .preflight-grid {
+    gap: 0.35rem 0.9rem;
+    margin-bottom: 0.42rem;
+  }
+
+  .difficulty-section {
+    padding: 0.38rem 0;
+    margin-bottom: 0.45rem;
+  }
+
+  .rfc-chip {
+    padding: 0.38em 0.5em;
+  }
+
+  .difficulty-brief {
+    margin-top: 0.25rem;
+    min-height: 1.1em;
+  }
+
+  .report-status-row {
+    margin-bottom: 0.38rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .report-ledger {
+    gap: 0.2rem 1.1rem;
+    margin-bottom: 0.38rem;
+  }
+
+  .report-victory-line {
+    margin: 0.24rem 0 0.38rem;
+    padding: 0.26rem 0.55rem;
+  }
+
+  .report-parts-grid {
+    margin-bottom: 0.44rem;
+    gap: 0.24rem;
+  }
+
+  .rfc-actions {
+    padding-top: 0.38rem;
+  }
+
+  .rfc-btn {
+    min-height: 36px;
+    padding: 0.38em 0.9em;
+  }
+
+  #dogfightObserve {
+    bottom: 14%;
+    padding: 0.4rem 0.9rem 0.48rem;
+  }
+}
+
+/* Portrait phone / narrow tablet */
+@media (max-width: 600px) {
+  .preflight-grid,
+  .report-ledger {
+    grid-template-columns: 1fr;
+  }
+
+  .report-parts-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .rfc-hint {
+    width: 100%;
+    text-align: center;
+    margin: 0;
+  }
+
+  .rfc-actions {
+    justify-content: stretch;
+  }
+
+  .rfc-actions .rfc-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* Television safe margins & large readable typography */
+@media (min-width: 1600px) {
+  .rfc-sheet {
+    width: min(84vw, 52rem);
+    font-size: 1.08rem;
+  }
+}

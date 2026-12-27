@@ -13,7 +13,7 @@ export interface MenuItemSpec {
 }
 
 export interface FutureModeSlot {
-  readonly id: 'campaign' | 'quick-dogfight' | 'survival' | 'flight-school'
+  readonly id: 'campaign' | 'survival' | 'flight-school'
   readonly label: string
   readonly targetPhase: string
 }
@@ -23,6 +23,13 @@ export interface FutureModeSlot {
  * Only implemented routes and working panels are rendered in the live UI.
  */
 export const MAIN_MENU_PRIMARY_ITEMS: readonly MenuItemSpec[] = [
+  {
+    id: 'quick-dogfight',
+    label: 'Quick Dogfight',
+    subtitle: '1v1 airborne duel vs. Fokker Dr.I',
+    tier: 'primary',
+    action: { kind: 'route', href: '/flight/?mode=dogfight' },
+  },
   {
     id: 'free-flight',
     label: 'Free Flight',
@@ -111,7 +118,6 @@ export const FREE_FLIGHT_SUBMENU_ITEMS: readonly MenuItemSpec[] = [
  */
 export const FUTURE_MODE_SLOTS: readonly FutureModeSlot[] = [
   { id: 'campaign', label: 'Campaign', targetPhase: 'Phase 4' },
-  { id: 'quick-dogfight', label: 'Quick Dogfight', targetPhase: 'Phase 2' },
   { id: 'survival', label: 'Survival', targetPhase: 'Phase 3' },
   { id: 'flight-school', label: 'Flight School', targetPhase: 'Phase 3' },
 ]

@@ -6,6 +6,7 @@
   <title>Free Flight · Sopwith Camel</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/src/flight/flight.css">
+  <link rel="stylesheet" href="/src/flight/dogfight.css">
   <script type="module" src="/src/flight/entry.ts"></script>
 </head>
 <body>
@@ -78,9 +79,104 @@
       </div>
       <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button></div>
     </div>
+    <div id="dogfightObserve" role="status" aria-live="polite" hidden>
+      <span id="dogfightObserveTitle">Fokker Dr.I Down</span>
+      <span id="dogfightObserveSub">Observing outcome...</span>
+      <span class="observe-track"><span id="dogfightObserveBar"></span></span>
+    </div>
     <div id="fps"></div>
     <div id="message" role="alert"></div>
   </main>
+
+  <section id="dogfightPreflight" class="dogfight-overlay" role="dialog" aria-modal="true" aria-labelledby="preflightTitle" hidden>
+    <div class="rfc-sheet">
+      <div class="rfc-letterhead">
+        <div class="rfc-letterhead-left">
+          <span class="rfc-kicker">Royal Flying Corps · Vert Galant Sector</span>
+          <h1 id="preflightTitle" class="rfc-title">Quick Dogfight</h1>
+        </div>
+        <span class="rfc-roundel" aria-hidden="true"></span>
+      </div>
+      <div class="preflight-grid">
+        <div class="preflight-orders">
+          <span class="preflight-label">Assignment</span>
+          <span class="preflight-value">Airborne 1-on-1 Intercept</span>
+          <span class="preflight-sub">Sopwith Camel F.1 · 300 m altitude</span>
+        </div>
+        <div class="preflight-orders">
+          <span class="preflight-label">Hostile Contact</span>
+          <span class="preflight-value">Fokker Dr.I (425/17)</span>
+          <span class="preflight-sub">Approaching 485 m ahead, crossing right</span>
+        </div>
+      </div>
+      <div class="difficulty-section">
+        <span class="preflight-label">Select Opponent Difficulty</span>
+        <div class="difficulty-group" role="group" aria-label="Opponent Difficulty">
+          <button type="button" class="rfc-chip" data-df-difficulty="Recruit" aria-pressed="false">Recruit</button>
+          <button type="button" class="rfc-chip" data-df-difficulty="Regular" aria-pressed="true">Regular</button>
+          <button type="button" class="rfc-chip" data-df-difficulty="Veteran" aria-pressed="false">Veteran</button>
+        </div>
+        <p id="preflightDiffBrief" class="difficulty-brief">Steady pursuit, evasive banking and disciplined gunnery.</p>
+      </div>
+      <div class="rfc-actions">
+        <span id="preflightHint" class="rfc-hint">D-pad / arrows to select · A / Enter to launch</span>
+        <a href="/" id="preflightMenu" class="rfc-btn">Main Menu</a>
+        <button type="button" id="preflightLaunch" class="rfc-btn rfc-btn-primary">Launch Sortie</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="combatReport" class="dogfight-overlay" role="dialog" aria-modal="true" aria-labelledby="reportTitle" hidden>
+    <div class="rfc-sheet">
+      <div class="rfc-letterhead">
+        <div class="rfc-letterhead-left">
+          <span class="rfc-kicker">Royal Flying Corps · Form A.F. W.3338</span>
+          <h1 id="reportTitle" class="rfc-title">Combat Report</h1>
+        </div>
+        <div class="rfc-meta-right">
+          <div id="reportSerial">RFC-QD-1918-0001</div>
+          <div>Vert Galant · 1918</div>
+          <div>Quick Dogfight</div>
+        </div>
+      </div>
+      <div class="report-status-row">
+        <div class="report-headline">
+          <span id="reportOutcome" class="report-outcome-text">Victory</span>
+          <span id="reportCause" class="report-cause">Fokker Dr.I suffered structural breakup</span>
+        </div>
+        <span id="reportStamp" class="rfc-stamp" data-outcome="victory">Confirmed Victory</span>
+      </div>
+      <div class="report-ledger">
+        <div class="ledger-row"><span class="ledger-key">Duration</span><span id="reportDuration" class="ledger-val">00:00</span></div>
+        <div class="ledger-row"><span class="ledger-key">Difficulty</span><span id="reportDifficulty" class="ledger-val">Regular</span></div>
+        <div class="ledger-row"><span class="ledger-key">Rounds Fired</span><span id="reportFired" class="ledger-val">0</span></div>
+        <div class="ledger-row"><span class="ledger-key">Hits Landed</span><span id="reportHits" class="ledger-val">0</span></div>
+        <div class="ledger-row"><span class="ledger-key">Accuracy</span><span id="reportAccuracy" class="ledger-val">0.0%</span></div>
+        <div class="ledger-row"><span class="ledger-key">Hits Received</span><span id="reportReceived" class="ledger-val">0</span></div>
+        <div class="ledger-row"><span class="ledger-key">Aircraft</span><span id="reportAircraftStatus" class="ledger-val">Serviceable</span></div>
+        <div class="ledger-row"><span class="ledger-key">Pilot</span><span id="reportPilotStatus" class="ledger-val">Uninjured</span></div>
+      </div>
+      <div id="reportVictoryLine" class="report-victory-line" data-confirmed="false">
+        <span>Aerial Victory Claim</span>
+        <span id="reportVictoryText">None</span>
+      </div>
+      <div class="report-parts-grid" aria-label="Aircraft component condition">
+        <div class="part-cell"><span>Struct</span><b id="repPartStructure">100%</b></div>
+        <div class="part-cell"><span>Engine</span><b id="repPartEngine">100%</b></div>
+        <div class="part-cell"><span>Wings</span><b id="repPartWings">100%</b></div>
+        <div class="part-cell"><span>Tail</span><b id="repPartTail">100%</b></div>
+        <div class="part-cell"><span>Fuel</span><b id="repPartFuel">100%</b></div>
+        <div class="part-cell"><span>Guns</span><b id="repPartGuns">100%</b></div>
+      </div>
+      <div class="rfc-actions">
+        <span id="reportHint" class="rfc-hint">A / Enter to fly again · B for menu</span>
+        <a href="/" id="reportMainMenu" class="rfc-btn">Main Menu</a>
+        <button type="button" id="reportChangeDiff" class="rfc-btn">Change Difficulty</button>
+        <button type="button" id="reportFlyAgain" class="rfc-btn rfc-btn-primary">Fly Again</button>
+      </div>
+    </div>
+  </section>
+
   <dialog aria-labelledby="title">
     <h1 id="title">Flight paused</h1>
     <p id="reason"></p>
@@ -90,13 +186,21 @@
       <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
       <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
       <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
-      <label>First Contact <input id="encounter" type="checkbox"></label>
+      <label id="encounterLabel">First Contact <input id="encounter" type="checkbox"></label>
       <label>AI Pilot <select id="difficulty"><option>Recruit</option><option>Regular</option><option>Veteran</option></select></label>
-      <label>Target practice <input id="practice" type="checkbox"></label>
+      <label id="practiceLabel">Target practice <input id="practice" type="checkbox"></label>
       <label>Music <input id="music" type="checkbox"></label>
       <label>Volume <input id="volume" type="range" value=".35" min="0" max="1" step=".05"></label>
       <label>Show FPS <input id="showFps" type="checkbox"></label>
-      <a href="/">Return home</a>
+      <button id="abandonDogfight" type="button" hidden>Abandon mission</button>
+      <a id="pauseHomeLink" href="/">Return home</a>
+      <div id="abandonConfirm" role="alertdialog" aria-label="Confirm abandon mission" hidden>
+        <span>Abandon this sortie and return to the main menu?</span>
+        <div class="abandon-btns">
+          <button id="cancelAbandon" type="button">Keep flying</button>
+          <button id="confirmAbandon" type="button">Abandon</button>
+        </div>
+      </div>
     </div>
     <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. Hold LT, Shift or T to focus enemy while airborne (brakes on ground). A or Space boosts.</p>
     <p>Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
