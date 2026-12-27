@@ -62,6 +62,7 @@ export function startDiagnostics(publish: (snapshot: DiagnosticsSnapshot) => voi
 
   return {
     canvas: benchmark?.canvas,
+    get snapshot() { return latest.snapshot },
     get xboxLike() { return latest.xbox },
     startBenchmark() {
       if (!stopped) benchmark?.start()

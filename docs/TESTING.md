@@ -4,7 +4,7 @@
 
 Use Node from `.nvmrc` and run these commands in the repository root. Before the first browser run use `npx playwright install --with-deps chromium` after `npm ci`. With compatible system Chromium, use `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e` instead. Rebuild after changes because Playwright serves `dist` on port 4173.
 
-C01 covers build identity and controller-free startup at 1280×720 and 640×360 in Chromium. These viewport checks do not establish device support.
+C04 exercises the production routes, controller navigation and reconnect, fullscreen, audio, benchmark, JSON download, restart, missing APIs and fixture selection. Chromium uses simulated gamepads and software graphics for live tests. These checks do not establish physical device support.
 
 | Command | Expected result |
 | --- | --- |

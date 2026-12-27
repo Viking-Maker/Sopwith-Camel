@@ -87,7 +87,8 @@ function makeFixtures(base: typeof diagnosticsFixtures): FixtureOption[] {
 
 test('retains DOM nodes and produces zero childList mutations across repeated live updates', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto('/diagnostics/')
+  await page.goto('/diagnostics/?fixture=connected')
+  await expect(page.locator('.diagnostics-app')).toBeVisible()
   await page.addScriptTag({ content: bundleScript })
 
   const result = await page.evaluate(async () => {
@@ -209,7 +210,8 @@ test('retains DOM nodes and produces zero childList mutations across repeated li
 
 test('preserves focus, selected fixture, safe-frame state, and event listeners during continuous updates', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto('/diagnostics/')
+  await page.goto('/diagnostics/?fixture=connected')
+  await expect(page.locator('.diagnostics-app')).toBeVisible()
   await page.addScriptTag({ content: bundleScript })
 
   const fixturesSrc = makeFixtures.toString()
@@ -299,7 +301,8 @@ test('preserves focus, selected fixture, safe-frame state, and event listeners d
 
 test('keeps open report dialog stable, scrollable, focused, and freezable under live updates', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 360 })
-  await page.goto('/diagnostics/')
+  await page.goto('/diagnostics/?fixture=connected')
+  await expect(page.locator('.diagnostics-app')).toBeVisible()
   await page.addScriptTag({ content: bundleScript })
 
   const result = await page.evaluate(async () => {
@@ -425,7 +428,8 @@ test('keeps open report dialog stable, scrollable, focused, and freezable under 
 })
 
 test('updates controller SVG mapping labels and timing dial needle in place', async ({ page }) => {
-  await page.goto('/diagnostics/')
+  await page.goto('/diagnostics/?fixture=connected')
+  await expect(page.locator('.diagnostics-app')).toBeVisible()
   await page.addScriptTag({ content: bundleScript })
 
   const result = await page.evaluate(() => {
@@ -499,6 +503,7 @@ for (const vp of [
     await page.setViewportSize({ width: vp.width, height: vp.height })
     await page.goto('/diagnostics/?fixture=connected')
 
+    await expect(page.locator('.diag-header')).toBeVisible()
     const metrics = await page.evaluate(() => {
       const app = document.querySelector('.diagnostics-app')!.getBoundingClientRect()
       const header = document.querySelector('.diag-header')!.getBoundingClientRect()

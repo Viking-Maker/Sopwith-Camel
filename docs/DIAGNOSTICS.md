@@ -16,4 +16,10 @@ C03 should publish fresh snapshots with the boot screen's build ID. Copy axes in
 
 Use pending before measurement. Only measured timing includes FPS, sample count, median and 95th percentile in milliseconds and stall count. Unsupported means a capability is absent. Error means an operation failed. Keep reasons and error messages short and safe to share. Omit raw hardware identifiers, stacks and URLs.
 
-Run `npx vitest run src/diagnostics` to check the contract without hardware. Live sampling, report export and the integrated /diagnostics page follow in C03 and C04.
+Run `npx vitest run src/diagnostics` for hardware-independent checks.
+
+## Routes
+
+Open `/diagnostics/` for live readings. The dashboard refreshes changed snapshots at most ten times per second. Navigation uses every poll. The report dialog freezes the displayed reading until closed. **Export report** downloads the sanitized live JSON. The report dialog also offers text copying and a screenshot fallback.
+
+For development use `/diagnostics/?fixture=connected`, replacing the value with any exact fixture name in the table. Only recognized names activate simulation. Use `&report=1` or `&safeframe=1` to open the report or show overscan guides. Remove the fixture parameter to resume live readings.
