@@ -1,6 +1,6 @@
 # Phase 0 work queue
 
-**C01 implemented on codex/cloud-bootstrap for review against develop.** C02 is ready for review on codex/diagnostics-contract based on C01. See the [diagnostics contract](DIAGNOSTICS.md).
+**C01 and C02 merged into develop.** [C03 live diagnostics](LIVE_DIAGNOSTICS.md) is in review. A01 uses the unchanged [C02 contract](DIAGNOSTICS.md).
 
 | ID | Owner | Depends on | Deliverable and acceptance |
 | --- | --- | --- | --- |
