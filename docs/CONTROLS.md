@@ -9,14 +9,18 @@
 | Nose down / up | Left stick forward / back | Up / Down |
 | Free look | Right stick | WASD |
 | Less / more throttle | LB / RB | Q / E |
+| Wheel brakes (on ground) | LT | Shift |
+| Fire machine guns | Hold RT (button 7) | Hold F |
 | Boost while held, up to 3 seconds | A after release | Space |
 | Toggle leveling | Left stick click | L |
 | Hold rear view | Right stick click | R |
 | Cycle chase distance | D-pad up | C |
+| Toggle landing aid | D-pad down | G |
+| Restart Target Practice (when complete) | X (button 2) | Enter |
 | Pause | Menu, View or B | Escape or P |
 | Music on / off | Pause settings | M |
 
-Tap to start, drag to steer and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. The [flight guide](FREE_FLIGHT.md) includes quality settings and screenshots.
+Tap to start, drag to steer, hold the right-thumb **FIRE** button while steering on touch screens, and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. See [Free Flight](FREE_FLIGHT.md) and [First Shots](FIRST_SHOTS.md) for quality settings, gunnery integration and screenshots.
 
 ## Planned game controls
 

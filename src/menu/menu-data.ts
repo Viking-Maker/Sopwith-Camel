@@ -84,6 +84,13 @@ export const FREE_FLIGHT_SUBMENU_ITEMS: readonly MenuItemSpec[] = [
     action: { kind: 'route', href: '/flight/?start=ground' },
   },
   {
+    id: 'target-practice',
+    label: 'Target Practice',
+    subtitle: 'Airborne gunnery range with 5 tethered balloons',
+    tier: 'primary',
+    action: { kind: 'route', href: '/flight/?start=air&practice=1' },
+  },
+  {
     id: 'free-flight-back',
     label: 'Back',
     tier: 'secondary',

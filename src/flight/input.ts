@@ -20,6 +20,7 @@ export function readControls(pad: Controller, keys: ReadonlySet<string>, tuning:
     lookY: axis(3, 'KeyW', 'KeyS'),
     power: Number(held(5, 'KeyE')) - Number(held(4, 'KeyQ')),
     brake: held(6, 'ShiftLeft') || keys.has('ShiftRight'),
+    fire: held(7, 'KeyF') || (gamepad?.buttons[7]?.value ?? 0) > 0.25,
     assist: held(13, 'KeyG'),
     boost: held(0, 'Space'),
     rear: held(11, 'KeyR'),
