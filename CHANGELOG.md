@@ -5,6 +5,8 @@
 - A06 added the procedural Fokker Dr.I Triplane (`src/aircraft/fokker-dri.ts`) with three staggered cantilever wings, Oberursel Ur.II rotary engine & horseshoe cowling, twin LMG 08/15 Spandau guns, miniature axle wing, horn-balanced ailerons & swept triangular tailplane, three German liveries (`425/17`, `152/17`, `545/17`), and `/hangar/` aircraft selector with nationality, role, and historical specifications.
 - C06 added Free Flight over Vert Galant with a chase camera, controller and keyboard input, flight instruments, optional music and crash recovery.
 
+- C08 adds deterministic twin-gun simulation and swept impact events for future flight integration.
+
 - A03 added the procedural Sopwith Camel F.1 Three.js aircraft factory (`src/aircraft/`) with High/Low LOD, configurable WWI markings, animated propeller/rotary/controls/scarf, resource disposal, and the interactive `/hangar/` inspection route with Xbox controller, mouse, and touch support.
 - A04 added the procedural 4 km × 4 km Western Front countryside and Vert Galant RFC airfield module (`src/world/`), pure deterministic terrain/runway/service-zone query API, scalable quality presets (`high`/`medium`/`low`), and interactive `/world/` inspection screen with mouse, touch, keyboard, and Xbox controller support.
 - C04 connected the live dashboard, controller navigation, browser tests and report download at /diagnostics/.
