@@ -22,11 +22,12 @@
       <small id="hint">Enter or tap to start</small>
     </div>
     <footer>
-      <div class="plate"><div><small>Airspeed</small><b id="speed">89</b> mph</div>
+      <div class="plate"><div><small id="speedLabel">Airspeed</small><b id="speed">89</b> mph</div>
       <div><small>Altitude</small><b id="height">984</b> ft</div></div>
       <div class="plate"><div><small>Throttle</small><b id="power">64</b> %</div>
       <div><small>Leveling</small><b id="level">On</b></div></div>
     </footer>
+    <div id="touch" hidden><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button></div>
     <div id="fps"></div>
     <div id="message" role="alert"></div>
   </main>
