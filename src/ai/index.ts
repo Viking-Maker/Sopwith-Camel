@@ -7,7 +7,16 @@ export * from './tuning'
 export type Behavior = 'patrol' | 'acquire' | 'pursuit' | 'attack' | 'break' |
   'reposition' | 'evade' | 'recover' | 'return' | 'search'
 
+export interface Guidance {
+  course: number
+  elevation: number
+  throttle: number
+}
+
 export interface PilotInput {
+  guidance?: Guidance
+  stallSpeed?: number
+  targetId?: string
   own: FlightState
   target: { position: Vec3, velocity: Vec3 } | null
   terrain: Terrain
@@ -74,7 +83,16 @@ function controller(seed: number, c: PilotTuning) {
     return seen
   }
 
-  function step({ own, target, terrain, area, weapon }: PilotInput) {
+  let trackedId: string | undefined
+  function step({ own, target, terrain, area, weapon, guidance, targetId, stallSpeed }: PilotInput) {
+    // Never aim at a new contact with a previous opponent's delayed samples.
+    if (targetId !== trackedId) {
+      trackedId = targetId
+      pending.length = 0
+      track = undefined
+      lastSeen = -Infinity
+      if (behavior !== 'recover' && behavior !== 'return') change('patrol')
+    }
     time += dt
     const p = own.position
     const motion = flightTelemetry(own, fokkerDrI).velocity
@@ -100,7 +118,7 @@ function controller(seed: number, c: PilotTuning) {
     const drift = (track?.motion ?? velocity).clone().sub(motion)
     const closing = -drift.dot(relative) / Math.max(distance, 0.01)
     const elapsed = time - entered
-    const slow = fokkerDrI.stallSpeed + c.speedMargin
+    const slow = (stallSpeed ?? fokkerDrI.stallSpeed) + c.speedMargin
     const stillRecovering = behavior === 'recover' && (clearance < c.clearance + c.extraClearance ||
       own.speed < slow + c.extraSpeed || elapsed < c.minimum)
     if (clearance < c.clearance || own.speed < slow || stillRecovering) change('recover')
@@ -168,9 +186,14 @@ function controller(seed: number, c: PilotTuning) {
       }
     }
 
+    if (guidance && behavior !== 'recover' && behavior !== 'return') {
+      course = guidance.course
+      elevation = guidance.elevation
+      throttle = guidance.throttle
+    }
     steer(own, nose, wrap(course - heading), elevation, throttle, relative, drift)
 
-    const aligned = behavior === 'attack' && !!track && distance >= c.breakRange &&
+    const aligned = !guidance && behavior === 'attack' && !!track && distance >= c.breakRange &&
       distance <= c.range && nose.angleTo(aim) <= c.cone
     return { flight, trigger: triggerIntent(aligned, weapon) }
   }
