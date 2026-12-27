@@ -7,6 +7,7 @@ import type { Flight } from './simulation'
 import { Chase } from './camera'
 import type { readControls } from './input'
 import { GunEffects, type GunEffectsStats } from './gun-effects'
+import { DamageEffects, type DamageEffectsStats } from './damage-effects'
 import { PracticeRangeView } from './practice-range-view'
 import type {
   GunnerySession,
@@ -16,6 +17,7 @@ import type {
   QueuedShotEvent,
 } from './gunnery'
 import type { EnemyHudSnapshot, FirstContactEncounter } from './encounter'
+import type { AircraftDamageSnapshot, DamageAppliedEvent } from './damage'
 
 export interface GunsightProjection {
   readonly x: number
@@ -70,7 +72,8 @@ export function createView(canvas: HTMLCanvasElement) {
   }))
   scene.add(sky)
   const gunEffects = new GunEffects()
-  scene.add(gunEffects.root)
+  const damageEffects = new DamageEffects()
+  scene.add(gunEffects.root, damageEffects.root)
   let practiceRangeView: PracticeRangeView | null = null
   let enemyPlane: AircraftInstance | null = null
   let enemyEnabled = false
@@ -158,6 +161,7 @@ export function createView(canvas: HTMLCanvasElement) {
     world = createCountrysideWorld({ quality: preset, timeOfDay: 'midday', castShadows: false })
     world.setEnvironment({ windSpeedMps: 6 })
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
+    damageEffects.setQuality(preset)
     scene.add(world.root, plane.root)
     if (enemyEnabled) ensureEnemyPlane()
     resize()
@@ -177,6 +181,13 @@ export function createView(canvas: HTMLCanvasElement) {
   function ingestGunEvents(shots: readonly QueuedShotEvent[], impacts: readonly QueuedImpactEvent[]) {
     gunEffects.ingest(shots, impacts)
     if (shots.length > 0 || impacts.length > 0) dirty = true
+  }
+
+  function ingestDamageEvents(events: readonly DamageAppliedEvent[]) {
+    for (const ev of events) {
+      damageEffects.ingestDamageEvent(ev)
+    }
+    if (events.length > 0) dirty = true
   }
 
   function projectToScreen(worldPos: T.Vector3, out: T.Vector3): ScreenProjection {
@@ -232,9 +243,15 @@ export function createView(canvas: HTMLCanvasElement) {
     shadow.scale.set(plane.spec.dimensions.wingspan.value * 1.3, plane.spec.dimensions.length.value, 1)
     shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))
     shadow.visible = shadow.material.opacity > 0
+    const playerDmg = game.damage ? game.damage.getSnapshot(game.serviceEligible) : null
+    const enemyDmg: AircraftDamageSnapshot | null = (encounter && encounter.active)
+      ? encounter.getEnemyDamageSnapshot()
+      : null
+
     const bank = -wing.set(1, 0, 0).applyQuaternion(root.quaternion).y
+    const pPropFactor = playerDmg ? playerDmg.propellerFactor : 1
     plane.setAnimationState({
-      propellerRadPerSec: game.boosting ? 155 : 35 + 100 * game.throttle,
+      propellerRadPerSec: (game.boosting ? 155 : 35 + 100 * game.throttle) * pPropFactor,
       aileron: state.rollRate / 2.7, elevator: state.pitchRate / 1.45,
       rudder: bank * 0.6, airspeedMps: state.speed,
     })
@@ -249,8 +266,9 @@ export function createView(canvas: HTMLCanvasElement) {
       enemyPlane.root.position.lerpVectors(encounter.enemyPrevious.position, encounter.enemyState.position, alpha)
       enemyPlane.root.quaternion.slerpQuaternions(encounter.enemyPrevious.orientation, encounter.enemyState.orientation, alpha)
       const eBank = -wing.set(1, 0, 0).applyQuaternion(enemyPlane.root.quaternion).y
+      const ePropFactor = enemyDmg ? enemyDmg.propellerFactor : 1
       enemyPlane.setAnimationState({
-        propellerRadPerSec: 38 + 108 * encounter.enemyThrottle,
+        propellerRadPerSec: (38 + 108 * encounter.enemyThrottle) * ePropFactor,
         aileron: encounter.enemyState.rollRate / 2.9,
         elevator: encounter.enemyState.pitchRate / 1.5,
         rudder: eBank * 0.6,
@@ -269,6 +287,17 @@ export function createView(canvas: HTMLCanvasElement) {
     world.update(dt)
     chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap, focusTarget)
     chase.camera.updateMatrixWorld()
+
+    damageEffects.update(
+      dt,
+      chase.camera.quaternion,
+      playerDmg,
+      plane.attachments.engineExhaust,
+      root.quaternion,
+      showEnemy ? enemyDmg : null,
+      showEnemy && enemyPlane ? enemyPlane.attachments.engineExhaust : null,
+      showEnemy && enemyPlane ? enemyPlane.root.quaternion : null,
+    )
 
     if (gunnery) {
       gunEffects.update(
@@ -359,7 +388,9 @@ export function createView(canvas: HTMLCanvasElement) {
     setEnemyEnabled,
     attachPracticeRange,
     ingestGunEvents,
+    ingestDamageEvents,
     gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
+    damageEffectsStats(): DamageEffectsStats { return damageEffects.getStats() },
     renderInfo() {
       return {
         calls: renderer.info.render.calls,
@@ -370,10 +401,12 @@ export function createView(canvas: HTMLCanvasElement) {
     snapCamera() { snap = dirty = true },
     reset() {
       gunEffects.reset()
+      damageEffects.reset()
       snap = dirty = true
     },
     dispose() {
       gunEffects.dispose()
+      damageEffects.dispose()
       practiceRangeView?.dispose()
       enemyPlane?.dispose()
       world.dispose()

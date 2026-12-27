@@ -3,6 +3,7 @@ import { attitude, contact, evaluate, groundPose, runwayOffset, roll, surface, t
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import { createFlightState, flightTelemetry, sopwithCamel, STEP_SECONDS, stepFlight } from '../physics/flight'
 import { isPointInServiceZone, WESTERN_FRONT_AIRFIELD } from '../world/terrain'
+import type { AircraftDamage } from './damage'
 
 export type Mode = 'ready' | 'flying' | 'paused' | 'crashed'
 export interface Controls {
@@ -38,8 +39,10 @@ export class Flight {
   assist = false
   braking = false
   wheelAngle = 0
+  damage?: AircraftDamage
 
-  constructor(readonly gear: Gear, readonly start: Start = 'air') {
+  constructor(readonly gear: Gear, readonly start: Start = 'air', damage?: AircraftDamage) {
+    this.damage = damage
     this.state = this.previous = spawn(start, gear)
     if (start === 'ground') {
       this.phase = 'Parked'
@@ -98,6 +101,7 @@ export class Flight {
     this.boostRemaining = 3
     this.accumulator = 0
     this.boosting = this.returning = false
+    this.damage?.reset()
     this.mode = 'ready'
   }
 
@@ -127,19 +131,24 @@ export class Flight {
 
   private tick(input: Controls) {
     this.throttle = MathUtils.clamp(this.throttle + input.power * 0.35 * STEP_SECONDS, 0, 1)
-    this.boosting = input.boost && this.boostRemaining > 0
+    this.boosting = input.boost && this.boostRemaining > 0 && !this.damage?.engineFailed && !this.damage?.isDestroyed
     if (this.boosting) this.boostRemaining = Math.max(0, this.boostRemaining - STEP_SECONDS)
     else if (!input.boost) this.boostRemaining = Math.min(3, this.boostRemaining + STEP_SECONDS / 2)
 
     this.previous = this.state
     this.braking = this.grounded && !!input.brake
     if (this.grounded) {
-      const { state, lift } = roll(this.state, this.gear, this.boosting ? 1 : this.throttle,
+      const effectiveThrottle = this.damage?.engineFailed || this.damage?.isDestroyed
+        ? 0
+        : (this.boosting ? 1 : this.throttle)
+      const { state, lift } = roll(this.state, this.gear, effectiveThrottle,
         input.roll, this.braking, input.pitch)
       this.state = state
       this.wheelAngle -= state.speed * STEP_SECONDS / this.gear.radius
-      if (unsafe(state.position) || this.range >= 1990) this.phase = 'Crashed'
-      else if (lift && (!this.landing || this.throttle >= 0.8)) {
+      if (unsafe(state.position) || this.range >= 1990) {
+        this.phase = 'Crashed'
+        this.damage?.recordGroundImpact(false)
+      } else if (lift && (!this.landing || this.throttle >= 0.8)) {
         this.phase = 'Airborne'
         this.landing = undefined
       } else if (!state.speed) this.phase = 'Parked'
@@ -148,13 +157,16 @@ export class Flight {
       return
     }
     const assisted = this.assist && runwayOffset(this.state.position).distance < 1000
-    const config = this.boosting ? (this.leveling ? boosted : manualBoost) : (this.leveling ? sopwithCamel : manual)
+    const baseConfig = this.boosting ? (this.leveling ? boosted : manualBoost) : (this.leveling ? sopwithCamel : manual)
+    const config = this.damage ? this.damage.applyToConfig(baseConfig) : baseConfig
     const levelingRoll = assisted ? MathUtils.clamp(attitude(this.state).z, -0.15, 0.15) : 0
-    this.state = stepFlight(this.state, {
+    const rawInput = {
       throttle: this.boosting ? 1 : this.throttle,
       roll: this.returning ? 0 : input.roll || levelingRoll,
       pitch: input.pitch,
-    }, config)
+    }
+    const flightInput = this.damage ? this.damage.modulateInput(rawInput) : rawInput
+    this.state = stepFlight(this.state, flightInput, config)
     this.guideHome()
     if (this.clearance <= 5) this.touchdown()
   }
@@ -166,7 +178,14 @@ export class Flight {
     this.landing = evaluate(this.state, sink, this.state.position.y <= wheels + 0.08)
     if (this.landing === 'Crash') {
       this.phase = 'Crashed'
+      this.damage?.recordGroundImpact(false)
       return
+    }
+    if (this.damage?.engineFailed || this.damage?.isDamaged) {
+      // Preserve surviving forced landings without repairing the aircraft
+      if (this.damage.engineFailed && !this.damage.isDestroyed) {
+        this.damage.recordGroundImpact(true)
+      }
     }
     const angles = attitude(this.state)
     this.state = groundPose(this.state.position, this.state.speed * Math.cos(angles.x), angles.y, this.gear)

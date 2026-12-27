@@ -50,6 +50,7 @@ function start() {
     muzzles: view.enemyMuzzles ?? undefined,
     playerSpawn: game.state,
   })
+  game.damage = encounter.playerDamage
   view.attachPracticeRange(gunnery.practiceTargets)
   // Keep the flight soundtrack behind the guns at every master volume.
   const musicLevel = 0.4
@@ -418,10 +419,53 @@ function start() {
     }
     element('practiceComplete').hidden = !(g.practiceComplete && game.mode === 'flying')
 
+    const partState = (val: number, lost = false) =>
+      lost ? 'lost' : val < 0.35 ? 'critical' : val < 0.72 ? 'damaged' : 'intact'
+
+    const damagePlate = element('damagePlate')
+    damagePlate.hidden = !encounter.active
+    let pDmgSnap: ReturnType<typeof encounter.getPlayerDamageSnapshot> | null = null
+    let eDmgSnap: ReturnType<typeof encounter.getEnemyDamageSnapshot> | null = null
+    if (encounter.active) {
+      pDmgSnap = encounter.getPlayerDamageSnapshot(game.serviceEligible)
+      eDmgSnap = encounter.getEnemyDamageSnapshot()
+      const c = pDmgSnap.condition
+      element('dmgEngine').setAttribute('data-state', partState(c.engine))
+      element('dmgGuns').setAttribute('data-state', partState(c.guns))
+      element('dmgFuel').setAttribute('data-state', partState(c.fuel))
+      element('dmgStructure').setAttribute('data-state', partState(c.structure))
+      element('dmgWingLeft').setAttribute('data-state', partState(c.leftWing, pDmgSnap.wingDetached === 'left'))
+      element('dmgWingRight').setAttribute('data-state', partState(c.rightWing, pDmgSnap.wingDetached === 'right'))
+      element('dmgTail').setAttribute('data-state', partState(c.tail))
+
+      const pilotBar = element('pilotHealthBar')
+      pilotBar.style.width = `${Math.round(c.pilot * 100)}%`
+      pilotBar.setAttribute('data-state', partState(c.pilot))
+
+      element('damageStatus').textContent = pDmgSnap.destroyed
+        ? 'Down'
+        : pDmgSnap.onFire
+          ? 'On fire'
+          : pDmgSnap.engineFailed
+            ? 'Engine out'
+            : pDmgSnap.smokeLevel === 'heavy'
+              ? 'Critical'
+              : pDmgSnap.smokeLevel === 'light' || c.pilot < 0.75
+                ? 'Damaged'
+                : 'Intact'
+    }
+
     element('warnings').textContent = game.mode === 'crashed' || game.mode === 'ready' ? '' : [
       game.serviceEligible ? 'Aircraft ready for service' : game.grounded && game.phase,
       game.braking && 'BRAKE',
       g.overheated && 'GUNS OVERHEATED',
+      pDmgSnap?.onFire && 'FIRE',
+      pDmgSnap?.leakingFuel && !pDmgSnap.onFire && 'FUEL LEAK',
+      pDmgSnap?.engineFailed && !pDmgSnap.destroyed && 'ENGINE FAILED · GLIDE',
+      pDmgSnap && !pDmgSnap.engineFailed && pDmgSnap.condition.engine < 0.65 && 'ENGINE DAMAGED',
+      pDmgSnap && pDmgSnap.condition.pilot < 0.65 && !pDmgSnap.destroyed && 'PILOT INJURED',
+      pDmgSnap?.destroyed && `AIRCRAFT ${pDmgSnap.outcome.replace('-', ' ').toUpperCase()}`,
+      eDmgSnap?.destroyed && `ENEMY DOWN · ${eDmgSnap.outcome.replace('-', ' ').toUpperCase()}`,
       game.grounded && game.landing && game.landing + ' landing',
       game.phase === 'Takeoff roll' && game.state.speed >= groundTuning.rotate && 'Pull back',
       aid?.text, game.assist && game.grounded && 'Aid on',
@@ -438,12 +482,16 @@ function start() {
     lastHud = now
   }
 
+  let lastSputterAudio = 0
+  let lastFireAudio = 0
+
   function stepSimulationTick(flight: Flight, tickControls: ReturnType<typeof readControls>) {
     if (encounter.active) {
       encounter.stepFromFlight(flight)
+      const allowPlayerFire = encounter.playerDamage.shouldAllowFire(!!tickControls.fire)
       gunnery.stepFromFlight(
         flight,
-        !!tickControls.fire,
+        allowPlayerFire,
         undefined,
         [encounter.currentEnemyTarget],
         impact => encounter.recordPlayerHitOnEnemy(impact, flight.previous.position),
@@ -469,6 +517,13 @@ function start() {
       if (eEvents.shots.length > 0 || eEvents.impacts.length > 0) {
         view.ingestGunEvents(eEvents.shots, eEvents.impacts)
       }
+      if (eEvents.damageApplied.length > 0) {
+        view.ingestDamageEvents(eEvents.damageApplied)
+        for (const dmg of eEvents.damageApplied) {
+          if (dmg.aircraftId === 'camel-1') gunAudio.playWoodFabricDamage()
+          if (dmg.newlyDestroyed) gunAudio.playStructuralFailure()
+        }
+      }
       const dist = encounter.lastSeparationMeters
       for (const shot of eEvents.shots) gunAudio.playEnemyShot(shot.gun, shot.tracer, dist)
       for (const impact of eEvents.impacts) {
@@ -476,6 +531,17 @@ function start() {
       }
       for (const nm of eEvents.nearMisses) {
         gunAudio.playNearMiss(nm.distanceMeters)
+      }
+
+      const nowMs = performance.now()
+      const pMod = encounter.playerDamage.getControlModifiers()
+      if (pMod.engineSputter > 0.25 && nowMs - lastSputterAudio > 260) {
+        lastSputterAudio = nowMs
+        gunAudio.playEngineSputter(pMod.engineSputter)
+      }
+      if (encounter.playerDamage.isOnFire && nowMs - lastFireAudio > 280) {
+        lastFireAudio = nowMs
+        gunAudio.playFireCrackle()
       }
     }
   }
@@ -516,7 +582,10 @@ function start() {
           stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
         })
         processGunneryEvents()
-        if (game.mode !== 'flying') sync()
+        if (game.mode !== 'flying') {
+          if (game.mode === 'crashed') gunAudio.playGroundImpact()
+          sync()
+        }
       }
     }
     gunAudio.updateEnemyEngine(
@@ -534,6 +603,7 @@ function start() {
   }
 
   // Expose read-only telemetry & deterministic inspection helpers for automated tests and visual review.
+  let debugShotSeq = 90000
   ;(window as unknown as Record<string, unknown>).__FLIGHT__ = {
     getState() {
       const g = gunnery.getHudSnapshot()
@@ -551,6 +621,8 @@ function start() {
         activeProjectiles: gunnery.projectiles.length + (encounter.active ? encounter.projectiles.length : 0),
         encounterActive: encounter.active,
         enemy: e,
+        playerDamage: encounter.active ? encounter.getPlayerDamageSnapshot(game.serviceEligible) : null,
+        enemyDamage: encounter.active ? encounter.getEnemyDamageSnapshot() : null,
         combatProjection: view.combatProjection,
         targets: gunnery.practiceTargets.map(t => ({
           id: t.spec.id,
@@ -561,9 +633,53 @@ function start() {
           destroyed: t.destroyed,
         })),
         gunEffects: view.gunEffectsStats(),
+        damageEffects: view.damageEffectsStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
       }
+    },
+    applyTestDamage(
+      target: 'player' | 'enemy',
+      component: 'structure' | 'engine' | 'leftWing' | 'rightWing' | 'tail' | 'fuel' | 'guns' | 'pilot',
+      hits = 1,
+    ) {
+      if (!encounter.active) return null
+      const tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
+      const pose = target === 'player' ? game.state : encounter.enemyState
+      const appliedEvents = []
+      for (let i = 0; i < hits; i++) {
+        const applied = tracker.applyDamageEvent(
+          {
+            tick: i,
+            timeSeconds: 0,
+            shooterId: target === 'player' ? 'dr1-1' : 'camel-1',
+            shooterTeam: target === 'player' ? 'DE' : 'RFC',
+            targetId: target === 'player' ? 'camel-1' : 'dr1-1',
+            targetTeam: target === 'player' ? 'RFC' : 'DE',
+            projectileId: ++debugShotSeq,
+            gun: 'left',
+            tracer: true,
+            position: { x: pose.position.x, y: pose.position.y, z: pose.position.z },
+            shooterPosition: { x: pose.position.x, y: pose.position.y, z: pose.position.z + 50 },
+            damage: 10,
+            fraction: 0.5,
+          },
+          pose.position,
+          pose.orientation,
+          component,
+        )
+        if (applied) appliedEvents.push(applied)
+      }
+      view.ingestDamageEvents(appliedEvents)
+      const eHud = encounter.getHudSnapshot(game.state)
+      const ctrl = {
+        roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
+        brake: false, focus: false, fire: false, assist: false, boost: false,
+        rear: false, level: false, distance: false, pause: false,
+      }
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      hud(performance.now())
+      return tracker.getSnapshot(game.serviceEligible)
     },
     aimAtTarget(targetId: string, distanceMeters = 120) {
       const target = gunnery.practiceTargets.find(t => t.spec.id === targetId)

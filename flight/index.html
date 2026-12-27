@@ -51,8 +51,22 @@
       <small id="hint">Enter or tap to start</small>
     </div>
     <footer>
-      <div class="plate"><div><small id="speedLabel">Airspeed</small><b id="speed">89</b> mph</div>
-      <div><small>Altitude</small><b id="height">984</b> ft</div></div>
+      <div class="footer-left">
+        <div class="plate"><div><small id="speedLabel">Airspeed</small><b id="speed">89</b> mph</div>
+        <div><small>Altitude</small><b id="height">984</b> ft</div></div>
+        <div id="damagePlate" class="plate" hidden>
+          <svg id="damageSilhouette" viewBox="0 0 64 56" width="52" height="45" aria-label="Aircraft condition">
+            <rect id="dmgWingLeft" x="2" y="19" width="25" height="9" rx="2" class="dmg-part"/>
+            <rect id="dmgWingRight" x="37" y="19" width="25" height="9" rx="2" class="dmg-part"/>
+            <rect id="dmgEngine" x="26" y="4" width="12" height="12" rx="3" class="dmg-part"/>
+            <rect id="dmgGuns" x="29" y="14" width="6" height="5" rx="1" class="dmg-part"/>
+            <rect id="dmgFuel" x="27" y="19" width="10" height="10" rx="1" class="dmg-part"/>
+            <rect id="dmgStructure" x="28" y="29" width="8" height="13" rx="1" class="dmg-part"/>
+            <polygon id="dmgTail" points="21,45 43,45 36,52 28,52" class="dmg-part"/>
+          </svg>
+          <div class="pilot-cell"><small>Pilot</small><span class="pilot-track"><span id="pilotHealthBar"></span></span><b id="damageStatus">Intact</b></div>
+        </div>
+      </div>
       <div class="plate"><div><small>Throttle</small><b id="power">64</b> %</div>
       <div><small>Leveling</small><b id="level">On</b></div>
       <div id="gunCell" data-state="cool"><small>Guns</small><div class="heat-row"><span class="heat-track"><span id="gunHeatBar"></span></span><b id="gunState">Ready</b></div></div></div>
