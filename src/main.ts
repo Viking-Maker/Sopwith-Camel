@@ -159,10 +159,12 @@ function pollGamepad(): void {
 window.addEventListener('pageshow', () => {
   if (!rafId) rafId = requestAnimationFrame(pollGamepad)
 })
-window.addEventListener('pagehide', () => {
-  disposed = true
+window.addEventListener('pagehide', event => {
   cancelAnimationFrame(rafId)
   rafId = 0
+  padNav.reset()
+  if (event.persisted) return
+  disposed = true
   sceneCtrl?.dispose()
   music.dispose()
   menuUi.dispose()

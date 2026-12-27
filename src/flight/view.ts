@@ -1,3 +1,4 @@
+import { readGear, surface } from './ground'
 import * as T from 'three'
 import { createSopwithCamel, type AircraftInstance } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
@@ -11,6 +12,20 @@ export function createView(canvas: HTMLCanvasElement) {
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.1
   const scene = new T.Scene()
+  // Soft contact shadow without a second render pass on mobile.
+  const shade = document.createElement('canvas')
+  shade.width = shade.height = 64
+  const ctx = shade.getContext('2d')!
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  gradient.addColorStop(0, '#151915')
+  gradient.addColorStop(1, 'transparent')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 64, 64)
+  const map = new T.CanvasTexture(shade)
+  const shadow = new T.Mesh(new T.PlaneGeometry(), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
+  shadow.rotation.order = 'YXZ'
+  shadow.rotation.x = -Math.PI / 2
+  scene.add(shadow)
   const chase = new Chase()
   const palette = getAtmospherePalette('midday')
   // Match the lower sky dome and shorten visibility near the finite sector edge.
@@ -28,6 +43,7 @@ export function createView(canvas: HTMLCanvasElement) {
   let plane: AircraftInstance
   let dirty = true
   let snap = true
+  const shadowAngles = new T.Euler()
   const wing = new T.Vector3()
 
   function resize() {
@@ -58,6 +74,12 @@ export function createView(canvas: HTMLCanvasElement) {
     const root = plane.root
     root.position.lerpVectors(previous.position, state.position, alpha)
     root.quaternion.slerpQuaternions(previous.orientation, state.orientation, alpha)
+    const { x, z } = root.position
+    shadow.position.set(x, surface(x, z) + 0.08, z)
+    shadow.rotation.y = shadowAngles.setFromQuaternion(root.quaternion, 'YXZ').y
+    shadow.scale.set(plane.spec.dimensions.wingspan.value * 1.3, plane.spec.dimensions.length.value, 1)
+    shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))
+    shadow.visible = shadow.material.opacity > 0
     const bank = -wing.set(1, 0, 0).applyQuaternion(root.quaternion).y
     plane.setAnimationState({
       propellerRadPerSec: game.boosting ? 155 : 35 + 100 * game.throttle,
@@ -65,6 +87,7 @@ export function createView(canvas: HTMLCanvasElement) {
       rudder: bank * 0.6, airspeedMps: state.speed,
     })
     plane.update(dt)
+    plane.components.wheelLeft.rotation.x = plane.components.wheelRight.rotation.x = game.wheelAngle
     world.update(dt)
     chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap)
     haze.far = Math.min(1850, Math.max(260, 2000 - game.range))
@@ -74,12 +97,15 @@ export function createView(canvas: HTMLCanvasElement) {
     dirty = snap = false
   }
   return {
-    draw, quality, resize, chase,
+    draw, quality, resize, chase, gear: readGear(plane!),
     reset() { snap = dirty = true },
     dispose() {
       world.dispose()
       plane.dispose()
       textures.dispose()
+      map.dispose()
+      shadow.geometry.dispose()
+      shadow.material.dispose()
       sky.geometry.dispose()
       sky.material.dispose()
       renderer.dispose()

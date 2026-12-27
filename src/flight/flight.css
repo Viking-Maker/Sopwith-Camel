@@ -57,3 +57,9 @@ a { text-align: center }
 @media (max-height: 500px) {
   #prompt { top: 21% }
 }
+#touch { display: none }
+@media (any-pointer: coarse) {
+  #touch:not([hidden]) { position: absolute; right: 4vw; top: 50%; transform: translateY(-50%); display: grid; gap: 4px }
+  #touch button { min-height: 42px; touch-action: none; padding: .4em; font-size: 12px }
+  #touch button:active { color: var(--gold); background: #284739 }
+}

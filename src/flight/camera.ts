@@ -19,13 +19,15 @@ export class Chase {
   update(position: Vector3, attitude: Quaternion, speed: number,
     lookX: number, lookY: number, rear: boolean, dt: number, snap = false) {
     const camera = this.camera
+    const nearGround = 1 - MathUtils.smoothstep(position.y - surface(position.x, position.z), 2, 20)
+    const attitudePitch = this.axis.copy(back).applyQuaternion(attitude).y * (rear ? 1 : -1)
     // Remove part of the bank without extracting Euler angles at the loop poles.
     const bank = this.axis.copy(right).applyQuaternion(attitude).y
     const upright = this.axis.copy(up).applyQuaternion(attitude).y
     this.desired.copy(attitude)
       .multiply(this.delta.setFromAxisAngle(back, -0.78 * bank * upright))
       .multiply(this.delta.setFromAxisAngle(up, rear ? Math.PI : -lookX * 2.4))
-      .multiply(this.delta.setFromAxisAngle(right, -0.38 - lookY * 0.85))
+      .multiply(this.delta.setFromAxisAngle(right, -0.38 - nearGround * (0.05 + attitudePitch) - lookY * 0.85))
     this.orbit.slerp(this.desired, snap ? 1 : 1 - Math.exp(-12 * dt))
     const distance = distances[this.distance]! * Math.max(1, 1.15 / camera.aspect)
     this.target.copy(back).applyQuaternion(this.orbit).multiplyScalar(distance)

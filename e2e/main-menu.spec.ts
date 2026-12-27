@@ -100,6 +100,8 @@ test('Xbox controller D-pad moves focus, A opens Free Flight submenu, B returns'
       value: () => {
         const key = Number(document.body.dataset.padBtn ?? -1)
         const ly = Number(document.body.dataset.padLy ?? 0)
+        // Emit a tap for one poll. A slow frame must not turn it into a held direction.
+        if (key !== -1) document.body.dataset.padBtn = '-1'
         return [{
           mapping: 'standard',
           connected: true,

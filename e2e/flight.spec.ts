@@ -41,3 +41,39 @@ test('Free Flight starts airborne and waits for deliberate activation after disc
   await expect(page.locator('#power')).toHaveText('64', { timeout: 15000 })
   expect(errors).toEqual([])
 })
+
+test.describe('touch ground start', () => {
+  test.use({ hasTouch: true, viewport: { width: 844, height: 390 } })
+
+  test('throttle, brake, landing aid and ground restart', async ({ page }) => {
+    test.setTimeout(90000)
+    await page.goto('/flight/?start=ground')
+    await page.locator('#launch').tap()
+    const status = page.locator('#warnings')
+    await expect(status).toContainText('Parked', { timeout: 15000 })
+    await page.locator('#aid').tap()
+    await expect(status).toContainText('Aid on')
+    const client = await page.context().newCDPSession(page)
+    async function hold(key: string) {
+      const box = await page.locator('[data-key="' + key + '"]').boundingBox()
+      if (!box) throw new Error('Missing touch control ' + key)
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
+        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      ] })
+    }
+    const release = () => client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await hold('KeyE')
+    await expect(status).toContainText('Taxiing', { timeout: 20000 })
+    await release()
+    await hold('ShiftLeft')
+    await expect(status).toContainText('BRAKE', { timeout: 15000 })
+    await release()
+    await hold('KeyQ')
+    await expect(page.locator('#power')).toHaveText('0', { timeout: 15000 })
+    await release()
+    await page.locator('#pause').tap()
+    await page.locator('#restart').tap()
+    await expect(status).toHaveText('Parked', { timeout: 15000 })
+    await expect(page.locator('#speed')).toHaveText('0')
+  })
+})
