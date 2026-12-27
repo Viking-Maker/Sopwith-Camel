@@ -23,6 +23,10 @@ Baseline agreed December 26, 2026. Working subtitle **Knights of the Western Fro
 | 17 | Cloud engineering | TypeScript, Three.js, Vite, GitHub, Cloudflare and two cloud agents |
 | 18 | Staged release | Device diagnostics before flight, then combat, campaign and release |
 
+## Revisions
+
+**December 27, 2026 · Decision 18.** The owner tested First Contact on Fire TV and found it playable but unsatisfactory. Fire TV is outside the support scope. Its performance, browser compatibility and input behavior no longer constrain features, graphics budgets, testing or release decisions. The [device matrix](TESTING.md#physical-device-matrix) defines the required platforms. Keep Xbox controller navigation and TV readability.
+
 ## Scope boundaries
 
 Keep history in the action and the skippable newspaper. Exclude the encyclopedia and historical archives. Multiplayer and additional theaters are future options. Numerical balance, visual budgets, specific aircraft dates and browser mappings require validation. Record future revisions with the date, decision ID and gameplay consequence.

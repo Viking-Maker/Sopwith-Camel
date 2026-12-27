@@ -13,7 +13,7 @@ Phase 1 follow-up C06 integrates the merged A03, A04 and C05 work. [Free Flight]
 | A01 | Antigravity | C02 contract | Build the controller-friendly diagnostics screen from fixtures. Include large text, safe margins, visible focus and screenshot-friendly errors |
 | C03 | Codex | C02 | Implement live polling, disconnect handling, WebGL 2 workload, audio test and sanitized report export. Keep diagnostics usable if canvas creation fails |
 | C04 | Codex | A01, C03 | Integrate /diagnostics, verify automated checks, configure Pages preview with authorized account access and record its URL |
-| T01 | Owner and Codex | C04 | Exercise the four physical devices, record results, triage obstacles and choose starting graphics presets |
+| T01 | Owner and Codex | C04 | Exercise each [required device](TESTING.md#physical-device-matrix), record results, triage obstacles and choose starting graphics presets |
 
 A01 and C03 can proceed independently after the contract lands. Keep UI and browser adapters in separate modules.
 
