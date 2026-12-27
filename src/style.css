@@ -36,7 +36,23 @@ p {
 }
 
 footer {
-  margin: 7vh auto 0;
+  margin: 3vh auto 0;
   width: fit-content;
   font: clamp(0.875rem, 1.4vw, 1.25rem)/1.6 monospace;
+}
+
+main a {
+  display: inline-block;
+  margin-top: 4vh;
+  padding: 0.65em 1.4em;
+  background: #ecc886;
+  color: #1a231e;
+  border-radius: 0.3em;
+  text-decoration: none;
+  font: bold clamp(1rem, 2vw, 1.3rem) Georgia, serif;
+}
+
+main a:focus, main a:hover {
+  outline: 3px solid #fff4db;
+  outline-offset: 4px;
 }

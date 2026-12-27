@@ -5,7 +5,7 @@
 
 Chase a rival through the clouds, nurse a damaged fighter home and land to take another aircraft up. If your pilot is lost, a recruit takes over in the same squadron. The front remembers what happened.
 
-**Phase 0** — The C01 boot screen shows build identity without requiring a controller. Gameplay and diagnostics are pending. See [progress](docs/PROGRESS.md).
+**Phase 0** — Select **Open diagnostics** from the home screen or visit `/diagnostics/` to test your browser and controller. Press a controller button to make it visible to the browser. Use the D-pad or left stick to move, A to select, B to close the report and the right stick to scroll. Audio and fullscreen may require a tap. Gameplay is pending.
 
 ## Start here
 
@@ -19,6 +19,6 @@ Chase a rival through the clouds, nurse a damaged fighter home and land to take 
 
 [Codex and shared guidance](AGENTS.md) · [Antigravity guidance](GEMINI.md)
 
-GitHub holds the project history. Cloud agents build and test feature branches. The planned Cloudflare Pages previews let the owner playtest from a browser without a development computer. No local setup is required of the player.
+See [Cloudflare Pages deployment](docs/DEPLOYMENT.md) and [diagnostics modes](docs/DIAGNOSTICS.md).
 
 Use Node from `.nvmrc`, run `npm ci`, then `npm run dev`. To inspect the production output, run `npm run build` followed by `npm run preview`. The screen displays the package version, short commit ID (or local for archives), and Three.js revision. No runtime services or credentials are required. See [automated checks](docs/TESTING.md) for browser setup.

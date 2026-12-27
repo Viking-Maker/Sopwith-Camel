@@ -13,7 +13,7 @@ function attachErrorCollector(page: Page): string[] {
 test('renders all five fixtures with clear labels and zero console/network errors', async ({ page }) => {
   const errors = attachErrorCollector(page)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto('/diagnostics/')
+  await page.goto('/diagnostics/?fixture=connected')
 
   // Simulated fixture label must be unmistakable on preview screen.
   await expect(page.getByText('SIMULATED FIXTURE', { exact: true })).toBeVisible()
@@ -53,7 +53,7 @@ test('renders all five fixtures with clear labels and zero console/network error
 test('supports keyboard/controller-equivalent navigation and report dialog', async ({ page }) => {
   const errors = attachErrorCollector(page)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto('/diagnostics/')
+  await page.goto('/diagnostics/?fixture=connected')
 
   // Initial focus lands on the active fixture button without pointer hover.
   await expect(page.locator('[data-fixture-id="connected"]')).toBeFocused()
