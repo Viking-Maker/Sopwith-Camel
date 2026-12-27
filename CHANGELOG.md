@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- C02 added typed diagnostics snapshots, five fixtures and text for missing or failed browser features.
+
 - C01 added a controller-free boot screen with build identity and automated checks for the static Vite build.
 
 ### December 26, 2026
