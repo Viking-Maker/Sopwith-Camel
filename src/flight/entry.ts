@@ -606,6 +606,12 @@ function start() {
       if (!event.repeat) pause()
       return
     }
+    // A quick press and release can both arrive between animation frames.
+    // Consume this shortcut here so the polled controls cannot toggle it twice.
+    if (event.code === 'KeyV') {
+      if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) toggleCameraMode()
+      return
+    }
     if (event.code === 'KeyM' && !event.repeat && game.mode === 'flying') {
       const enabled = input('music')
       enabled.checked = !enabled.checked

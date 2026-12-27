@@ -92,7 +92,7 @@ test('A11 · Cockpit view, physical gunsight alignment, controls, persistence an
 
   // 2. Press V to toggle to cockpit view: hides pilot, suppresses floating reticle, persists choice
   await page.keyboard.press('KeyV')
-  await page.waitForTimeout(150)
+  await expect(page.locator('#reticle')).toBeHidden()
   const cockpitState = await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.getState())
   expect(cockpitState.cameraMode).toBe('cockpit')
   expect(cockpitState.pilotVisible).toBe(false)
@@ -149,7 +149,7 @@ test('A11 · Cockpit view, physical gunsight alignment, controls, persistence an
 
   // Toggle back to chase via V and confirm pilot + floating reticle restore cleanly
   await page.keyboard.press('KeyV')
-  await page.waitForTimeout(150)
+  await expect(page.locator('#reticle')).toBeVisible()
   const restoredChase = await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.getState())
   expect(restoredChase.cameraMode).toBe('chase')
   expect(restoredChase.pilotVisible).toBe(true)
@@ -303,11 +303,10 @@ test('A11 · Xbox Y controller toggle and landscape phone touch button', async (
     api.setFrozen(false)
     ;(window as unknown as { __SET_PAD_Y__: (p: boolean) => void }).__SET_PAD_Y__(true)
   })
-  await page.waitForTimeout(180)
+  await expect(cameraBtn).toHaveAttribute('aria-pressed', 'false')
   await page.evaluate(() => {
     ;(window as unknown as { __SET_PAD_Y__: (p: boolean) => void }).__SET_PAD_Y__(false)
   })
-  await page.waitForTimeout(100)
   const afterY = await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.getState())
   expect(afterY.cameraMode).toBe('chase')
   expect(afterY.pilotVisible).toBe(true)

@@ -6,10 +6,10 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 
 | ID | Owner | Starting point | Deliverable |
 | --- | --- | --- | --- |
-| A11 | Antigravity | A10 merged, prompt supplied | Cockpit and physical gunsight |
+| A11 | Antigravity | PR #28, device feedback pending | Cockpit and physical gunsight |
 | A12 | Antigravity | A11 tested, cockpit feedback available | Period HUD, target cues and two-aircraft combat report |
 | A13 | Antigravity | A12 settings defined | Persistent preferences and controller continuity |
-| C10 | Codex | A09 damage and A10 outcomes stable, agree controls with A13 | Multi-aircraft simulation and formation AI |
+| C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
 | A14 | Antigravity | C10 interfaces merged | Wingmen and multiple opponents in play |
 
 Default to one active feature. C10 can proceed alongside UI work if needed once interfaces and file ownership are agreed. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
@@ -40,6 +40,8 @@ Reproduce Xbox Edge returning to browser controls after a screen change. Trace f
 **Acceptance.** Navigate home → briefing → flight → pause → report → replay → home using one controller. Test reload, disconnect, background, reconnect, audio unlock and held-button release. Confirm no accidental boost, shot or menu action. Repeat with touch. Record physical Xbox results separately from simulated input.
 
 ## C10 · Formation and opponent logic
+
+**Merged in PR #27.** See the [A14 integration contract and seeded results](FORMATION_AI.md). A13 and A14 retain control mapping and presentation ownership.
 
 Use a dedicated simulation branch. Generalize the current one-opponent encounter with stable aircraft, team, pilot and shooter IDs. Preserve the fixed tick, common physics, delayed perception, damage attribution and independent weapons. Add formation spacing, collision avoidance, leader loss, target assignment, engagement, regroup, disengage and return. Expose typed orders, observed contacts, role, target, outcomes and debug metrics to A14.
 
