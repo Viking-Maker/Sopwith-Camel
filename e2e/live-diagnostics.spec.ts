@@ -16,6 +16,9 @@ declare global {
 let script: string
 test.beforeAll(async () => {
   const result = await build({
+    // Keep this single-entry test bundle independent of the site's multi-page inputs.
+    configFile: false,
+    define: { __BUILD_ID__: JSON.stringify('diagnostics-e2e') },
     logLevel: 'error',
     build: { write: false, lib: { entry: 'src/diagnostics/live/index.ts', name: 'probes', formats: ['iife'] } },
   })
