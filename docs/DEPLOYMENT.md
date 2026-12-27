@@ -6,6 +6,8 @@ The target is the existing **sopwith-camel** Worker at [sopwith-camel.jgust74.wo
 
 Use the repository root, Node from .nvmrc and the reviewed commit. Cloudflare Workers Builds tracks `develop` as the production branch. After a push, verify the home screen build ID and open [Free Flight](https://sopwith-camel.jgust74.workers.dev/flight/).
 
+If a push does not start a build, check that the Cloudflare GitHub app has access to `Viking-Maker/Sopwith-Camel` and that builds are enabled for `develop`.
+
 | Step | Command |
 | --- | --- |
 | Install from lockfile | `npm ci` |
