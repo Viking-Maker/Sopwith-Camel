@@ -4,7 +4,7 @@ The target is the existing **sopwith-camel** Worker at [sopwith-camel.jgust74.wo
 
 ## Build and publish
 
-Use the repository root, Node from .nvmrc and the reviewed commit. The initial diagnostics candidate is on develop. The original main branch contains design documents only. Check branch contents before changing a production build trigger.
+Use the repository root, Node from .nvmrc and the reviewed commit. Cloudflare Workers Builds tracks `develop` as the production branch. After a push, verify the home screen build ID and open [Free Flight](https://sopwith-camel.jgust74.workers.dev/flight/).
 
 | Step | Command |
 | --- | --- |
