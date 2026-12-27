@@ -10,7 +10,9 @@
     "test": "vitest run src",
     "build": "vite build",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:worker": "npx --yes cf@1.4.0 deploy ./dist --dry-run",
+    "deploy:worker": "npx --yes cf@1.4.0 deploy ./dist"
   },
   "dependencies": {
     "three": "0.188.0"
