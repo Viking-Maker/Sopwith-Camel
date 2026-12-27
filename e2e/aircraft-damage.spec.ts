@@ -15,7 +15,6 @@ interface DamageSnap {
   leakingFuel: boolean
   destroyed: boolean
   outcome: string
-  outcome: string
   engineFailed: boolean
   hitCount: number
 }
