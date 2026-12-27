@@ -18,6 +18,7 @@ import {
   type FlightState,
 } from '../physics/flight.ts'
 import { surface } from './ground.ts'
+import { AircraftDamage, type AircraftDamageSnapshot, type DamageAppliedEvent } from './damage.ts'
 import type { MuzzleOffsets, QueuedImpactEvent, QueuedShotEvent } from './gunnery.ts'
 import type { Flight } from './simulation.ts'
 
@@ -193,6 +194,8 @@ function pointToSegmentDistance(p: Vec3, a: Vec3, b: Vec3): number {
  */
 export class FirstContactEncounter {
   readonly combat: Combat
+  readonly playerDamage: AircraftDamage
+  readonly enemyDamage: AircraftDamage
   private pilot: Pilot
   private difficultySetting: Difficulty
   private enabled: boolean
@@ -221,6 +224,7 @@ export class FirstContactEncounter {
   private readonly queuedShots: QueuedShotEvent[] = []
   private readonly queuedImpacts: QueuedImpactEvent[] = []
   private readonly queuedDamage: DamageEvent[] = []
+  private readonly queuedAppliedDamage: DamageAppliedEvent[] = []
   private readonly queuedNearMisses: NearMissEvent[] = []
   private readonly nearMissedIds = new Set<number>()
   private readonly prevProjectilePos = new Map<number, Vec3>()
@@ -264,6 +268,8 @@ export class FirstContactEncounter {
       {},
       options?.combatSeed ?? DEFAULT_ENEMY_COMBAT_SEED,
     )
+    this.playerDamage = new AircraftDamage(PLAYER_AIRCRAFT_ID, 1917)
+    this.enemyDamage = new AircraftDamage(ENEMY_AIRCRAFT_ID, (options?.combatSeed ?? DEFAULT_ENEMY_COMBAT_SEED) + 17)
     const refPlayer = options?.playerSpawn ?? this.defaultAirSpawn(options?.terrain ?? surface)
     this.enemyState = this.enemyPrevious = createEnemySpawnState(refPlayer, options?.terrain ?? surface)
   }
@@ -381,6 +387,8 @@ export class FirstContactEncounter {
     this.tickCount += 1
     this.elapsedSeconds += STEP_SECONDS
     this.incomingHitFlash = Math.max(0, this.incomingHitFlash - STEP_SECONDS * 2.8)
+    this.playerDamage.step(STEP_SECONDS)
+    this.enemyDamage.step(STEP_SECONDS)
 
     const ownStart = this.enemyState
     this.enemyPrevious = ownStart
@@ -406,16 +414,19 @@ export class FirstContactEncounter {
       this.enemyAttackSeconds += STEP_SECONDS
     }
 
-    this.enemyThrottle = pilotFlight.throttle
-    this.enemyState = stepFlight(ownStart, pilotFlight, fokkerDrI)
+    const modulatedFlight = this.enemyDamage.modulateInput(pilotFlight)
+    const damagedConfig = this.enemyDamage.applyToConfig(fokkerDrI)
+    this.enemyThrottle = modulatedFlight.throttle
+    this.enemyState = this.enemyCrashed ? ownStart : stepFlight(ownStart, modulatedFlight, damagedConfig)
 
-    // Keep enemy softly above ground floor during non-destructive A08 combat if it grazes low,
-    // while accurately recording terrain collision flags for balance telemetry.
+    // Keep enemy softly above ground floor while recording real terrain impact outcomes.
     const groundY = terrain(this.enemyState.position.x, this.enemyState.position.z)
     const clearance = this.enemyState.position.y - groundY
-    if (clearance <= 1.5) {
+    if (!this.enemyCrashed && clearance <= 1.5) {
       this.enemyCrashed = true
+      this.enemyDamage.recordGroundImpact(false)
       this.enemyState.position.y = groundY + 1.5
+      this.enemyState = { ...this.enemyState, speed: 0, rollRate: 0, pitchRate: 0 }
     }
 
     // Update enemy target volume for player's Combat sweep (both aircraft have now advanced).
@@ -433,21 +444,22 @@ export class FirstContactEncounter {
     playerTarget.start = playerStart.position
     playerTarget.end = playerEnd.position
 
-    const ownVel = flightTelemetry(ownStart, fokkerDrI).velocity
-    this.lastEnemyTrigger = trigger
+    const ownVel = flightTelemetry(ownStart, damagedConfig).velocity
+    const allowFire = this.enemyDamage.shouldAllowFire(trigger)
+    this.lastEnemyTrigger = allowFire
     this.combat.step(
       {
         position: ownStart.position,
         orientation: ownStart.orientation,
         velocity: ownVel,
         muzzles: this.muzzles,
-        trigger,
+        trigger: allowFire,
       },
       this.playerTargetScratch,
       terrain,
     )
 
-    this.consumeEnemyEvents(this.combat.shots, this.combat.impacts, ownStart.position)
+    this.consumeEnemyEvents(this.combat.shots, this.combat.impacts, ownStart.position, playerEnd)
     this.detectNearMisses(playerEnd.position)
 
     const sep = this.enemyState.position.distanceTo(playerEnd.position)
@@ -468,6 +480,7 @@ export class FirstContactEncounter {
     shots: readonly Shot[],
     impacts: readonly Impact[],
     shooterPos: Vec3,
+    playerPose: FlightState,
   ): void {
     for (const shot of shots) {
       this.enemyShotsFiredCount += 1
@@ -487,7 +500,7 @@ export class FirstContactEncounter {
         this.enemyHitsOnPlayerCount += 1
         this.incomingHitFlash = 1
         this.incomingHitFrom = { x: shooterPos.x, y: shooterPos.y, z: shooterPos.z }
-        this.queuedDamage.push({
+        const damageEvent: DamageEvent = {
           tick: this.tickCount,
           timeSeconds: this.elapsedSeconds,
           shooterId: ENEMY_AIRCRAFT_ID,
@@ -501,7 +514,14 @@ export class FirstContactEncounter {
           shooterPosition: { x: shooterPos.x, y: shooterPos.y, z: shooterPos.z },
           damage: impact.damage,
           fraction: impact.fraction,
-        })
+        }
+        this.queuedDamage.push(damageEvent)
+        const applied = this.playerDamage.applyDamageEvent(
+          damageEvent,
+          playerPose.position,
+          playerPose.orientation,
+        )
+        if (applied) this.queuedAppliedDamage.push(applied)
       }
 
       this.queuedImpacts.push({
@@ -539,7 +559,8 @@ export class FirstContactEncounter {
   }
 
   /**
-   * Record a player hit on the enemy aircraft (called after player's Combat tick consumes impacts).
+   * Record a player hit on the enemy aircraft (called after player's Combat tick consumes impacts)
+   * and apply it once through the shared AircraftDamage system.
    */
   recordPlayerHitOnEnemy(impact: Impact, playerPos: Vec3): DamageEvent {
     this.playerHitsOnEnemyCount += 1
@@ -559,19 +580,35 @@ export class FirstContactEncounter {
       fraction: impact.fraction,
     }
     this.queuedDamage.push(event)
+    const applied = this.enemyDamage.applyDamageEvent(
+      event,
+      this.enemyState.position,
+      this.enemyState.orientation,
+    )
+    if (applied) this.queuedAppliedDamage.push(applied)
     return event
+  }
+
+  getEnemyDamageSnapshot(): AircraftDamageSnapshot {
+    return this.enemyDamage.getSnapshot(false)
+  }
+
+  getPlayerDamageSnapshot(serviceEligible = false): AircraftDamageSnapshot {
+    return this.playerDamage.getSnapshot(serviceEligible)
   }
 
   drainEvents(): {
     shots: QueuedShotEvent[]
     impacts: QueuedImpactEvent[]
     damageEvents: DamageEvent[]
+    damageApplied: DamageAppliedEvent[]
     nearMisses: NearMissEvent[]
   } {
     return {
       shots: this.queuedShots.splice(0, this.queuedShots.length),
       impacts: this.queuedImpacts.splice(0, this.queuedImpacts.length),
       damageEvents: this.queuedDamage.splice(0, this.queuedDamage.length),
+      damageApplied: this.queuedAppliedDamage.splice(0, this.queuedAppliedDamage.length),
       nearMisses: this.queuedNearMisses.splice(0, this.queuedNearMisses.length),
     }
   }
@@ -615,6 +652,8 @@ export class FirstContactEncounter {
   reset(playerSpawn?: FlightState, terrain: Terrain = surface): void {
     this.pilot.reset()
     this.combat.reset()
+    this.playerDamage.reset()
+    this.enemyDamage.reset()
     const refPlayer = playerSpawn ?? this.defaultAirSpawn(terrain)
     this.enemyState = this.enemyPrevious = createEnemySpawnState(refPlayer, terrain)
     this.enemyThrottle = 0.68
@@ -634,6 +673,7 @@ export class FirstContactEncounter {
     this.queuedShots.length = 0
     this.queuedImpacts.length = 0
     this.queuedDamage.length = 0
+    this.queuedAppliedDamage.length = 0
     this.queuedNearMisses.length = 0
     this.nearMissedIds.clear()
     this.prevProjectilePos.clear()

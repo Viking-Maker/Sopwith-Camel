@@ -12,6 +12,11 @@ export interface GunAudioController {
   playTargetHit(destroyed: boolean): void
   playIncomingHit(): void
   playNearMiss(distanceMeters: number): void
+  playWoodFabricDamage(): void
+  playEngineSputter(severity: number): void
+  playFireCrackle(): void
+  playStructuralFailure(): void
+  playGroundImpact(): void
   playOverheat(): void
   updateEnemyEngine(distanceMeters: number, speedMps: number, active: boolean): void
   suspend(): void
@@ -273,6 +278,118 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
       bp.connect(env)
       env.connect(masterGain)
       src.start(now, 0.18, 0.1)
+    },
+    playWoodFabricDamage() {
+      if (muted || volume <= 0.001) return
+      const audio = ensureContext()
+      if (!audio || !masterGain || !noiseBuffer || audio.state !== 'running') return
+      const now = audio.currentTime
+      const src = audio.createBufferSource()
+      src.buffer = noiseBuffer
+      const bp = audio.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.setValueAtTime(1450, now)
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.085)
+      bp.Q.value = 1.1
+      const env = audio.createGain()
+      env.gain.setValueAtTime(0.0001, now)
+      env.gain.linearRampToValueAtTime(0.24, now + 0.008)
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.11)
+      src.connect(bp)
+      bp.connect(env)
+      env.connect(masterGain)
+      src.start(now, 0.08, 0.12)
+    },
+    playEngineSputter(severity: number) {
+      if (muted || volume <= 0.001 || severity <= 0.05) return
+      const audio = ensureContext()
+      if (!audio || !masterGain || audio.state !== 'running') return
+      const now = audio.currentTime
+      const osc = audio.createOscillator()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(72 - severity * 18, now)
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.09)
+      const lp = audio.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = 240
+      const env = audio.createGain()
+      env.gain.setValueAtTime(0.16 * Math.min(1, severity), now)
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.1)
+      osc.connect(lp)
+      lp.connect(env)
+      env.connect(masterGain)
+      osc.start(now)
+      osc.stop(now + 0.11)
+    },
+    playFireCrackle() {
+      if (muted || volume <= 0.001) return
+      const audio = ensureContext()
+      if (!audio || !masterGain || !noiseBuffer || audio.state !== 'running') return
+      const now = audio.currentTime
+      const src = audio.createBufferSource()
+      src.buffer = noiseBuffer
+      const bp = audio.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = 620
+      bp.Q.value = 0.7
+      const env = audio.createGain()
+      env.gain.setValueAtTime(0.001, now)
+      env.gain.linearRampToValueAtTime(0.14, now + 0.04)
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.24)
+      src.connect(bp)
+      bp.connect(env)
+      env.connect(masterGain)
+      src.start(now, 0.22, 0.25)
+    },
+    playStructuralFailure() {
+      if (muted || volume <= 0.001) return
+      const audio = ensureContext()
+      if (!audio || !masterGain || !noiseBuffer || audio.state !== 'running') return
+      const now = audio.currentTime
+      const src = audio.createBufferSource()
+      src.buffer = noiseBuffer
+      const lp = audio.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(1200, now)
+      lp.frequency.exponentialRampToValueAtTime(180, now + 0.36)
+      const env = audio.createGain()
+      env.gain.setValueAtTime(0.38, now)
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.42)
+      src.connect(lp)
+      lp.connect(env)
+      env.connect(masterGain)
+      src.start(now, 0, 0.44)
+    },
+    playGroundImpact() {
+      if (muted || volume <= 0.001) return
+      const audio = ensureContext()
+      if (!audio || !masterGain || !noiseBuffer || audio.state !== 'running') return
+      const now = audio.currentTime
+      const osc = audio.createOscillator()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(110, now)
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.26)
+      const oEnv = audio.createGain()
+      oEnv.gain.setValueAtTime(0.45, now)
+      oEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.28)
+      osc.connect(oEnv)
+      oEnv.connect(masterGain)
+      osc.start(now)
+      osc.stop(now + 0.3)
+
+      const src = audio.createBufferSource()
+      src.buffer = noiseBuffer
+      const lp = audio.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.setValueAtTime(520, now)
+      lp.frequency.exponentialRampToValueAtTime(95, now + 0.32)
+      const nEnv = audio.createGain()
+      nEnv.gain.setValueAtTime(0.36, now)
+      nEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.36)
+      src.connect(lp)
+      lp.connect(nEnv)
+      nEnv.connect(masterGain)
+      src.start(now, 0.02, 0.38)
     },
     playOverheat() {
       if (muted || volume <= 0.001) return
