@@ -20,12 +20,13 @@ Exercise startup, menu focus, fixture input, error states and missing assets. Ad
 
 ## Physical device matrix
 
+These three device and browser combinations define the required hardware checks for development and release. Use Xbox Series X for TV layout and viewing-distance checks.
+
 | Device | Browser | Initial focus | Result |
 | --- | --- | --- | --- |
 | Xbox Series X | Edge | Game controls, reserved buttons, viewport | Pending |
 | Android phone | Chrome | Bluetooth input, orientation, resume | Pending |
-| iPad mini | Safari | Audio unlock, controller recovery, safe margins | Pending |
-| Insignia Fire TV | Firefox installed from Android APK | Actual version, GPU, stick and trigger mapping | Pending |
+| iPad mini 4 | Safari 15 | Audio unlock, controller recovery, safe margins | Pending |
 
 ## First preview run
 

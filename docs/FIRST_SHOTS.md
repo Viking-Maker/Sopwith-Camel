@@ -49,5 +49,5 @@ Existing controls (throttle `LB`/`RB` or `Q`/`E`, brake `LT` or `Shift`, boost `
 
 ## Known Limitations
 
-- Automated verification ran in headless Chromium (`SwiftShader`); physical-device frame pacing, audio latency, and real thumb ergonomics on Xbox Series X Edge, Android Chrome, iPad mini Safari, and Fire TV Firefox still require a physical device test pass.
+- Automated verification ran in headless Chromium (`SwiftShader`); physical-device frame pacing, audio latency, and real thumb ergonomics on the [required devices](TESTING.md#physical-device-matrix) still require a physical device test pass.
 - Gun audio currently uses lightweight procedural Web Audio synthesis intended as an easily swappable placeholder behind `src/audio/gun-sfx.ts` when recorded WWI machine gun samples are added.

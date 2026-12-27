@@ -63,6 +63,6 @@ Per A08 scope rules, `src/ai/` was **not** modified or artificially improved. Th
 
 ## Known Limitations & Open Risks
 
-- Automated verification ran in headless Chromium (`SwiftShader`); physical-device frame pacing, audio feel, and controller/touch ergonomics on Xbox Series X Edge, Android Chrome, iPad mini Safari, and Fire TV Firefox still require hardware testing.
+- Automated verification ran in headless Chromium (`SwiftShader`); physical-device frame pacing, audio feel, and controller/touch ergonomics on the [required devices](TESTING.md#physical-device-matrix) still require hardware testing.
 - Aircraft destruction, permanent component damage, pilot injury, campaign consequences, and results screens are intentionally deferred to Task A09.
 - Procedural Web Audio rotary engine and Spandau gunfire remain swappable placeholders behind `src/audio/gun-sfx.ts`.

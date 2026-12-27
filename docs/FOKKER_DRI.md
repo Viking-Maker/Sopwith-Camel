@@ -89,5 +89,5 @@ All coordinates follow the shared project conventions (`1 unit = 1 meter`, `+Y` 
 ## Asset Provenance & Known Limitations
 
 - **Asset provenance:** 100% original procedural Three.js geometry and Canvas 2D textures generated locally in `src/aircraft/`. Zero external models, licensed textures, or paid runtime AI services.
-- **Physical device testing pending:** All automated checks and screenshots ran in headless Chromium with SwiftShader software WebGL. Real GPU performance and touch/controller feel on Xbox Series X Edge, Android Chrome, iPad mini Safari, and Fire TV Firefox remain pending physical hardware verification.
+- **Physical device testing pending:** All automated checks and screenshots ran in headless Chromium with SwiftShader software WebGL. Real GPU performance and touch/controller feel on the [required devices](TESTING.md#physical-device-matrix) remain pending physical hardware verification.
 - **Multi-aircraft instancing note:** Individual `createFokkerDrI` instances currently own their own material/texture bundle for full per-instance livery & wireframe independence; when spawning large enemy formations in Phase 2/3, sharing immutable per-livery textures across Low-LOD AI aircraft can further reduce GPU memory.

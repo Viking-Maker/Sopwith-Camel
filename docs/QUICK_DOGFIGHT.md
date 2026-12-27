@@ -76,5 +76,5 @@ Actions: **Fly Again**, **Change Difficulty**, and **Main Menu**.
 
 ## Known Limitations
 
-- Automated verification ran in headless Chromium (`SwiftShader`). Physical-device testing for audio transitions, controller ergonomics, and viewport safe margins remains pending on Xbox Series X Edge, Android Chrome, iPad mini 4 Safari 15, and Fire TV Firefox.
+- Automated verification ran in headless Chromium (`SwiftShader`). Physical-device testing for audio transitions, controller ergonomics, and viewport safe margins remains pending on the [required devices](TESTING.md#physical-device-matrix).
 - Quick Dogfight is currently fixed to Sopwith Camel F.1 vs. Fokker Dr.I (425/17) over Vert Galant; aircraft/map selection and campaign progression remain out of scope for A10.

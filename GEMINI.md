@@ -6,4 +6,4 @@ For the first diagnostics screen, consume the typed snapshot provided by Codex. 
 
 For later work, put aircraft specifications and mission content in data files. Consume the shared action map, simulation state and audio interfaces. Report missing fields to Codex with a minimal example. Avoid duplicating flight logic or save schemas in UI code.
 
-Include controller steps, phone and TV screenshots when feasible, asset provenance and any performance changes in each pull request.
+Include controller steps, phone and Xbox TV layout screenshots when feasible, asset provenance and any performance changes in each pull request.

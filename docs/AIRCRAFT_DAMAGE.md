@@ -66,7 +66,7 @@ Destroyed aircraft immediately stop firing (`shouldAllowFire()` returns `false`)
 
 ## Limitations & Future Codex Notes
 
-- Physical device verification on Xbox Series X Edge, Android Chrome, iPad mini 4 Safari 15, and Fire TV Firefox remains pending (automated checks ran in headless Chromium / SwiftShader).
+- Physical device verification on the [required devices](TESTING.md#physical-device-matrix) remains pending (automated checks ran in headless Chromium / SwiftShader).
 - Individual canvas bullet holes / scorch decals directly on aircraft wing textures are approximated via particle puffs/splinters for memory efficiency; per-instance decal overlays can be evaluated in a future visual polish task.
 - AI difficulty rebalancing was intentionally skipped per task constraints and remains queued for separate evaluation now that permanent damage is active.
 - Campaign inventory, aircraft replacement, and interactive service-zone repair UI remain deferred; `repairAvailable` is cleanly exposed from existing `Flight.serviceEligible`.

@@ -1,6 +1,6 @@
 # Technical architecture
 
-Status: planned. Build a static TypeScript application with Vite, Three.js and WebGL 2. Use the Gamepad API and Web Audio. Keep the simulation independent of browser globals. Target landscape play on four devices.
+Status: planned. Build a static TypeScript application with Vite, Three.js and WebGL 2. Use the Gamepad API and Web Audio. Keep the simulation independent of browser globals. Target landscape play on the [required devices](TESTING.md#physical-device-matrix).
 
 ## Module boundaries
 
@@ -23,7 +23,7 @@ Read input into typed actions. Advance simulation in fixed steps with bounded ca
 2. Autosave checkpoints and sortie results. Offer manual saves between missions, multiple slots, import/export and previous versions. Validate format and migrate a copy before replacing anything. Report storage failures visibly.
 3. Queue changes offline. When connected, send the base revision and unique operation ID to a Cloudflare Worker. Store player data in D1. Use R2 only if larger assets or backups justify it.
 4. Accept a revision only if its parent is current. Retry duplicate operations safely. If two devices diverge, keep both versions and show date, pilot, mission and device. Let the owner choose or retain both slots. Never silently overwrite a branch.
-5. Link a TV or console with a short-lived, single-use code or QR and explicit approval on an authenticated device. Check slot ownership server-side. Support revocation and rate limits. Keep secrets outside the bundle. Use established authentication libraries.
+5. Link a console with a short-lived, single-use code or QR and explicit approval on an authenticated device. Check slot ownership server-side. Support revocation and rate limits. Keep secrets outside the bundle. Use established authentication libraries.
 
 Local saving lands before cloud sync. Offline saving assumes the game is loaded. Full offline startup is a separate capability. Separate test and production data.
 

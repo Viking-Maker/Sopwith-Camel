@@ -1,5 +1,7 @@
 # Project status
 
+**December 27, 2026 · T01.** The owner narrowed hardware verification to Xbox Series X, Android phone and iPad mini 4 after testing First Contact. Use the [device matrix](TESTING.md#physical-device-matrix) for future work. See [Decision 18](DECISIONS.md#revisions).
+
 C08 on `codex/c08-gunnery-core` adds [arcade gunnery](GUNNERY.md); A07 on `antigravity/a07-first-shots` integrates it into playable Free Flight with [First Shots and Target Practice](FIRST_SHOTS.md).
 
 C06 on `codex/first-playable-flight` connects C05, A03 and A04 in [Free Flight](FREE_FLIGHT.md). Automated checks and screenshot review cover Chromium. Verify handling and performance on physical devices before tuning the next phase.

@@ -70,6 +70,6 @@ Static airfield structures are merged by material into 6–7 draw calls, trees/c
 
 ## Known Limitations & Follow-Up
 
-- **Physical device performance unverified:** Automated checks ran in headless Chromium with SwiftShader software WebGL. Real GPU frame pacing on Xbox Series X Edge, Android Chrome, iPad mini Safari, and Insignia Fire TV Firefox remains pending physical device testing.
+- **Physical device performance unverified:** Automated checks ran in headless Chromium with SwiftShader software WebGL. Real GPU frame pacing on the [required devices](TESTING.md#physical-device-matrix) remains pending physical device testing.
 - **Macro farmland texture resolution:** The 4 km × 4 km painted terrain map (`1024×1024` High / `512×512` Medium & Low) provides crisp mid/high-altitude readability while staying under 10 MB GPU memory; adding a tiled close-range grass detail normal/micro-map is an easy future enhancement during Phase 1 flight polish.
 - **Static river surface:** River water uses a procedural ripple texture and specular sheen; animated flow UV scrolling and dynamic shadow cascades can be layered once aircraft integration lands.

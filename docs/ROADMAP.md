@@ -4,7 +4,7 @@ Each milestone should leave a testable build. Versions indicate sequence, not pr
 
 | Phase | Version | Scope | Exit test |
 | --- | --- | --- | --- |
-| 0 | 0.0.1 | Cloud bootstrap, agent guidance, CI, preview, input and graphics diagnostics | Record four hardware results and resolve or document blockers |
+| 0 | 0.0.1 | Cloud bootstrap, agent guidance, CI, preview, input and graphics diagnostics | Record results for each [required device](TESTING.md#physical-device-matrix) and resolve or document blockers |
 | 1 | 0.1.0 | First Flight. Camel, assisted physics, chase view, terrain, instruments and engine | Take off, turn, recover and land with controller |
 | 2 | 0.2.0 | First Blood. Dr.I, guns, targeting, AI, damage and smoke | Complete and restart a one-on-one fight |
 | 3 | 0.3.0 | Air superiority. Formations, wingmen, aircraft, Quick Dogfight, Survival and Free Flight | Replay multiple encounters with commands |
