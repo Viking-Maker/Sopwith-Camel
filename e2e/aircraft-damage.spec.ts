@@ -15,6 +15,7 @@ interface DamageSnap {
   leakingFuel: boolean
   destroyed: boolean
   outcome: string
+  outcome: string
   engineFailed: boolean
   hitCount: number
 }
@@ -86,15 +87,6 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   expect(heavyState.playerDamage!.smokeLevel).toBe('heavy')
   await page.screenshot({ path: `${SHOT_DIR}/02-heavy-smoke-damaged-hud.png` })
 
-  // 3. Fuel leak & fire on enemy Fokker Dr.I
-  await page.evaluate(() => {
-    const api = (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__
-    api.applyTestDamage('enemy', 'fuel', 8)
-    api.poseEncounter({ enemyOffset: { x: 4, y: 2, z: -48 }, enemyYaw: 2.1, enemyBank: -0.35 })
-    api.stepTicks(40, false)
-  })
-  await page.screenshot({ path: `${SHOT_DIR}/03-enemy-fuel-fire.png` })
-
   // 4. Player pilot injured + engine failed glide state
   await page.evaluate(() => {
     const api = (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__
@@ -116,6 +108,7 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   })
   const downState = await page.evaluate(() => (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__.getState())
   expect(downState.enemyDamage!.destroyed).toBe(true)
+  expect(downState.enemyDamage!.outcome).toBe('structural-failure')
   await expect(page.locator('#warnings')).toContainText('ENEMY DOWN')
   await page.screenshot({ path: `${SHOT_DIR}/05-enemy-structural-failure.png` })
 
@@ -149,6 +142,20 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
     api.stepTicks(20, false)
   })
   await page.screenshot({ path: `${SHOT_DIR}/06-phone-damage-hud.png` })
+
+  // Exercise ignition after restart so it cannot mask a structural failure.
+  await page.evaluate(() => {
+    const api = (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__
+    for (let i = 0; i < 16; i++) {
+      if (api.applyTestDamage('enemy', 'fuel', 1)?.onFire) break
+    }
+    api.poseEncounter({ enemyOffset: { x: 4, y: 2, z: -48 }, enemyYaw: 2.1, enemyBank: -0.35 })
+    api.stepTicks(18, false)
+  })
+  const fireState = await page.evaluate(() => (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__.getState())
+  expect(fireState.enemyDamage!.onFire).toBe(true)
+  expect(fireState.damageEffects.activeFlames).toBeGreaterThan(0)
+  await page.screenshot({ path: `${SHOT_DIR}/03-enemy-fuel-fire.png` })
 
   expect(errors).toEqual([])
 })
