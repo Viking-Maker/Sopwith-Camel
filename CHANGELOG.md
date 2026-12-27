@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A03 added the procedural Sopwith Camel F.1 Three.js aircraft factory (`src/aircraft/`) with High/Low LOD, configurable WWI markings, animated propeller/rotary/controls/scarf, resource disposal, and the interactive `/hangar/` inspection route with Xbox controller, mouse, and touch support.
 - C04 connected the live dashboard, controller navigation, browser tests and report download at /diagnostics/.
 
 - A01 added the vintage WWI diagnostics dashboard UI for `/diagnostics` consuming the five typed fixtures with controller-friendly navigation, responsive TV/phone layouts and screenshot-friendly reporting.
