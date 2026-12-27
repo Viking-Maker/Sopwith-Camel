@@ -125,7 +125,7 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
 
       const env = audio.createGain()
       env.gain.setValueAtTime(0.0001, start)
-      env.gain.linearRampToValueAtTime(0.28, start + 0.004)
+      env.gain.linearRampToValueAtTime(0.42, start + 0.004)
       env.gain.exponentialRampToValueAtTime(0.001, start + 0.055)
 
       src.connect(filter)
@@ -140,7 +140,7 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
       osc.frequency.exponentialRampToValueAtTime(64, start + 0.042)
 
       const thumpEnv = audio.createGain()
-      thumpEnv.gain.setValueAtTime(0.22, start)
+      thumpEnv.gain.setValueAtTime(0.33, start)
       thumpEnv.gain.exponentialRampToValueAtTime(0.001, start + 0.045)
 
       osc.connect(thumpEnv)

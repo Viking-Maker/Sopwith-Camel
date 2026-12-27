@@ -27,14 +27,6 @@ small { display: block; font: 700 .74em system-ui,sans-serif; letter-spacing: .1
 #reticle::before { left: 50%; top: -22%; bottom: -22%; width: 1.5px; transform: translateX(-50%); mask-image: linear-gradient(to bottom, black 0 24%, transparent 25% 75%, black 76% 100%) }
 #reticle::after { top: 50%; left: -22%; right: -22%; height: 1.5px; transform: translateY(-50%); mask-image: linear-gradient(to right, black 0 24%, transparent 25% 75%, black 76% 100%) }
 #reticle .pip { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%,-50%); border-radius: 50%; background: #fff9e6; box-shadow: 0 0 0 1.5px #101915cc }
-#reticle .hit-ticks { position: absolute; inset: -9px; opacity: 0; transform: scale(.78) rotate(45deg); transition: opacity .08s ease, transform .08s ease; pointer-events: none }
-#reticle .hit-ticks::before, #reticle .hit-ticks::after { content: ''; position: absolute; inset: 0; border-radius: 2px }
-#reticle .hit-ticks::before { left: 50%; width: 2.5px; transform: translateX(-50%); background: linear-gradient(to bottom, #ffbe4a 0 22%, transparent 22% 78%, #ffbe4a 78% 100%); box-shadow: 0 0 3px #000b }
-#reticle .hit-ticks::after { top: 50%; height: 2.5px; transform: translateY(-50%); background: linear-gradient(to right, #ffbe4a 0 22%, transparent 22% 78%, #ffbe4a 78% 100%); box-shadow: 0 0 3px #000b }
-#reticle[data-hit="hit"] .hit-ticks { opacity: 1; transform: scale(1) rotate(45deg) }
-#reticle[data-hit="kill"] .hit-ticks { opacity: 1; transform: scale(1.18) rotate(45deg) }
-#reticle[data-hit="kill"] .hit-ticks::before { background: linear-gradient(to bottom, #ff6438 0 25%, transparent 25% 75%, #ff6438 75% 100%) }
-#reticle[data-hit="kill"] .hit-ticks::after { background: linear-gradient(to right, #ff6438 0 25%, transparent 25% 75%, #ff6438 75% 100%) }
 #reticle[data-overheat="true"] { border-color: #e46d46cc; opacity: .72 }
 #reticle[data-overheat="true"] .pip { background: #ff7a4d }
 .plate { padding: .65em 1em; background: var(--ink); border-radius: .38em; border-top: 2px solid #dbb677; gap: 1em; font-size: .96em }
