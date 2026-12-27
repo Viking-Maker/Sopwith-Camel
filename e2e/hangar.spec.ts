@@ -18,7 +18,7 @@ test('home navigates to hangar, renders Sopwith Camel, toggles controls, and ret
 
   await page.setViewportSize({ width: 854, height: 480 })
   await page.goto('/')
-  await page.getByRole('link', { name: 'Open hangar' }).click()
+  await page.getByRole('link', { name: 'Aircraft Hangar' }).click()
   await expect(page).toHaveURL(/\/hangar\/$/)
 
   await expect(page.getByRole('heading', { name: /Sopwith Camel/i })).toBeVisible()
@@ -62,7 +62,7 @@ test('home navigates to hangar, renders Sopwith Camel, toggles controls, and ret
   // Return home preserves home and diagnostics route
   await page.getByRole('link', { name: 'Return Home' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('link', { name: 'Open diagnostics' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Diagnostics' })).toBeVisible()
   expect(errors).toEqual([])
 })
 

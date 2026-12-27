@@ -1,0 +1,94 @@
+import { describe, expect, test, vi } from 'vitest'
+import {
+  PREFERENCES_STORAGE_KEY,
+  clampVolume,
+  createDefaultPreferences,
+  createPreferencesStore,
+  sanitizePreferences,
+  type StorageLike,
+} from './preferences'
+
+function createMemoryStorage(initial: Record<string, string> = {}): StorageLike & { data: Map<string, string> } {
+  const data = new Map(Object.entries(initial))
+  return {
+    data,
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value) },
+  }
+}
+
+describe('preferences store', () => {
+  test('clamps and normalizes volume values', () => {
+    expect(clampVolume(-0.4)).toBe(0)
+    expect(clampVolume(1.9)).toBe(1)
+    expect(clampVolume(0.456)).toBe(0.46)
+    expect(clampVolume(Number.NaN)).toBe(0.35)
+  })
+
+  test('persists updates and notifies subscribers', () => {
+    const storage = createMemoryStorage()
+    const store = createPreferencesStore(storage, false)
+    const listener = vi.fn()
+    const unsubscribe = store.subscribe(listener)
+
+    expect(store.get()).toEqual(createDefaultPreferences(false))
+    expect(store.storageAvailable).toBe(true)
+
+    const updated = store.update({
+      musicEnabled: false,
+      musicVolume: 0.72,
+      graphicsQuality: 'medium',
+      reducedMenuAnimation: true,
+      controllerStickNavigation: false,
+    })
+
+    expect(updated).toEqual({
+      version: 1,
+      musicEnabled: false,
+      musicVolume: 0.72,
+      graphicsQuality: 'medium',
+      reducedMenuAnimation: true,
+      controllerStickNavigation: false,
+    })
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    const reloaded = createPreferencesStore(storage, false)
+    expect(reloaded.get()).toEqual(updated)
+
+    unsubscribe()
+    store.reset()
+    expect(store.get()).toEqual(createDefaultPreferences(false))
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  test('sanitizes corrupt JSON and invalid field types gracefully', () => {
+    const badStorage = createMemoryStorage({ [PREFERENCES_STORAGE_KEY]: '{not-valid-json' })
+    const store = createPreferencesStore(badStorage, true)
+    expect(store.storageAvailable).toBe(false)
+    expect(store.get()).toEqual(createDefaultPreferences(true))
+
+    const sanitized = sanitizePreferences({
+      musicEnabled: 'yes',
+      musicVolume: 4,
+      graphicsQuality: 'ultra-mega',
+      reducedMenuAnimation: 1,
+      controllerStickNavigation: false,
+    })
+    expect(sanitized.musicEnabled).toBe(true)
+    expect(sanitized.musicVolume).toBe(1)
+    expect(sanitized.graphicsQuality).toBe('high')
+    expect(sanitized.reducedMenuAnimation).toBe(false)
+    expect(sanitized.controllerStickNavigation).toBe(false)
+  })
+
+  test('falls back to memory when storage throws', () => {
+    const throwingStorage: StorageLike = {
+      getItem: () => { throw new Error('blocked') },
+      setItem: () => { throw new Error('quota exceeded') },
+    }
+    const store = createPreferencesStore(throwingStorage, false)
+    expect(store.storageAvailable).toBe(false)
+    expect(store.update({ musicVolume: 0.5 }).musicVolume).toBe(0.5)
+    expect(store.get().musicVolume).toBe(0.5)
+  })
+})

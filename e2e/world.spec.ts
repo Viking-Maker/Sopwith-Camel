@@ -18,8 +18,8 @@ test('home opens countryside world preview and interactive controls work cleanly
 
   await page.setViewportSize({ width: 854, height: 480 })
   await page.goto('/')
-  await expect(page.getByRole('link', { name: 'Open world' })).toBeVisible()
-  await page.getByRole('link', { name: 'Open world' }).click()
+  await expect(page.getByRole('link', { name: 'Explore Battlefield' })).toBeVisible()
+  await page.getByRole('link', { name: 'Explore Battlefield' }).click()
   await expect(page).toHaveURL(/\/world\/$/)
 
   await expect(page.getByRole('heading', { name: 'Vert Galant Forward Field' })).toBeVisible()
@@ -69,7 +69,7 @@ test('home opens countryside world preview and interactive controls work cleanly
   // Return home cleanly
   await page.getByRole('link', { name: 'Return Home' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('link', { name: 'Open diagnostics' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Diagnostics' })).toBeVisible()
   expect(errors).toEqual([])
 })
 

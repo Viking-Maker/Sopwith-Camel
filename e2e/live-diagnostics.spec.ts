@@ -33,7 +33,11 @@ test.use({ launchOptions: {
 } })
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  // Keep the isolated benchmark independent of the home screen's WebGL renderer.
+  await page.route('**/probe-host', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><body></body>',
+  }))
+  await page.goto('/probe-host')
   await page.addScriptTag({ content: script })
 })
 

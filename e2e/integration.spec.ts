@@ -8,7 +8,7 @@ test.use({ launchOptions: {
 test('home to live benchmark, audio, JSON, restart and home', async ({ page }) => {
   test.setTimeout(60000)
   await page.goto('/')
-  await page.getByRole('link', { name: 'Open diagnostics' }).click()
+  await page.getByRole('link', { name: 'Diagnostics' }).click()
   await expect(page).toHaveURL(/\/diagnostics\/$/)
   await expect(page.getByText('Live snapshot feed')).toBeVisible()
   await expect(page.getByText('SIMULATED FIXTURE')).toBeHidden()
@@ -32,7 +32,7 @@ test('home to live benchmark, audio, JSON, restart and home', async ({ page }) =
   await expect(page.locator('canvas')).toHaveCount(1)
   await page.getByRole('button', { name: 'Home' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('link', { name: 'Open diagnostics' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Diagnostics' })).toBeVisible()
 })
 
 test('no graphics, controller, fullscreen or audio still allows reports', async ({ page }) => {
