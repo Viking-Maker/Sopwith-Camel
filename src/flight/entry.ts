@@ -190,7 +190,16 @@ function start() {
     last = performance.now()
   }
   distance.onchange = () => { view.chase.distance = distance.selectedIndex }
+  // Switching modes resets the encounter. Only an explicit restart may clear damage.
+  function keepDamagedSortie() {
+    if (!encounter.active || !encounter.playerDamage.isDamaged) return false
+    input('encounter').checked = true
+    input('practice').checked = false
+    element('reason').textContent = 'Aircraft damaged. Restart the flight before changing modes.'
+    return true
+  }
   input('encounter').onchange = () => {
+    if (keepDamagedSortie()) return
     const enabled = input('encounter').checked
     if (enabled && input('practice').checked) {
       input('practice').checked = false
@@ -208,6 +217,7 @@ function start() {
     lastHud = -Infinity
   }
   input('practice').onchange = () => {
+    if (keepDamagedSortie()) return
     const enabled = input('practice').checked
     if (enabled && input('encounter').checked) {
       input('encounter').checked = false
@@ -450,7 +460,7 @@ function start() {
             ? 'Engine out'
             : pDmgSnap.smokeLevel === 'heavy'
               ? 'Critical'
-              : pDmgSnap.smokeLevel === 'light' || c.pilot < 0.75
+              : encounter.playerDamage.isDamaged
                 ? 'Damaged'
                 : 'Intact'
     }

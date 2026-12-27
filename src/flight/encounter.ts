@@ -417,15 +417,16 @@ export class FirstContactEncounter {
     const modulatedFlight = this.enemyDamage.modulateInput(pilotFlight)
     const damagedConfig = this.enemyDamage.applyToConfig(fokkerDrI)
     this.enemyThrottle = modulatedFlight.throttle
-    this.enemyState = stepFlight(ownStart, modulatedFlight, damagedConfig)
+    this.enemyState = this.enemyCrashed ? ownStart : stepFlight(ownStart, modulatedFlight, damagedConfig)
 
     // Keep enemy softly above ground floor while recording real terrain impact outcomes.
     const groundY = terrain(this.enemyState.position.x, this.enemyState.position.z)
     const clearance = this.enemyState.position.y - groundY
-    if (clearance <= 1.5) {
+    if (!this.enemyCrashed && clearance <= 1.5) {
       this.enemyCrashed = true
       this.enemyDamage.recordGroundImpact(false)
       this.enemyState.position.y = groundY + 1.5
+      this.enemyState = { ...this.enemyState, speed: 0, rollRate: 0, pitchRate: 0 }
     }
 
     // Update enemy target volume for player's Combat sweep (both aircraft have now advanced).

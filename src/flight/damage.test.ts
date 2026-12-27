@@ -183,6 +183,19 @@ describe('AircraftDamage core model (A09)', () => {
     expect(dmg.shouldAllowFire(true)).toBe(false)
   })
 
+  test('the crashed Fokker stops on the ground and cannot fire', () => {
+    const encounter = new FirstContactEncounter({ enabled: true })
+    const player = encounter.enemyState
+    const terrain = () => 500
+    encounter.stepTick(player, player, terrain)
+    expect(encounter.enemyCrashed).toBe(true)
+    const wreck = encounter.enemyState.position.clone()
+    for (let i = 0; i < 60; i++) encounter.stepTick(player, player, terrain)
+    expect(encounter.enemyState.position).toEqual(wreck)
+    expect(encounter.enemyState.speed).toBe(0)
+    expect(encounter.triggering).toBe(false)
+  })
+
   test('ground impact triggers ground-impact destruction outcome without duplication', () => {
     const dmg = new AircraftDamage('dr1-1', 9)
     expect(dmg.recordGroundImpact(false)).toBe(true)

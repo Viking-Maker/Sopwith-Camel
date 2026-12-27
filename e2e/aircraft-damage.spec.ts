@@ -122,6 +122,13 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   // 6. Restart cleanly restores all condition values
   await page.keyboard.press('p')
   await expect(page.getByRole('dialog')).toBeVisible()
+  // Neither pause-menu shortcut may silently repair a damaged player.
+  await page.locator('#encounter').click()
+  await expect(page.locator('#encounter')).toBeChecked()
+  await page.locator('#practice').click()
+  await expect(page.locator('#practice')).not.toBeChecked()
+  const preserved = await page.evaluate(() => (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__.getState())
+  expect(preserved.playerDamage!.condition).toEqual(downState.playerDamage!.condition)
   await page.locator('#restart').click()
   await expect(page.getByRole('dialog')).toBeHidden()
   const resetState = await page.evaluate(() => (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__.getState())
@@ -136,6 +143,7 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
     const api = (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__
     api.setFrozen?.(true)
     api.applyTestDamage('player', 'rightWing', 3)
+    if (document.getElementById('damageStatus')?.textContent !== 'Damaged') throw new Error('Wing damage missing from HUD')
     api.applyTestDamage('player', 'engine', 2)
     api.poseEncounter({ enemyOffset: { x: 10, y: 3, z: -55 }, enemyYaw: 2.2, enemyBank: 0.2 })
     api.stepTicks(20, false)
