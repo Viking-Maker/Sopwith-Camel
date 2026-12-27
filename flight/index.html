@@ -12,12 +12,25 @@
   <canvas aria-label="Free flight over Vert Galant"></canvas>
   <main>
     <header>
-      <div id="sector"><i></i><span>Vert Galant<small>Free Flight</small></span></div>
+      <div class="header-left">
+        <div id="sector"><i></i><span>Vert Galant<small id="modeSubtitle">Free Flight</small></span></div>
+        <div id="practiceHud" class="plate" hidden>
+          <span class="bullseye-dot" aria-hidden="true"></span>
+          <div><small>Targets</small><b id="targetsCount">0 / 5</b></div>
+        </div>
+      </div>
       <div id="compass"><div id="tape"></div><b id="heading">N 000°</b></div>
       <button id="pause" aria-label="Pause and settings"><span aria-hidden="true"></span></button>
     </header>
-    <div id="reticle"></div>
+    <div id="reticle" aria-hidden="true"><i class="pip"></i><span class="hit-ticks"></span></div>
     <div id="warnings" role="status"></div>
+    <div id="practiceComplete" role="status" hidden>
+      <small>Vert Galant Gunnery Range</small>
+      <h2>Target Practice Complete</h2>
+      <p id="practiceSummary">All 5 balloons destroyed</p>
+      <button id="restartPractice" type="button">Restart Practice</button>
+      <small class="practice-hint">Press X, Enter, or tap to run again</small>
+    </div>
     <div id="prompt"><button id="launch">Press <strong>A</strong> to Fly</button>
       <small id="hint">Enter or tap to start</small>
     </div>
@@ -25,9 +38,13 @@
       <div class="plate"><div><small id="speedLabel">Airspeed</small><b id="speed">89</b> mph</div>
       <div><small>Altitude</small><b id="height">984</b> ft</div></div>
       <div class="plate"><div><small>Throttle</small><b id="power">64</b> %</div>
-      <div><small>Leveling</small><b id="level">On</b></div></div>
+      <div><small>Leveling</small><b id="level">On</b></div>
+      <div id="gunCell" data-state="cool"><small>Guns</small><div class="heat-row"><span class="heat-track"><span id="gunHeatBar"></span></span><b id="gunState">Ready</b></div></div></div>
     </footer>
-    <div id="touch" hidden><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button></div>
+    <div id="touch" hidden>
+      <button id="fire" data-key="KeyF" aria-label="Fire machine guns">FIRE</button>
+      <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button></div>
+    </div>
     <div id="fps"></div>
     <div id="message" role="alert"></div>
   </main>
@@ -40,12 +57,13 @@
       <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
       <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
       <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
+      <label>Target practice <input id="practice" type="checkbox"></label>
       <label>Music <input id="music" type="checkbox"></label>
       <label>Volume <input id="volume" type="range" value=".35" min="0" max="1" step=".05"></label>
       <label>Show FPS <input id="showFps" type="checkbox"></label>
       <a href="/">Return home</a>
     </div>
-    <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. A or Space boosts.</p>
+    <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. A or Space boosts.</p>
     <p>Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
   </dialog>
   <noscript>Enable JavaScript for Free Flight.</noscript>

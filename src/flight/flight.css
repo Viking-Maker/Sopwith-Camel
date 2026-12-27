@@ -4,31 +4,68 @@ canvas, main { position: fixed; inset: 0; width: 100%; height: 100%; touch-actio
 main { padding: 5vh max(5vw,env(safe-area-inset-left),env(safe-area-inset-right)); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; user-select: none }
 header,footer,#sector,.plate { display: flex; align-items: center; justify-content: space-between }
 header { align-items: flex-start }
+.header-left { display: flex; flex-direction: column; align-items: flex-start; gap: .6em }
 button,a,select { color: inherit; font: inherit; background: var(--ink); border: 1px solid #ffecb88f; border-radius: .38em; padding: .6em .95em; text-decoration: none; cursor: pointer; pointer-events: auto }
 button:hover,a:hover,:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
 #sector { gap: .65em; font: bold 1.2em Georgia,serif; text-shadow: 0 1px 4px #000,0 0 8px #132326 }
 #sector i { width: 1.65em; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#b93426 22%,#fff5db 24% 44%,#1b3957 46%); border: 1px solid #fff4cd; box-shadow: 0 1px 5px #0005 }
+#practiceHud { padding: .42em .78em; gap: .55em; font-size: .88em }
+#practiceHud[hidden] { display: none }
+#practiceHud b { font-size: 1.28em; line-height: 1.15 }
+.bullseye-dot { width: 1.25em; height: 1.25em; flex-shrink: 0; border-radius: 50%; background: radial-gradient(#efe3c6 14%, #b43528 16% 42%, #efe3c6 44% 64%, #252826 66% 86%, #efe3c6 88%); border: 1px solid #fff4cd99; box-shadow: 0 1px 4px #0006 }
 small { display: block; font: 700 .74em system-ui,sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold) }
 #sector small { font-size: .55em; margin-top: .32em; color: white }
 #pause { min-width: 44px; min-height: 44px; line-height: 1; font-weight: 900 }
-#compass,#reticle,#prompt,#warnings,#message { position: absolute; left: 50%; transform: translateX(-50%); text-align: center }
+#compass,#reticle,#prompt,#warnings,#message,#practiceComplete { position: absolute; left: 50%; transform: translateX(-50%); text-align: center }
 #compass { width: 23vw; background: linear-gradient(90deg,transparent,#10202399 28% 72%,transparent); padding: .2em 0 .3em; letter-spacing: .12em; text-shadow: 0 1px 2px #000 }
 #tape { height: .65em; background: repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 10px); mask-image: linear-gradient(90deg,transparent,black 30% 70%,transparent) }
 #tape::after { content: ''; display: block; margin: auto; width: .24em; height: 100%; background: var(--gold) }
-#reticle { top: 50%; transform: translate(-50%,-50%); width: 3vh; height: 3vh; border: 1.5px solid #fffde7df; border-radius: 50%; box-shadow: 0 0 2px #202414; background: radial-gradient(#fff 10%,transparent 14%) }
-#reticle::after { content: ''; position: absolute; inset: 50% -45%; border-top: 1px solid #fff9; }
+/* Subtle period WWI Aldis ring-and-bead gunsight with dark contrast halo for sky & terrain readability */
+#reticle { top: 50%; transform: translate(-50%,-50%); width: clamp(32px,5.2vh,54px); height: clamp(32px,5.2vh,54px); border: 2px solid #fff7dce0; border-radius: 50%; box-shadow: 0 0 0 1.5px #10191599, inset 0 0 0 1px #10191588; transition: border-color .12s ease, opacity .12s ease; pointer-events: none }
+#reticle[hidden] { display: none }
+#reticle::before, #reticle::after { content: ''; position: absolute; background: #fff7dcc8; box-shadow: 0 0 2px #101915cc }
+#reticle::before { left: 50%; top: -22%; bottom: -22%; width: 1.5px; transform: translateX(-50%); mask-image: linear-gradient(to bottom, black 0 24%, transparent 25% 75%, black 76% 100%) }
+#reticle::after { top: 50%; left: -22%; right: -22%; height: 1.5px; transform: translateY(-50%); mask-image: linear-gradient(to right, black 0 24%, transparent 25% 75%, black 76% 100%) }
+#reticle .pip { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%,-50%); border-radius: 50%; background: #fff9e6; box-shadow: 0 0 0 1.5px #101915cc }
+#reticle .hit-ticks { position: absolute; inset: -9px; opacity: 0; transform: scale(.78) rotate(45deg); transition: opacity .08s ease, transform .08s ease; pointer-events: none }
+#reticle .hit-ticks::before, #reticle .hit-ticks::after { content: ''; position: absolute; inset: 0; border-radius: 2px }
+#reticle .hit-ticks::before { left: 50%; width: 2.5px; transform: translateX(-50%); background: linear-gradient(to bottom, #ffbe4a 0 22%, transparent 22% 78%, #ffbe4a 78% 100%); box-shadow: 0 0 3px #000b }
+#reticle .hit-ticks::after { top: 50%; height: 2.5px; transform: translateY(-50%); background: linear-gradient(to right, #ffbe4a 0 22%, transparent 22% 78%, #ffbe4a 78% 100%); box-shadow: 0 0 3px #000b }
+#reticle[data-hit="hit"] .hit-ticks { opacity: 1; transform: scale(1) rotate(45deg) }
+#reticle[data-hit="kill"] .hit-ticks { opacity: 1; transform: scale(1.18) rotate(45deg) }
+#reticle[data-hit="kill"] .hit-ticks::before { background: linear-gradient(to bottom, #ff6438 0 25%, transparent 25% 75%, #ff6438 75% 100%) }
+#reticle[data-hit="kill"] .hit-ticks::after { background: linear-gradient(to right, #ff6438 0 25%, transparent 25% 75%, #ff6438 75% 100%) }
+#reticle[data-overheat="true"] { border-color: #e46d46cc; opacity: .72 }
+#reticle[data-overheat="true"] .pip { background: #ff7a4d }
 .plate { padding: .65em 1em; background: var(--ink); border-radius: .38em; border-top: 2px solid #dbb677; gap: 1em; font-size: .96em }
-.plate div+div { border-left: 1px solid #fff4; padding-left: 1em }
+.plate > div + div { border-left: 1px solid #fff4; padding-left: 1em }
 .plate b { font-size: 1.65em; line-height: 1.2; font-weight: 600 }
+#gunCell { min-width: 6.4em }
+#gunCell .heat-row { display: flex; flex-direction: column; gap: .22em; margin-top: .18em }
+#gunCell .heat-track { display: block; width: 100%; height: .48em; background: #ffffff26; border-radius: 99px; overflow: hidden; border: 1px solid #ffecb844 }
+#gunHeatBar { display: block; height: 100%; width: 0%; background: #e8cf8e; border-radius: 99px }
+#gunCell b { font-size: 1.05em; line-height: 1.1; letter-spacing: .04em }
+#gunCell[data-state="warm"] #gunHeatBar { background: #f2a93b }
+#gunCell[data-state="hot"] #gunHeatBar { background: #ea6b32 }
+#gunCell[data-state="hot"] b { color: #ffba6e }
+#gunCell[data-state="overheated"] #gunHeatBar, #gunCell[data-state="cooling"] #gunHeatBar { background: #df452d }
+#gunCell[data-state="overheated"] b { color: #ff7f66 }
+#gunCell[data-state="cooling"] b { color: #ffcf82 }
 #prompt { top: 19%; text-shadow: 0 1px 4px black }
 #launch { font: bold 1.24em Georgia,serif; color: #172321; background: #ffdf9d; box-shadow: 0 4px 18px #0004; padding: .5em 1.2em }
 strong { display: inline-grid; place-items: center; color: #fff7df; background: #284739; font: 800 1em system-ui; border-radius: 50%; width: 1.55em; height: 1.55em }
 #hint { margin-top: .55em; color: white; text-shadow: 0 1px 3px black,0 0 6px black }
 #warnings,#message { top: 16%; color: #ffdf9d; background: var(--ink); padding: .45em .85em; letter-spacing: .08em; border-radius: .3em }
 #message { top: 32% }
+#practiceComplete { top: 20%; background: #162421eb; border: 1.5px solid #e4c485; border-radius: .55em; padding: .95em 1.4em; box-shadow: 0 8px 28px #0007; pointer-events: auto; max-width: min(88vw, 24em) }
+#practiceComplete[hidden] { display: none }
+#practiceComplete h2 { font: bold 1.35em Georgia,serif; margin: .22em 0 .15em; color: var(--gold) }
+#practiceComplete p { margin: 0 0 .75em; font-size: .92em; color: #fff7e2 }
+#restartPractice { color: #172321; background: #ffdf9d; font: 700 .95em Georgia,serif; padding: .48em 1.15em }
+#practiceComplete .practice-hint { margin-top: .55em; color: #e4decb; font-size: .68em }
 :empty:is(#warnings,#message,#fps) { display: none }
 #fps { position: absolute; top: 16%; right: 5%; text-shadow: 0 1px 3px black }
-dialog { background: #192924f5; color: inherit; border: 1px solid #dfc38c; border-radius: .6em; width: min(94vw,39em); padding: 1.4em; max-height: 90vh }
+dialog { background: #192924f5; color: inherit; border: 1px solid #dfc38c; border-radius: .6em; width: min(94vw,39em); padding: 1.4em; max-height: 90vh; overflow-y: auto }
 dialog::backdrop { background: #08111155 }
 h1 { font: bold 1.65em Georgia,serif; margin: 0; color: var(--gold) }
 p { font-weight: 400; line-height: 1.45; margin: .8em 0 0 }
@@ -40,12 +77,15 @@ select { padding: .45em }
 a { text-align: center }
 @media (max-height: 500px), (max-width: 760px) {
   .plate { font-size: .82em; gap: .6em; padding: .5em .75em }
-  .plate div+div { padding-left: .6em }
+  .plate > div + div { padding-left: .6em }
+  #gunCell { min-width: 5.2em }
   #pause { padding: .4em }
   #sector { font-size: 1em }
+  #practiceHud { font-size: .78em; padding: .35em .62em }
   #warnings { top: 20%; font-size: .85em }
   #message { top: 32% }
   #launch { font-size: 1.1em }
+  #practiceComplete { top: 17%; padding: .65em 1em; font-size: .88em }
 }
 @media (max-width: 540px) {
   #prompt { top: 24% }
@@ -59,7 +99,10 @@ a { text-align: center }
 }
 #touch { display: none }
 @media (any-pointer: coarse) {
-  #touch:not([hidden]) { position: absolute; right: 4vw; top: 50%; transform: translateY(-50%); display: grid; gap: 4px }
-  #touch button { min-height: 42px; touch-action: none; padding: .4em; font-size: 12px }
-  #touch button:active { color: var(--gold); background: #284739 }
+  #touch:not([hidden]) { position: absolute; right: 4vw; top: 48%; transform: translateY(-50%); display: flex; align-items: center; gap: 12px; pointer-events: none }
+  #touch .touch-stack { display: grid; gap: 4px; pointer-events: none }
+  #touch button { min-height: 42px; touch-action: none; padding: .4em; font-size: 12px; pointer-events: auto }
+  #touch button:active, #touch button.pressed { color: var(--gold); background: #284739 }
+  #touch #fire { width: 64px; height: 64px; min-height: 64px; border-radius: 50%; padding: 0; font: 800 13px system-ui,sans-serif; letter-spacing: .08em; color: #fff8e6; background: #8c291ec8; border: 2px solid #ffdb8ccf; box-shadow: 0 3px 12px #0006; display: grid; place-items: center }
+  #touch #fire:active, #touch #fire.pressed { background: #c43a2ae6; border-color: #fff6d2; color: #fff; transform: scale(.96) }
 }

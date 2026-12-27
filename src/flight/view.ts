@@ -6,6 +6,21 @@ import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
 import type { Flight } from './simulation'
 import { Chase } from './camera'
 import type { readControls } from './input'
+import { GunEffects, type GunEffectsStats } from './gun-effects'
+import { PracticeRangeView } from './practice-range-view'
+import type {
+  GunnerySession,
+  MuzzleOffsets,
+  PracticeTargetState,
+  QueuedImpactEvent,
+  QueuedShotEvent,
+} from './gunnery'
+
+export interface GunsightProjection {
+  readonly x: number
+  readonly y: number
+  readonly visible: boolean
+}
 
 export function createView(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
@@ -39,12 +54,27 @@ export function createView(canvas: HTMLCanvasElement) {
     map: textures.getSkyMap('midday'), side: T.BackSide, fog: false, depthWrite: false,
   }))
   scene.add(sky)
+  const gunEffects = new GunEffects()
+  scene.add(gunEffects.root)
+  let practiceRangeView: PracticeRangeView | null = null
   let world: CountrysideWorldInstance
   let plane: AircraftInstance
   let dirty = true
   let snap = true
   const shadowAngles = new T.Euler()
   const wing = new T.Vector3()
+  const aimOffset = new T.Vector3()
+  const aimPoint = new T.Vector3()
+  let lastGunsight: GunsightProjection = { x: 50, y: 50, visible: false }
+
+  function readMuzzles(): MuzzleOffsets {
+    const left = plane.attachments.gunMuzzles.left.position
+    const right = plane.attachments.gunMuzzles.right.position
+    return {
+      left: { x: left.x, y: left.y, z: left.z },
+      right: { x: right.x, y: right.y, z: right.z },
+    }
+  }
 
   function resize() {
     const height = { low: 540, medium: 720, high: 1080 }[world.quality]
@@ -68,7 +98,28 @@ export function createView(canvas: HTMLCanvasElement) {
   }
   quality('medium')
 
-  function draw(game: Flight, input: ReturnType<typeof readControls>, dt: number) {
+  function attachPracticeRange(targets: readonly PracticeTargetState[]) {
+    if (practiceRangeView) {
+      scene.remove(practiceRangeView.root)
+      practiceRangeView.dispose()
+    }
+    practiceRangeView = new PracticeRangeView(targets)
+    scene.add(practiceRangeView.root)
+    dirty = true
+  }
+
+  function ingestGunEvents(shots: readonly QueuedShotEvent[], impacts: readonly QueuedImpactEvent[]) {
+    gunEffects.ingest(shots, impacts)
+    if (shots.length > 0 || impacts.length > 0) dirty = true
+  }
+
+  function draw(
+    game: Flight,
+    input: ReturnType<typeof readControls>,
+    dt: number,
+    gunnery?: GunnerySession,
+    render = true,
+  ) {
     if (!dirty && game.mode !== 'flying') return
     const { previous, state, alpha } = game
     const root = plane.root
@@ -88,18 +139,75 @@ export function createView(canvas: HTMLCanvasElement) {
     })
     plane.update(dt)
     plane.components.wheelLeft.rotation.x = plane.components.wheelRight.rotation.x = game.wheelAngle
+    root.updateMatrixWorld(true)
+
     world.update(dt)
     chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap)
+    chase.camera.updateMatrixWorld()
+
+    if (gunnery) {
+      gunEffects.update(
+        dt,
+        gunnery.projectiles,
+        plane.attachments.gunMuzzles.left,
+        plane.attachments.gunMuzzles.right,
+        root.quaternion,
+        chase.camera.quaternion,
+      )
+      practiceRangeView?.sync(gunnery.practiceTargets, gunnery.practiceEnabled, dt)
+    }
+
+    // Project twin-Vickers forward aim convergence (~280 m ahead, accounting for +0.515 m muzzle height and gentle gravity drop)
+    aimOffset.set(0, 0.25, -280).applyQuaternion(root.quaternion)
+    aimPoint.copy(root.position).add(aimOffset).project(chase.camera)
+    const sightVisible =
+      !input.rear &&
+      game.mode !== 'crashed' &&
+      aimPoint.z >= -1 &&
+      aimPoint.z <= 1 &&
+      Math.abs(aimPoint.x) <= 1.05 &&
+      Math.abs(aimPoint.y) <= 1.05
+    lastGunsight = {
+      x: (aimPoint.x * 0.5 + 0.5) * 100,
+      y: (-aimPoint.y * 0.5 + 0.5) * 100,
+      visible: sightVisible,
+    }
+
     haze.far = Math.min(1850, Math.max(260, 2000 - game.range))
     haze.near = Math.min(480, haze.far * 0.35)
     sky.position.copy(chase.camera.position)
-    renderer.render(scene, chase.camera)
-    dirty = snap = false
+    if (render) {
+      renderer.render(scene, chase.camera)
+      dirty = false
+    }
+    snap = false
   }
   return {
-    draw, quality, resize, chase, gear: readGear(plane!),
-    reset() { snap = dirty = true },
+    draw,
+    quality,
+    resize,
+    chase,
+    gear: readGear(plane!),
+    get muzzles(): MuzzleOffsets { return readMuzzles() },
+    get gunsight(): GunsightProjection { return lastGunsight },
+    attachPracticeRange,
+    ingestGunEvents,
+    gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
+    renderInfo() {
+      return {
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+      }
+    },
+    markDirty() { dirty = true },
+    snapCamera() { snap = dirty = true },
+    reset() {
+      gunEffects.reset()
+      snap = dirty = true
+    },
     dispose() {
+      gunEffects.dispose()
+      practiceRangeView?.dispose()
       world.dispose()
       plane.dispose()
       textures.dispose()
