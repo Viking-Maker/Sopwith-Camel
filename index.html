@@ -2,38 +2,124 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Sopwith Camel — Knights of the Western Front</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <main>
-      <svg viewBox="0 0 320 80" aria-hidden="true">
-        <g fill="currentColor">
-          <g id="wing">
-            <path d="M128 22H2Q9 36 32 36H128Z"/>
-            <path d="M127 40H34Q48 53 68 53H130Z"/>
-            <path d="M131 57H71Q92 72 138 66Z"/>
+    <div id="menu-backdrop" class="menu-backdrop" aria-hidden="true">
+      <div class="fallback-painting">
+        <svg class="fallback-scene" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6c8fa8"/>
+              <stop offset="52%" stop-color="#c9cab6"/>
+              <stop offset="82%" stop-color="#e5cfa8"/>
+              <stop offset="100%" stop-color="#c9b088"/>
+            </linearGradient>
+            <linearGradient id="meadow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6c6d42"/>
+              <stop offset="55%" stop-color="#4e5230"/>
+              <stop offset="100%" stop-color="#2c301e"/>
+            </linearGradient>
+          </defs>
+          <rect width="1280" height="720" fill="url(#dawnSky)"/>
+          <circle cx="960" cy="210" r="145" fill="#fff1cc" opacity="0.26"/>
+          <circle cx="960" cy="210" r="54" fill="#fff4d6" opacity="0.45"/>
+          <g fill="#f4ecda" opacity="0.52">
+            <ellipse cx="260" cy="175" rx="140" ry="30"/>
+            <ellipse cx="330" cy="160" rx="95" ry="26"/>
+            <ellipse cx="760" cy="135" rx="150" ry="28"/>
+            <ellipse cx="1090" cy="220" rx="115" ry="22"/>
           </g>
-          <use href="#wing" transform="translate(320 0) scale(-1 1)"/>
-          <circle cx="160" cy="40" r="39"/>
-          <circle cx="160" cy="40" r="36" fill="#21364d"/>
-          <circle cx="160" cy="40" r="24" fill="#fff3d8"/>
-          <circle cx="160" cy="40" r="12" fill="#b73828"/>
-        </g>
-      </svg>
-      <h1>Sopwith Camel</h1>
-      <p>Knights of the Western Front</p>
-      <nav class="home-actions" aria-label="Main routes">
-        <a href="/flight/">Free Flight</a>
-        <a href="/hangar/">Open hangar</a>
-        <a href="/world/">Open world</a>
-        <a href="/diagnostics/">Open diagnostics</a>
-      </nav>
-      <footer role="status">Starting…</footer>
-      <noscript>Enable JavaScript to start.</noscript>
-    </main>
+          <path d="M0 445 Q240 410 490 438 T1020 422 L1280 436 L1280 720 L0 720 Z" fill="#5b613c"/>
+          <path d="M0 472 Q320 446 650 470 T1280 456 L1280 720 L0 720 Z" fill="url(#meadow)"/>
+          <g fill="#7d7258" opacity="0.78">
+            <path d="M520 458 L610 434 L695 458 L695 488 L520 488 Z"/>
+            <path d="M715 454 L795 432 L875 454 L875 486 L715 486 Z"/>
+          </g>
+          <g fill="#2b261d" transform="translate(895 470) scale(1.15)">
+            <ellipse cx="0" cy="18" rx="92" ry="9" opacity="0.42"/>
+            <path d="M-85 -16 L90 -16 L86 -6 L-82 -6 Z"/>
+            <path d="M-76 6 L78 6 L74 14 L-72 14 Z"/>
+            <path d="M-12 -22 L12 -22 L16 14 L-16 14 Z"/>
+            <rect x="-32" y="-14" width="3" height="22"/>
+            <rect x="29" y="-14" width="3" height="22"/>
+            <circle cx="-16" cy="20" r="8"/>
+            <circle cx="16" cy="20" r="8"/>
+          </g>
+        </svg>
+      </div>
+      <div class="menu-scrim"></div>
+      <div class="menu-canvas-texture"></div>
+      <div class="menu-vignette"></div>
+    </div>
+
+    <div id="menu-root" class="menu-shell">
+      <header class="menu-topbar">
+        <div class="menu-audio-controls">
+          <button id="music-toggle-btn" class="brass-pill" type="button" aria-pressed="true">
+            <span class="pill-glyph" aria-hidden="true">&#9834;</span>
+            <span id="music-toggle-label">Press A / Tap · Enable Music</span>
+          </button>
+        </div>
+        <div class="menu-mode-badge" id="scene-badge" aria-hidden="true">Vert Galant · Morning</div>
+      </header>
+
+      <main class="menu-main" aria-label="Main Menu">
+        <div class="menu-column">
+          <section class="brand-lockup" aria-label="Game Title">
+            <svg class="brand-insignia" viewBox="0 0 360 92" aria-hidden="true">
+              <defs>
+                <linearGradient id="brassGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f2d590"/>
+                  <stop offset="50%" stop-color="#c9a152"/>
+                  <stop offset="100%" stop-color="#8b682c"/>
+                </linearGradient>
+              </defs>
+              <g fill="url(#brassGrad)">
+                <g id="wing-left">
+                  <path d="M132 24 H6 Q18 40 48 40 H134 Z"/>
+                  <path d="M131 44 H42 Q58 58 84 58 H135 Z"/>
+                  <path d="M137 62 H86 Q106 76 146 70 Z"/>
+                </g>
+                <use href="#wing-left" transform="translate(360 0) scale(-1 1)"/>
+              </g>
+              <circle cx="180" cy="46" r="40" fill="url(#brassGrad)"/>
+              <circle cx="180" cy="46" r="35" fill="#f4ead2"/>
+              <circle cx="180" cy="46" r="31" fill="#1e3556"/>
+              <circle cx="180" cy="46" r="20" fill="#f4ead2"/>
+              <circle cx="180" cy="46" r="10" fill="#a82f24"/>
+              <circle cx="180" cy="46" r="40" fill="none" stroke="#6f5222" stroke-width="1.5"/>
+            </svg>
+            <h1 class="brand-title">Sopwith Camel</h1>
+            <div class="brand-rule" aria-hidden="true">
+              <span></span>
+              <p class="brand-subtitle">Knights of the Western Front</p>
+              <span></span>
+            </div>
+          </section>
+
+          <nav id="menu-primary-nav" class="menu-nav" aria-label="Main navigation"></nav>
+
+          <nav id="menu-secondary-nav" class="menu-secondary" aria-label="Utility navigation"></nav>
+
+          <footer class="menu-footer">
+            <p class="menu-status" role="status">Starting…</p>
+            <p class="menu-hints" aria-hidden="true">
+              D-Pad / Stick Move &middot; A Select &middot; B Back &middot; M Music
+            </p>
+          </footer>
+        </div>
+
+        <section id="menu-panel-layer" class="menu-panel-layer" hidden aria-live="polite"></section>
+      </main>
+    </div>
+
+    <noscript>
+      <div class="noscript-banner">Enable JavaScript to launch Sopwith Camel.</div>
+    </noscript>
   </body>
 </html>

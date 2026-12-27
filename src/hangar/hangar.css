@@ -123,6 +123,7 @@ body {
   gap: 10px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  pointer-events: auto;
 }
 
 .hangar-stats {

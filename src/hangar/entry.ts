@@ -1,6 +1,8 @@
 import { SOPWITH_CAMEL_F1_SPEC, type AircraftDetailLevel } from '../aircraft/index.ts'
+import { createScreenMusicController } from '../audio/tracks.ts'
 import { createPadNavigation } from '../diagnostics/gamepad-nav.ts'
 import { pollController } from '../diagnostics/live/devices.ts'
+import { createPreferencesStore } from '../settings/preferences.ts'
 import { createHangarScene, type HangarSceneController } from './hangar-scene.ts'
 import {
   CAMERA_PRESETS,
@@ -99,6 +101,42 @@ function mountHangar(): void {
     <div class="stat-item"><span class="stat-label">Est. Memory</span><span class="stat-value" data-stat="mem">—</span></div>
   `
   topRight.appendChild(statsEl)
+
+  const preferences = createPreferencesStore()
+  const hangarMusic = createScreenMusicController('hangar', preferences, { fadeInMs: 650 })
+
+  const musicToggleBtn = document.createElement('button')
+  musicToggleBtn.type = 'button'
+  musicToggleBtn.className = 'hangar-btn'
+  musicToggleBtn.dataset.control = 'hangar-music'
+  const syncMusicBtn = () => {
+    const on = preferences.get().musicEnabled
+    musicToggleBtn.setAttribute('aria-pressed', String(on))
+    if (!on || hangarMusic.state === 'muted') {
+      musicToggleBtn.textContent = 'Music Off'
+    } else if (hangarMusic.state === 'blocked') {
+      musicToggleBtn.textContent = 'Music Retry'
+    } else if (hangarMusic.state === 'playing') {
+      musicToggleBtn.textContent = 'Music On'
+    } else {
+      musicToggleBtn.textContent = 'Play Music'
+    }
+  }
+  syncMusicBtn()
+  const unsubMusic = hangarMusic.onStateChange(syncMusicBtn)
+  const unsubPrefs = preferences.subscribe(syncMusicBtn)
+  musicToggleBtn.addEventListener('click', () => {
+    if (!preferences.get().musicEnabled) {
+      hangarMusic.setEnabled(true)
+      hangarMusic.activate()
+    } else if (hangarMusic.state === 'idle' || hangarMusic.state === 'blocked') {
+      hangarMusic.activate()
+    } else {
+      hangarMusic.toggleMute()
+    }
+    syncMusicBtn()
+  })
+  topRight.appendChild(musicToggleBtn)
 
   const hudToggleBtn = document.createElement('button')
   hudToggleBtn.type = 'button'
@@ -234,6 +272,7 @@ function mountHangar(): void {
     zoomOutBtn,
     resetBtn,
     homeLink,
+    musicToggleBtn,
     hudToggleBtn,
   ]
 
@@ -376,6 +415,17 @@ function mountHangar(): void {
     else if (key === 'l') setDetailLevel(state.detailLevel === 'high' ? 'low' : 'high')
     else if (key === 'r') applyPreset('front-quarter')
     else if (key === 'h') setHudVisible(!state.hudVisible)
+    else if (key === 'm') {
+      if (!preferences.get().musicEnabled) {
+        hangarMusic.setEnabled(true)
+        hangarMusic.activate()
+      } else if (hangarMusic.state === 'idle' || hangarMusic.state === 'blocked') {
+        hangarMusic.activate()
+      } else {
+        hangarMusic.toggleMute()
+      }
+      syncMusicBtn()
+    }
     else if (key >= '1' && key <= String(CAMERA_PRESETS.length)) {
       const preset = CAMERA_PRESETS[Number(key) - 1]
       if (preset) applyPreset(preset.id)
@@ -531,6 +581,9 @@ function mountHangar(): void {
   window.addEventListener('pagehide', () => {
     cancelAnimationFrame(rafId)
     if (yieldTimer) window.clearTimeout(yieldTimer)
+    unsubMusic()
+    unsubPrefs()
+    hangarMusic.dispose()
     sceneCtrl.dispose()
   })
 }

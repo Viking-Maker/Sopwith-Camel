@@ -1,42 +1,171 @@
-import { createPadNavigation } from './diagnostics/gamepad-nav'
-import { pollController } from './diagnostics/live/devices'
-import { REVISION } from 'three'
+import { createScreenMusicController } from './audio/tracks.ts'
+import { createPadNavigation } from './diagnostics/gamepad-nav.ts'
+import { pollController } from './diagnostics/live/devices.ts'
+import type { MenuAirfieldController } from './menu/airfield-scene.ts'
+import { createMenuUi } from './menu/menu-ui.ts'
+import { createPreferencesStore } from './settings/preferences.ts'
 
 declare const __BUILD_ID__: string
 
-const status = document.querySelector('[role="status"]')
-if (!status) throw new Error('Missing boot status')
-status.textContent = `Ready · Build ${__BUILD_ID__} · Three.js r${REVISION}`
+const statusEl = document.querySelector<HTMLElement>('[role="status"]')
+const backdropEl = document.getElementById('menu-backdrop')
+const fallbackEl = document.querySelector<HTMLElement>('.fallback-painting')
+const primaryNav = document.getElementById('menu-primary-nav')
+const secondaryNav = document.getElementById('menu-secondary-nav')
+const panelLayer = document.getElementById('menu-panel-layer')
+const musicButton = document.getElementById('music-toggle-btn') as HTMLButtonElement | null
+const musicLabel = document.getElementById('music-toggle-label')
+const sceneBadge = document.getElementById('scene-badge')
 
+if (!statusEl || !backdropEl || !primaryNav || !secondaryNav || !panelLayer || !musicButton || !musicLabel) {
+  throw new Error('Missing main menu DOM mount elements')
+}
 
-const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.home-actions a'))
-if (links.length === 0) throw new Error('Missing home navigation links')
+const preferences = createPreferencesStore()
+const music = createScreenMusicController('menu', preferences, { fadeInMs: 650 })
 
-const nav = createPadNavigation()
-let request = 0
-function focusedIndex(): number {
-  const active = document.activeElement
-  const idx = links.findIndex(el => el === active)
+let sceneCtrl: MenuAirfieldController | undefined
+let disposed = false
+
+const menuUi = createMenuUi({
+  primaryNav,
+  secondaryNav,
+  panelLayer,
+  musicButton,
+  musicLabel,
+  preferences,
+  music,
+  buildId: __BUILD_ID__,
+  onPreferencesChanged: () => {
+    const prefs = preferences.get()
+    sceneCtrl?.setQuality(prefs.graphicsQuality)
+    sceneCtrl?.setReducedMotion(prefs.reducedMenuAnimation)
+  },
+})
+
+// Show ready status immediately before 3D scene construction completes.
+let threeRevision = ''
+const updateStatus = () => {
+  const revSuffix = threeRevision ? ` · Three.js r${threeRevision}` : ''
+  statusEl.textContent = `Ready · Build ${__BUILD_ID__}${revSuffix}`
+}
+updateStatus()
+
+// Lazy-load Three.js, Sopwith Camel, and Western Front countryside after UI paints.
+async function initAirfieldBackdrop(): Promise<void> {
+  try {
+    const [threeMod, sceneMod] = await Promise.all([
+      import('three'),
+      import('./menu/airfield-scene.ts'),
+    ])
+    threeRevision = threeMod.REVISION
+    updateStatus()
+    if (disposed) return
+
+    const prefs = preferences.get()
+    sceneCtrl = sceneMod.createMenuAirfieldScene(backdropEl!, {
+      quality: prefs.graphicsQuality,
+      reducedMotion: prefs.reducedMenuAnimation,
+    })
+    fallbackEl?.classList.add('is-hidden')
+    if (sceneBadge) {
+      sceneBadge.textContent = 'Vert Galant · Morning'
+    }
+  } catch {
+    // WebGL unavailable or blocked: keep the illustrated WWI airfield fallback visible.
+    fallbackEl?.classList.remove('is-hidden')
+    if (!threeRevision) {
+      try {
+        const threeMod = await import('three')
+        threeRevision = threeMod.REVISION
+        updateStatus()
+      } catch {
+        updateStatus()
+      }
+    }
+    if (sceneBadge) {
+      sceneBadge.textContent = 'Illustrated Backdrop'
+    }
+  }
+}
+
+void initAirfieldBackdrop()
+
+// Keyboard shortcuts (Escape returns from submenus, M toggles music).
+window.addEventListener('keydown', event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  const key = event.key.toLowerCase()
+  if (key === 'escape') {
+    if (menuUi.goBack()) event.preventDefault()
+  } else if (key === 'm') {
+    music.toggleMute()
+    event.preventDefault()
+  } else if (key === 'arrowdown' || key === 'arrowup') {
+    const items = menuUi.getFocusableElements()
+    if (items.length === 0) return
+    const active = document.activeElement as HTMLElement | null
+    const current = active ? items.indexOf(active) : -1
+    const delta = key === 'arrowdown' ? 1 : -1
+    const next = (current + delta + items.length) % items.length
+    items[next]?.focus()
+    event.preventDefault()
+  }
+})
+
+// Music activates on explicit user action (music pill button, M key, or Settings toggle)
+// so jumping straight into Free Flight avoids downloading the menu MP3 unnecessarily.
+
+// Xbox controller navigation (D-pad / optional left stick, A confirm, B back).
+const padNav = createPadNavigation()
+let rafId = 0
+
+function focusedIndex(items: HTMLElement[]): number {
+  const active = document.activeElement as HTMLElement | null
+  const idx = active ? items.indexOf(active) : -1
   return idx >= 0 ? idx : 0
 }
 
-function poll() {
+function pollGamepad(): void {
+  if (disposed) return
   const { controller } = pollController(navigator)
-  if (controller.status === 'connected' && document.activeElement === document.body) {
-    links[0]?.focus()
+  const items = menuUi.getFocusableElements()
+
+  if (controller.status === 'connected' && document.activeElement === document.body && items[0]) {
+    items[0].focus()
   }
-  const action = nav.sample(controller, performance.now())
-  if (action === 'left' || action === 'up') {
-    const next = (focusedIndex() - 1 + links.length) % links.length
-    links[next]?.focus()
-  } else if (action === 'right' || action === 'down') {
-    const next = (focusedIndex() + 1) % links.length
-    links[next]?.focus()
-  } else if (action === 'confirm') {
-    links[focusedIndex()]?.click()
+
+  const effectivePad = preferences.get().controllerStickNavigation
+    ? controller
+    : { ...controller, axes: [0, 0, 0, 0] }
+
+  const action = padNav.sample(effectivePad, performance.now())
+  if (items.length > 0) {
+    if (action === 'left' || action === 'up') {
+      const next = (focusedIndex(items) - 1 + items.length) % items.length
+      items[next]?.focus()
+    } else if (action === 'right' || action === 'down') {
+      const next = (focusedIndex(items) + 1) % items.length
+      items[next]?.focus()
+    } else if (action === 'confirm') {
+      const target = items[focusedIndex(items)]
+      target?.click()
+    } else if (action === 'back') {
+      menuUi.goBack()
+    }
   }
-  request = requestAnimationFrame(poll)
+  rafId = requestAnimationFrame(pollGamepad)
 }
-window.addEventListener('pageshow', () => { request = requestAnimationFrame(poll) })
-window.addEventListener('pagehide', () => cancelAnimationFrame(request))
-window.addEventListener('blur', nav.reset)
+
+window.addEventListener('pageshow', () => {
+  if (!rafId) rafId = requestAnimationFrame(pollGamepad)
+})
+window.addEventListener('pagehide', () => {
+  disposed = true
+  cancelAnimationFrame(rafId)
+  rafId = 0
+  sceneCtrl?.dispose()
+  music.dispose()
+  menuUi.dispose()
+})
+window.addEventListener('blur', padNav.reset)
+rafId = requestAnimationFrame(pollGamepad)
