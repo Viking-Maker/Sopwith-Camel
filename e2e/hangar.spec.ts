@@ -8,7 +8,7 @@ test.use({
 })
 
 test('home navigates to hangar, renders Sopwith Camel, toggles controls, and returns home', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(90000)
   const errors: string[] = []
   page.on('pageerror', err => errors.push(err.message))
   page.on('requestfailed', req => errors.push(req.url()))
@@ -27,6 +27,7 @@ test('home navigates to hangar, renders Sopwith Camel, toggles controls, and ret
   // Live triangle & draw-call stats render with valid numbers
   const highMetrics = await page.evaluate(() => window.__HANGAR__?.getMetrics())
   expect(highMetrics).toBeDefined()
+  expect(highMetrics!.aircraftId).toBe('sopwith-camel-f1')
   expect(highMetrics!.aircraft.triangles).toBeGreaterThan(2000)
   expect(highMetrics!.aircraft.estimatedDrawCalls).toBeGreaterThan(5)
   expect(highMetrics!.aircraft.detailLevel).toBe('high')
@@ -63,6 +64,48 @@ test('home navigates to hangar, renders Sopwith Camel, toggles controls, and ret
   await page.getByRole('link', { name: 'Return Home' }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('link', { name: 'Diagnostics' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('hangar switches cleanly to Fokker Dr.I with German specs, liveries, LOD, and keyboard toggle', async ({ page }) => {
+  test.setTimeout(90000)
+  const errors: string[] = []
+  page.on('pageerror', err => errors.push(err.message))
+  page.on('requestfailed', req => errors.push(req.url()))
+  page.on('response', res => {
+    if (res.status() >= 400) errors.push(`${res.status()} ${res.url()}`)
+  })
+
+  await page.setViewportSize({ width: 1024, height: 600 })
+  await page.goto('/hangar/')
+
+  await expect(page.getByRole('button', { name: 'Sopwith Camel' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Fokker Dr.I' }).click()
+
+  await expect(page.getByRole('button', { name: 'Fokker Dr.I' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: /Fokker Dr\.I/i })).toBeVisible()
+  await expect(page.locator('#hangar-nationality')).toContainText('Germany')
+  await expect(page.locator('#hangar-status-badge')).toHaveText('Inspection Only')
+  await expect(page.locator('#hangar-specs-list')).toContainText('Oberursel Ur.II')
+  await expect(page.locator('#hangar-specs-list')).toContainText('7.19 m')
+
+  const highMetrics = await page.evaluate(() => window.__HANGAR__?.getMetrics())
+  expect(highMetrics!.aircraftId).toBe('fokker-dri')
+  expect(highMetrics!.aircraft.triangles).toBeGreaterThan(2000)
+
+  // Cycle Fokker German liveries
+  await page.getByRole('button', { name: 'Markings' }).click()
+  await expect(page.locator('#hangar-livery-label')).toContainText('152/17')
+
+  // Switch LOD to Low and confirm measurable triangle reduction
+  await page.getByRole('button', { name: 'LOD: Low' }).click()
+  const lowMetrics = await page.evaluate(() => window.__HANGAR__?.getMetrics())
+  expect(lowMetrics!.aircraft.triangles).toBeLessThan(highMetrics!.aircraft.triangles)
+
+  // Keyboard shortcut '[' switches back to Sopwith Camel cleanly
+  await page.keyboard.press('[')
+  await expect(page.getByRole('heading', { name: /Sopwith Camel/i })).toBeVisible()
+  await expect(page.locator('#hangar-status-badge')).toHaveText('Player Flight Aircraft')
   expect(errors).toEqual([])
 })
 

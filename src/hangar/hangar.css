@@ -96,17 +96,43 @@ body {
   padding: 10px 14px;
 }
 
+.hangar-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
 .hangar-kicker {
-  margin: 0 0 2px;
+  margin: 0;
   font-size: 0.72rem;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--h-brass);
 }
 
+.hangar-badge {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid rgba(228, 193, 122, 0.55);
+  background: rgba(52, 68, 48, 0.85);
+  color: var(--h-cream);
+}
+
+.hangar-badge[data-faction='central'] {
+  border-color: rgba(214, 102, 82, 0.75);
+  background: rgba(114, 34, 28, 0.88);
+}
+
 .hangar-title-card h1 {
   margin: 0;
-  font-size: clamp(1.05rem, 2vw, 1.45rem);
+  font-size: clamp(1.05rem, 2vw, 1.42rem);
   line-height: 1.15;
   color: var(--h-cream);
 }
@@ -115,6 +141,35 @@ body {
   margin: 3px 0 0;
   font-size: 0.8rem;
   color: var(--h-muted);
+}
+
+.hangar-specs {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(228, 193, 122, 0.22);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, auto));
+  gap: 4px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+}
+
+.spec-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.spec-item dt {
+  color: var(--h-brass);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.spec-item dd {
+  margin: 0;
+  color: var(--h-cream);
 }
 
 .hangar-top-right {
@@ -200,7 +255,7 @@ body {
   text-decoration: none;
   line-height: 1.2;
   white-space: nowrap;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: border-color 120ms ease;
 }
 
 .hangar-btn:hover,
@@ -288,8 +343,10 @@ body {
   .hangar-title-card {
     padding: 4px 8px;
   }
+  .hangar-kicker-row,
   .hangar-kicker,
   .hangar-subtitle,
+  .hangar-specs,
   .hangar-hints {
     display: none;
   }

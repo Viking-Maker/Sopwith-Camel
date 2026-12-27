@@ -6,6 +6,7 @@ import {
   createInitialHangarState,
   cycleCameraPreset,
   getCameraPreset,
+  getCameraPresetForAircraft,
   MAX_CAMERA_DISTANCE,
   MAX_CAMERA_ELEVATION,
   MIN_CAMERA_DISTANCE,
@@ -39,6 +40,17 @@ describe('hangar camera and inspection state', () => {
     expect(cycleCameraPreset(first, -1).id).toBe(CAMERA_PRESETS[CAMERA_PRESETS.length - 1]!.id)
   })
 
+  it('adapts cockpit camera framing per inspectable aircraft and defaults to Sopwith Camel', () => {
+    const initial = createInitialHangarState()
+    expect(initial.aircraftId).toBe('sopwith-camel-f1')
+    expect(initial.detailLevel).toBe('high')
+
+    const camelCockpit = getCameraPresetForAircraft('cockpit', 'sopwith-camel-f1')
+    const fokkerCockpit = getCameraPresetForAircraft('cockpit', 'fokker-dri')
+    expect(fokkerCockpit.target).not.toEqual(camelCockpit.target)
+    expect(fokkerCockpit.target[1]).toBeGreaterThan(camelCockpit.target[1])
+  })
+
   it('clamps orbit elevation, distance, and wraps azimuth', () => {
     const clamped = clampOrbitState({
       azimuth: Math.PI * 3.5,
@@ -63,7 +75,6 @@ describe('hangar camera and inspection state', () => {
 
   it('computes shortest angle delta across wrap boundary and bounded control demo waves', () => {
     expect(shortestAngleDelta(Math.PI * 0.95, -Math.PI * 0.95)).toBeCloseTo(Math.PI * 0.1, 5)
-    expect(createInitialHangarState().detailLevel).toBe('high')
 
     for (let t = 0; t < 10; t += 0.37) {
       const d = computeControlDemoDeflections(t)

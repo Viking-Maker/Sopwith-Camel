@@ -1,4 +1,8 @@
-import type { AircraftDetailLevel } from '../aircraft/index.ts'
+import {
+  getAircraftCatalogEntry,
+  type AircraftCatalogId,
+  type AircraftDetailLevel,
+} from '../aircraft/index.ts'
 
 export type CameraPresetId =
   | 'front-quarter'
@@ -33,6 +37,7 @@ export interface OrbitCameraState {
 }
 
 export interface HangarControlState {
+  aircraftId: AircraftCatalogId
   preset: CameraPresetId
   detailLevel: AircraftDetailLevel
   liveryIndex: number
@@ -48,7 +53,7 @@ export const MIN_CAMERA_ELEVATION = -1.25
 export const MAX_CAMERA_ELEVATION = 1.48
 
 /**
- * Curated inspection views framing the parked Sopwith Camel F.1 (nose along -Z, +Y up, parked CG around y=1.15 m).
+ * Curated inspection views framing parked WWI fighters (nose along -Z, +Y up).
  */
 export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
@@ -57,7 +62,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: 2.40,
     elevation: 0.25,
     distance: 8.6,
-    target: [0, 1.08, 0.10],
+    target: [0, 1.18, 0.10],
   },
   {
     id: 'rear-quarter',
@@ -65,7 +70,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: 0.72,
     elevation: 0.30,
     distance: 8.4,
-    target: [0, 1.15, 0.30],
+    target: [0, 1.24, 0.30],
   },
   {
     id: 'side',
@@ -73,7 +78,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: Math.PI * 0.5,
     elevation: 0.08,
     distance: 8.0,
-    target: [0, 1.18, 0.45],
+    target: [0, 1.26, 0.45],
   },
   {
     id: 'top',
@@ -81,7 +86,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: Math.PI,
     elevation: 1.44,
     distance: 10.2,
-    target: [0, 1.12, 0.38],
+    target: [0, 1.18, 0.38],
   },
   {
     id: 'front',
@@ -89,7 +94,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: Math.PI,
     elevation: 0.10,
     distance: 8.6,
-    target: [0, 1.22, -0.20],
+    target: [0, 1.30, -0.20],
   },
   {
     id: 'rear',
@@ -97,7 +102,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: 0.0,
     elevation: 0.18,
     distance: 8.2,
-    target: [0, 1.22, 0.40],
+    target: [0, 1.30, 0.40],
   },
   {
     id: 'cockpit',
@@ -113,13 +118,28 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
     azimuth: 2.42,
     elevation: -0.58,
     distance: 8.4,
-    target: [0, 1.12, 0.25],
+    target: [0, 1.18, 0.25],
     hideGround: true,
   },
 ] as const
 
 export function getCameraPreset(id: CameraPresetId): CameraPreset {
   return CAMERA_PRESETS.find(p => p.id === id) ?? CAMERA_PRESETS[0]!
+}
+
+/** Return the camera preset tuned for the active aircraft (adapts close-cockpit target/distance). */
+export function getCameraPresetForAircraft(
+  id: CameraPresetId,
+  aircraftId: AircraftCatalogId,
+): CameraPreset {
+  const base = getCameraPreset(id)
+  if (id !== 'cockpit') return base
+  const entry = getAircraftCatalogEntry(aircraftId)
+  return {
+    ...base,
+    target: entry.cockpitCameraTarget,
+    distance: entry.cockpitCameraDistance,
+  }
 }
 
 export function cycleCameraPreset(current: CameraPresetId, step: 1 | -1): CameraPreset {
@@ -130,6 +150,7 @@ export function cycleCameraPreset(current: CameraPresetId, step: 1 | -1): Camera
 
 export function createInitialHangarState(): HangarControlState {
   return {
+    aircraftId: 'sopwith-camel-f1',
     preset: 'front-quarter',
     detailLevel: 'high',
     liveryIndex: 0,
