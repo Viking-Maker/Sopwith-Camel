@@ -195,6 +195,8 @@ test('Target Practice launches from Main Menu, destroys targets, completes range
   })
 
   await expect(page.locator('#targetsCount')).toHaveText('5 / 5')
+  await expect(page.locator('#reticle .pip')).toBeVisible()
+  await expect(page.locator('#reticle .hit-ticks, #reticle[data-hit]')).toHaveCount(0)
   await expect(page.locator('#practiceComplete')).toBeVisible()
   await expect(page.locator('#practiceComplete')).toContainText('Target Practice Complete')
 
