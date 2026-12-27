@@ -1,0 +1,35 @@
+# Controller and HUD
+
+Use a shared action map. Support every screen from startup through restart with an Xbox controller. Detect reserved buttons and provide an alternate pause binding. Pause on disconnect and require deliberate resume.
+
+| Input | Flight action |
+| --- | --- |
+| Left stick | Pitch and coordinated bank. Default forward pitches down |
+| Right stick | Free look |
+| RT / LT | Fire guns / focus selected enemy |
+| RB / LB | Increase / decrease throttle |
+| A | Temporary boost |
+| B | Evasive break |
+| B + left / right | Barrel roll in that direction |
+| B + up / down | Split-S / Immelmann |
+| X tap / hold | Release secondary / weapon wheel |
+| Y tap / hold | Cycle target / wingman wheel |
+| Left / right stick click | Toggle leveling / rear view |
+| D-pad up / down | Cycle camera / landing aid |
+| D-pad left / right | Tactical map / cycle secondary |
+| Menu | Pause when available |
+| Hold A while stopped at friendly field | Interact with service menu |
+
+Require safe speed, altitude and cooldown for assisted maneuvers. Consume a hold without firing the tap action on release. Clear held input on focus loss and transitions. In menus use stick or D-pad to focus, A to select and B to return. Prevent a held selection from boosting on takeoff.
+
+Wingman wheel orders include cover me, attack target, form up, engage freely, protect bombers, return to base, disengage and help. Acknowledge with visual signals.
+
+## Camera and accessibility
+
+Default chase view follows smoothly with partial banking and speed-sensitive field of view. Offer level horizon or full roll, rear view, target tracking, adjustable distance and eventual cockpit, gun sight and cinematic views. Expose pitch inversion, dead zones, sensitivity, assist strength, vibration where supported, hold/toggle focus, remapping and left-handed presets.
+
+## Display
+
+Place objectives, compass and selected target across the top. Center the sight and optional lead cue. Put radar, weapon heat and flight instruments across the bottom. Use edge arrows for offscreen threats and a damage silhouette. Pair colors with shapes for enemy, friendly, wingman, objective, threat and waypoint markers.
+
+Standard uses compact radar, analog instruments and selected-target lead. Arcade expands cues. Immersive minimizes them. Offer individual toggles, scaling and safe margins. The tactical map shows known contacts, objectives, damaged wingmen, friendly field condition and a route to the nearest operational base. Support waypoints and optional single-player map pause.

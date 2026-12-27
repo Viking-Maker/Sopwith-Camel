@@ -1,0 +1,43 @@
+# Verification plan
+
+## Automated checks
+
+Phase 0 will establish these commands for clean cloud workspaces. No package scripts exist at the documentation milestone.
+
+| Command | Expected result |
+| --- | --- |
+| npm ci | Install from committed lockfile |
+| npm run typecheck | Validate TypeScript contracts |
+| npm run lint | Check source conventions |
+| npm run test | Run Vitest logic and fixture tests |
+| npm run build | Produce dist with complete asset paths |
+| npm run test:e2e | Run Playwright against built output after installing browser dependencies |
+| npm run dev | Optional interactive cloud preview |
+
+Exercise startup, menu focus, fixture input, error states and missing assets. Add deterministic flight, collision, AI detection, damage, campaign and save tests alongside features.
+
+## Physical device matrix
+
+| Device | Browser | Initial focus | Result |
+| --- | --- | --- | --- |
+| Xbox Series X | Edge | Game controls, reserved buttons, viewport | Pending |
+| Android phone | Chrome | Bluetooth input, orientation, resume | Pending |
+| iPad mini | Safari | Audio unlock, controller recovery, safe margins | Pending |
+| Insignia Fire TV | Firefox installed from Android APK | Actual version, GPU, stick and trigger mapping | Pending |
+
+## First preview run
+
+1. Open the HTTPS diagnostics route. Record device model, OS, browser version, build ID and display size. Activate with the controller. Record any interaction the browser requires first.
+2. Exercise every axis, trigger, click, D-pad and button. Look for drift, held repeats, reserved actions and missing inputs. Disconnect and reconnect. Confirm safe pause.
+3. Test audio after activation, fullscreen availability, viewport changes, backgrounding and resume. Capture unsupported states explicitly.
+4. Start the WebGL 2 benchmark. Record [performance measurements](PERFORMANCE.md) and capture the report screen. If graphics fail, retain readable HTML diagnostics.
+5. File the exact steps, expected and observed behavior, severity and screenshot or sanitized report. Retest on the same device after fixes.
+
+## Regression scenarios
+
+- Holding X selects a weapon without firing. Holding Y issues an order without changing target. Disconnecting clears inputs.
+- Replaying a fixed flight trace at different frame rates produces equivalent positions within documented tolerance.
+- A low pass, moving touchdown or enemy field never services the player. A stopped friendly landing does. Two pilots cannot take the same aircraft.
+- Skipped travel stops at threats. Clouds conceal targets equally across presets. A critical sortie affects control more than a patrol.
+- Applying a mission outcome twice changes the campaign once. Pilot replacement preserves the front and resets personal awards.
+- Offline edits on two devices preserve both revisions. A corrupt import leaves the active slot intact. A reused pairing code fails.
