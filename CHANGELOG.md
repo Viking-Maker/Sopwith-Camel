@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A03 added the procedural Sopwith Camel F.1 Three.js aircraft factory (`src/aircraft/`) with High/Low LOD, configurable WWI markings, animated propeller/rotary/controls/scarf, resource disposal, and the interactive `/hangar/` inspection route with Xbox controller, mouse, and touch support.
 - A04 added the procedural 4 km × 4 km Western Front countryside and Vert Galant RFC airfield module (`src/world/`), pure deterministic terrain/runway/service-zone query API, scalable quality presets (`high`/`medium`/`low`), and interactive `/world/` inspection screen with mouse, touch, keyboard, and Xbox controller support.
 - C04 connected the live dashboard, controller navigation, browser tests and report download at /diagnostics/.
 

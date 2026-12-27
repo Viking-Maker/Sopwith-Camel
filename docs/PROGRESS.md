@@ -6,8 +6,9 @@
 - Documented game design, architecture, cloud workflow, device matrix and agent handoffs.
 - C01 (#1), C02 (#2), C03 (#3) and A01 (#4) are merged into develop.
 - C04 on `codex/diagnostics-integration` connects the [live probes](LIVE_DIAGNOSTICS.md) to the dashboard and retains explicit [fixture routes](DIAGNOSTICS.md). Clean install, typecheck, lint, unit tests, production build and Chromium integration tests cover the workflow.
+- A03 on `antigravity/sopwith-camel-aircraft` (branched from `25df9f7`) adds the reusable procedural Three.js Sopwith Camel F.1 factory (`src/aircraft/`, High & Low LOD, configurable markings, clamped control/propeller/scarf animations, disposal) and the standalone `/hangar/` inspection route with mouse, touch, keyboard, and Xbox controller controls. Verified with typecheck, lint, 33 Vitest unit tests, production build, 30 Playwright Chromium tests, and visual inspection across all 7 required angles; physical device verification remains pending.
 - A04 on `antigravity/countryside-airfield` adds the procedural 4 km × 4 km Western Front countryside and Vert Galant RFC airfield module (`src/world/`), deterministic terrain/zone query API, scalable `High`/`Medium`/`Low` quality presets, and interactive `/world/` preview screen documented in [world](WORLD.md). Automated typecheck, lint, unit tests (47 passed), production build, and Playwright e2e tests (30 passed) succeed in Chromium emulation; physical device validation remains pending.
-- [Pages setup](DEPLOYMENT.md) needs Cloudflare access. No preview URL verified. T01 remains pending on all four devices.
+- [Workers deployment](DEPLOYMENT.md) serves diagnostics. Verify each new build before device tests.
 
 ## Handoff
 
