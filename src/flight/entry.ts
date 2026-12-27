@@ -8,6 +8,14 @@ import { readControls } from './input'
 import { createView } from './view'
 import { GunnerySession } from './gunnery'
 import { FirstContactEncounter } from './encounter'
+import {
+  DIFFICULTY_BRIEFS,
+  DogfightController,
+  HeldInputGuard,
+  resolveInitialDogfightDifficulty,
+  saveDogfightDifficulty,
+  type DogfightReport,
+} from './dogfight'
 import type { Difficulty } from '../ai'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import type { WorldQualityPreset } from '../world'
@@ -32,10 +40,23 @@ function parseDifficulty(raw: string | null): Difficulty {
 
 function start() {
   const params = new URLSearchParams(location.search)
-  const startMode = params.get('start') === 'ground' ? 'ground' : 'air'
-  const initialEncounter = params.get('encounter') === '1' || params.get('encounter') === 'true'
+  const isDogfightMode = params.get('mode') === 'dogfight'
+  const startMode = isDogfightMode ? 'air' : params.get('start') === 'ground' ? 'ground' : 'air'
+  const initialEncounter = isDogfightMode || params.get('encounter') === '1' || params.get('encounter') === 'true'
   const initialPractice = !initialEncounter && (params.get('practice') === '1' || params.get('practice') === 'true')
-  const initialDifficulty = parseDifficulty(params.get('difficulty'))
+  const initialDifficulty = isDogfightMode
+    ? resolveInitialDogfightDifficulty(params.get('difficulty'))
+    : parseDifficulty(params.get('difficulty'))
+
+  if (isDogfightMode) {
+    document.title = 'Quick Dogfight · Sopwith Camel'
+    element('title').textContent = 'Dogfight paused'
+    element('restart').textContent = 'Restart dogfight'
+    element('encounterLabel').hidden = true
+    element('practiceLabel').hidden = true
+    element('pauseHomeLink').hidden = true
+    element('abandonDogfight').hidden = false
+  }
 
   const view = createView(canvas)
   const game = new Flight(view.gear, startMode)
@@ -52,20 +73,90 @@ function start() {
   })
   game.damage = encounter.playerDamage
   view.attachPracticeRange(gunnery.practiceTargets)
+
+  const dogfight = isDogfightMode ? new DogfightController() : null
+  const preflightGuard = new HeldInputGuard()
+  const reportGuard = new HeldInputGuard()
+  let reportShown = false
+
   // Keep the flight soundtrack behind the guns at every master volume.
   const musicLevel = 0.4
   const gunAudio = createGunAudio(input('volume').valueAsNumber)
-  music.setVolume(input('volume').valueAsNumber * musicLevel)
+  const onMusicFail = () => {
+    input('music').checked = false
+    element('message').textContent = 'Music unavailable. Enable it again in pause settings.'
+  }
+  const briefingMusic = isDogfightMode
+    ? new Music(new URL('../../Morning Briefing.mp3', import.meta.url).href, onMusicFail)
+    : null
+  const combatMusic = isDogfightMode
+    ? new Music(new URL('../../Approaching Threat.mp3', import.meta.url).href, onMusicFail)
+    : null
+  const reportMusic = isDogfightMode
+    ? new Music(new URL("../../Officers' Mess.mp3", import.meta.url).href, onMusicFail)
+    : null
+
+  const syncAllMusicVolume = (vol: number) => {
+    music.setVolume(vol * musicLevel)
+    briefingMusic?.setVolume(vol * 0.45)
+    combatMusic?.setVolume(vol * musicLevel)
+    reportMusic?.setVolume(vol * 0.45)
+  }
+  syncAllMusicVolume(input('volume').valueAsNumber)
+
+  const syncDogfightMusic = () => {
+    if (!isDogfightMode || !dogfight) {
+      if (game.mode === 'flying' && input('music').checked) music.play()
+      else music.pause()
+      return
+    }
+    const enabled = input('music').checked
+    const stopOthers = (keep?: Music) => {
+      for (const track of [briefingMusic, combatMusic, reportMusic]) {
+        if (track && track !== keep) track.pause()
+      }
+    }
+    if (!enabled) {
+      stopOthers(undefined)
+      return
+    }
+    if (game.mode === 'paused') {
+      stopOthers(undefined)
+      return
+    }
+    if (dogfight.phase === 'preflight') {
+      stopOthers(briefingMusic ?? undefined)
+      briefingMusic?.play(400)
+    } else if (dogfight.phase === 'report') {
+      stopOthers(reportMusic ?? undefined)
+      reportMusic?.play(500)
+    } else {
+      stopOthers(combatMusic ?? undefined)
+      combatMusic?.play(350)
+    }
+  }
 
   input('encounter').checked = initialEncounter
   input('practice').checked = initialPractice
   const difficultySelect = element('difficulty') as HTMLSelectElement
   difficultySelect.value = initialDifficulty
-  element('modeSubtitle').textContent = initialEncounter
-    ? 'First Contact'
-    : initialPractice
-      ? 'Target Practice'
-      : 'Free Flight'
+  const diffChips = Array.from(document.querySelectorAll<HTMLButtonElement>('#dogfightPreflight [data-df-difficulty]'))
+  const syncDifficultyUi = (diff: Difficulty) => {
+    difficultySelect.value = diff
+    for (const chip of diffChips) {
+      chip.setAttribute('aria-pressed', String(chip.dataset.dfDifficulty === diff))
+    }
+    element('preflightDiffBrief').textContent = DIFFICULTY_BRIEFS[diff].summary
+  }
+  syncDifficultyUi(initialDifficulty)
+
+  element('modeSubtitle').textContent = isDogfightMode
+    ? 'Quick Dogfight'
+    : initialEncounter
+      ? 'First Contact'
+      : initialPractice
+        ? 'Target Practice'
+        : 'Free Flight'
   element('practiceHud').hidden = !initialPractice
   element('encounterHud').hidden = !initialEncounter
   element('focusBtn').hidden = !initialEncounter
@@ -91,7 +182,14 @@ function start() {
   element('aid').onclick = () => { game.assist = !game.assist }
   const distance = element('distance') as HTMLSelectElement
   const quality = element('quality') as HTMLSelectElement
-  const items = Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a'))
+  const getDialogItems = () =>
+    Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a')).filter(
+      el => !el.hidden && !el.closest('[hidden]') && el.offsetParent !== null,
+    )
+  const preflightItems = () =>
+    Array.from(element('dogfightPreflight').querySelectorAll<HTMLElement>('button,a'))
+  const reportItems = () =>
+    Array.from(element('combatReport').querySelectorAll<HTMLElement>('button,a'))
   let last = performance.now()
   let previous = readControls({ status: 'disconnected' }, keys, tuning)
   let previousPracticeRestart = false
@@ -104,47 +202,139 @@ function start() {
   let reason = ''
   let frozen = false
 
+  function isConfirmHeld(): boolean {
+    const { controller } = pollController(navigator)
+    const padConfirm = controller.status === 'connected' && !!controller.buttons[0]?.pressed
+    return padConfirm || keys.has('Enter') || keys.has('Space')
+  }
+
   function clearTouchStates() {
     for (const button of touchButtons) button.classList.remove('pressed')
   }
 
+  function populateCombatReport(report: DogfightReport) {
+    element('reportSerial').textContent = report.serialNumber
+    element('reportOutcome').textContent = report.outcomeLabel
+    element('reportCause').textContent = report.cause
+    const stamp = element('reportStamp')
+    stamp.textContent = report.stampText
+    stamp.dataset.outcome = report.outcome
+    element('reportDuration').textContent = report.durationFormatted
+    element('reportDifficulty').textContent = report.difficulty
+    element('reportFired').textContent = String(report.roundsFired)
+    element('reportHits').textContent = String(report.hitsLanded)
+    element('reportAccuracy').textContent = `${report.accuracyPercent.toFixed(1)}%`
+    element('reportReceived').textContent = String(report.hitsReceived)
+    element('reportAircraftStatus').textContent = report.playerAircraftStatus
+    element('reportPilotStatus').textContent = `${report.playerPilotStatus} (${report.playerCondition.pilot}%)`
+    element('reportVictoryText').textContent = report.aerialVictoryText
+    element('reportVictoryLine').dataset.confirmed = String(report.confirmedAerialVictory)
+    element('repPartStructure').textContent = `${report.playerCondition.structure}%`
+    element('repPartEngine').textContent = `${report.playerCondition.engine}%`
+    element('repPartWings').textContent = `${report.playerCondition.wings}%`
+    element('repPartTail').textContent = `${report.playerCondition.tail}%`
+    element('repPartFuel').textContent = `${report.playerCondition.fuel}%`
+    element('repPartGuns').textContent = `${report.playerCondition.guns}%`
+  }
+
+  function syncObserveBanner() {
+    const banner = element('dogfightObserve')
+    if (!isDogfightMode || !dogfight || dogfight.phase !== 'observing' || game.mode === 'paused') {
+      banner.hidden = true
+      return
+    }
+    banner.hidden = false
+    const outcome = dogfight.outcome
+    element('dogfightObserveTitle').textContent =
+      outcome === 'victory'
+        ? 'Fokker Dr.I Down'
+        : outcome === 'defeat'
+          ? 'Aircraft Lost'
+          : 'Both Aircraft Down'
+    element('dogfightObserveSub').textContent =
+      `Combat report in ${Math.ceil(dogfight.observationRemaining)} s`
+    element('dogfightObserveBar').style.transform = `scaleX(${(1 - dogfight.observationProgress).toFixed(3)})`
+  }
+
   function sync() {
-    element('touch').hidden = game.mode !== 'flying'
+    const inPreflight = !!dogfight && dogfight.phase === 'preflight'
+    const inObserving = !!dogfight && dogfight.phase === 'observing'
+    const inReport = !!dogfight && dogfight.phase === 'report'
+    const paused = game.mode === 'paused'
+
+    element('dogfightPreflight').hidden = !inPreflight || paused
+    element('combatReport').hidden = !inReport
+    element('touch').hidden = game.mode !== 'flying' || inPreflight || inReport
+
     armed = false
     keys.clear()
     clearTouchStates()
     touch = undefined
     nav.reset()
     last = performance.now()
-    if (game.mode === 'paused') {
+
+    if (paused) {
       element('reason').textContent = reason
+      if (isDogfightMode) {
+        element('abandonConfirm').hidden = true
+        dogfight?.cancelAbandon()
+      }
       if (!dialog.open) dialog.showModal()
       element('resume').focus()
-    } else dialog.close()
-    element('prompt').hidden = game.mode === 'flying' || game.mode === 'paused'
-    if (game.mode === 'crashed') {
-      element('pause').hidden = true
-      element('launch').textContent = 'Restart flight'
-      element('hint').textContent = 'Crashed · A or Enter to restart'
+    } else {
+      dialog.close()
     }
-    if (game.mode === 'flying') {
-      element('pause').hidden = false
+
+    if (isDogfightMode) {
+      element('prompt').hidden = true
+      if (inPreflight) {
+        element('pause').hidden = true
+        preflightGuard.arm(performance.now(), isConfirmHeld())
+        element('preflightLaunch').focus()
+      } else if (inReport) {
+        element('pause').hidden = true
+        if (dogfight?.report && !reportShown) {
+          populateCombatReport(dogfight.report)
+          reportShown = true
+        }
+        reportGuard.arm(performance.now(), isConfirmHeld())
+        element('reportFlyAgain').focus()
+      } else if (inObserving) {
+        element('pause').hidden = game.mode === 'crashed'
+      } else {
+        element('pause').hidden = game.mode !== 'flying'
+      }
+    } else {
+      element('prompt').hidden = game.mode === 'flying' || paused
+      if (game.mode === 'crashed') {
+        element('pause').hidden = true
+        element('launch').textContent = 'Restart flight'
+        element('hint').textContent = 'Crashed · A or Enter to restart'
+      } else if (game.mode === 'flying') {
+        element('pause').hidden = false
+      }
+    }
+
+    if ((game.mode === 'flying' || inObserving) && !paused && !inReport && !inPreflight) {
       gunAudio.resume()
     } else {
       element('practiceComplete').hidden = true
       gunAudio.suspend()
     }
-    if (game.mode === 'flying' && input('music').checked) music.play()
-    else music.pause()
+
+    syncObserveBanner()
+    syncDogfightMusic()
     lastHud = -Infinity
   }
 
   function syncModeLabels() {
-    element('modeSubtitle').textContent = encounter.active
-      ? 'First Contact'
-      : gunnery.practiceEnabled
-        ? 'Target Practice'
-        : 'Free Flight'
+    element('modeSubtitle').textContent = isDogfightMode
+      ? 'Quick Dogfight'
+      : encounter.active
+        ? 'First Contact'
+        : gunnery.practiceEnabled
+          ? 'Target Practice'
+          : 'Free Flight'
     element('practiceHud').hidden = !gunnery.practiceEnabled
     element('encounterHud').hidden = !encounter.active
     element('focusBtn').hidden = !encounter.active
@@ -158,8 +348,30 @@ function start() {
     }
   }
 
+  function resetDogfight(toPreflight: boolean) {
+    if (!dogfight) return
+    game.restart()
+    gunnery.reset()
+    encounter.reset(game.state)
+    view.reset()
+    dogfight.reset(toPreflight)
+    reportShown = false
+    reason = ''
+    if (!toPreflight) game.fly()
+    sync()
+  }
+
   function fly(restart = false) {
     gunAudio.unlock()
+    if (isDogfightMode && dogfight) {
+      if (restart || dogfight.phase === 'preflight' || dogfight.phase === 'report' || game.mode === 'crashed') {
+        resetDogfight(false)
+        return
+      }
+      game.fly()
+      sync()
+      return
+    }
     if (restart || game.mode === 'crashed') {
       game.restart()
       gunnery.reset()
@@ -171,7 +383,9 @@ function start() {
   }
 
   function pause(why = '') {
-    if (game.mode === 'crashed') return
+    if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
+    if (game.mode === 'crashed' && !isDogfightMode) return
+    if (game.mode === 'crashed' && isDogfightMode) return
     reason = why
     game.mode = 'paused'
     sync()
@@ -183,6 +397,42 @@ function start() {
   element('restartPractice').onclick = () => fly(true)
   element('pause').onclick = () => pause()
   dialog.oncancel = event => { event.preventDefault(); fly() }
+
+  // Quick Dogfight preflight, report, and abandon handlers
+  for (const chip of diffChips) {
+    chip.onclick = () => {
+      const diff = parseDifficulty(chip.dataset.dfDifficulty ?? null)
+      encounter.setDifficulty(diff)
+      saveDogfightDifficulty(diff)
+      syncDifficultyUi(diff)
+      lastHud = -Infinity
+    }
+  }
+  element('preflightLaunch').onclick = () => {
+    gunAudio.unlock()
+    fly(true)
+  }
+  element('reportFlyAgain').onclick = () => {
+    gunAudio.unlock()
+    resetDogfight(false)
+  }
+  element('reportChangeDiff').onclick = () => {
+    resetDogfight(true)
+  }
+  element('abandonDogfight').onclick = () => {
+    dogfight?.requestAbandon()
+    element('abandonConfirm').hidden = false
+    element('cancelAbandon').focus()
+  }
+  element('cancelAbandon').onclick = () => {
+    dogfight?.cancelAbandon()
+    element('abandonConfirm').hidden = true
+    element('resume').focus()
+  }
+  element('confirmAbandon').onclick = () => {
+    location.href = '/'
+  }
+
   quality.onchange = () => {
     view.quality(quality.value.toLowerCase() as WorldQualityPreset)
     gunnery.setMuzzles(view.muzzles)
@@ -199,7 +449,7 @@ function start() {
     return true
   }
   input('encounter').onchange = () => {
-    if (keepDamagedSortie()) return
+    if (isDogfightMode || keepDamagedSortie()) return
     const enabled = input('encounter').checked
     if (enabled && input('practice').checked) {
       input('practice').checked = false
@@ -213,11 +463,16 @@ function start() {
     lastHud = -Infinity
   }
   difficultySelect.onchange = () => {
-    encounter.setDifficulty(parseDifficulty(difficultySelect.value))
+    const nextDiff = parseDifficulty(difficultySelect.value)
+    encounter.setDifficulty(nextDiff)
+    if (isDogfightMode) {
+      saveDogfightDifficulty(nextDiff)
+      syncDifficultyUi(nextDiff)
+    }
     lastHud = -Infinity
   }
   input('practice').onchange = () => {
-    if (keepDamagedSortie()) return
+    if (isDogfightMode || keepDamagedSortie()) return
     const enabled = input('practice').checked
     if (enabled && input('encounter').checked) {
       input('encounter').checked = false
@@ -231,19 +486,40 @@ function start() {
   }
   input('volume').oninput = () => {
     const vol = input('volume').valueAsNumber
-    music.setVolume(vol * musicLevel)
+    syncAllMusicVolume(vol)
     gunAudio.setVolume(vol)
   }
-  input('music').onchange = () => { element('message').textContent = '' }
+  input('music').onchange = () => {
+    element('message').textContent = ''
+    syncDogfightMusic()
+  }
   input('dead').oninput = () => { tuning.deadZone = input('dead').valueAsNumber }
   input('sensitivity').oninput = () => { tuning.sensitivity = input('sensitivity').valueAsNumber }
+
+  function navigateList(list: HTMLElement[], action: ReturnType<typeof nav.sample>, onBack?: () => void) {
+    if (!action || list.length === 0) return
+    const active = document.activeElement as HTMLElement
+    if (action === 'confirm') active.click()
+    else if (action === 'back') onBack?.()
+    else if (action === 'down' || action === 'up' || action === 'right' || action === 'left') {
+      const i = Math.max(0, list.indexOf(active))
+      const delta = action === 'down' || action === 'right' ? 1 : -1
+      list[(i + delta + list.length) % list.length]?.focus()
+    }
+  }
 
   function menu(action: ReturnType<typeof nav.sample>) {
     if (!action) return
     const active = document.activeElement as HTMLElement
+    const items = getDialogItems()
     if (action === 'confirm') active.click()
-    else if (action === 'back') fly()
-    else if (action === 'down' || action === 'up') {
+    else if (action === 'back') {
+      if (isDogfightMode && dogfight?.confirmAbandonOpen) {
+        element('cancelAbandon').click()
+      } else {
+        fly()
+      }
+    } else if (action === 'down' || action === 'up') {
       const i = items.indexOf(active)
       items[(i + (action === 'down' ? 1 : -1) + items.length) % items.length]?.focus()
     } else if (action === 'right' || action === 'left') {
@@ -259,6 +535,43 @@ function start() {
   }
 
   window.addEventListener('keydown', event => {
+    if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) {
+      const list = dogfight.phase === 'preflight' ? preflightItems() : reportItems()
+      const active = document.activeElement as HTMLElement
+      if (event.code === 'ArrowRight' || event.code === 'ArrowDown') {
+        event.preventDefault()
+        if (!event.repeat) navigateList(list, 'down')
+        return
+      }
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowUp') {
+        event.preventDefault()
+        if (!event.repeat) navigateList(list, 'up')
+        return
+      }
+      if (event.code === 'Enter' || event.code === 'Space') {
+        const guard = dogfight.phase === 'preflight' ? preflightGuard : reportGuard
+        if (!guard.allow(performance.now(), true)) {
+          event.preventDefault()
+          return
+        }
+        if (event.repeat) {
+          event.preventDefault()
+          return
+        }
+        if (event.code === 'Space' && (active === document.body || active === canvas)) {
+          event.preventDefault()
+          if (dogfight.phase === 'preflight') element('preflightLaunch').click()
+          else element('reportFlyAgain').click()
+        }
+        return
+      }
+      if (event.code === 'Escape' && !event.repeat && dogfight.phase === 'report') {
+        event.preventDefault()
+        location.href = '/'
+        return
+      }
+      return
+    }
     if (dialog.open) {
       if (event.code === 'KeyP' && !event.repeat) fly()
       return
@@ -272,12 +585,11 @@ function start() {
       const enabled = input('music')
       enabled.checked = !enabled.checked
       element('message').textContent = ''
-      if (enabled.checked) music.play()
-      else music.pause()
+      syncDogfightMusic()
       return
     }
     if (event.code === 'Enter' && !event.repeat) {
-      if (game.mode !== 'flying') {
+      if (game.mode !== 'flying' && !isDogfightMode) {
         event.preventDefault()
         fly()
         return
@@ -412,11 +724,13 @@ function start() {
             : 'Ready'
 
     // Mode counters
-    element('modeSubtitle').textContent = encounter.active
-      ? 'First Contact'
-      : g.practiceEnabled
-        ? 'Target Practice'
-        : 'Free Flight'
+    element('modeSubtitle').textContent = isDogfightMode
+      ? 'Quick Dogfight'
+      : encounter.active
+        ? 'First Contact'
+        : g.practiceEnabled
+          ? 'Target Practice'
+          : 'Free Flight'
     element('practiceHud').hidden = !g.practiceEnabled
     if (g.practiceEnabled) {
       element('targetsCount').textContent = `${g.targetsDestroyed} / ${g.targetsTotal}`
@@ -556,6 +870,27 @@ function start() {
     }
   }
 
+  function evaluateDogfight(dt: number) {
+    if (!isDogfightMode || !dogfight) return
+    const prevPhase = dogfight.phase
+    const nextPhase = dogfight.evaluate({
+      dt,
+      difficulty: encounter.difficulty,
+      playerDamage: encounter.getPlayerDamageSnapshot(game.serviceEligible),
+      enemyDamage: encounter.getEnemyDamageSnapshot(),
+      playerCrashed: game.mode === 'crashed',
+      enemyCrashed: encounter.enemyCrashed,
+      roundsFired: gunnery.getHudSnapshot().shotsFired,
+      hitsLanded: encounter.playerHitsOnEnemy,
+      hitsReceived: encounter.hitsOnPlayer,
+    })
+    if (nextPhase !== prevPhase) {
+      sync()
+    } else if (nextPhase === 'observing') {
+      syncObserveBanner()
+    }
+  }
+
   function frame(now: number) {
     if (document.hidden) return
     request = requestAnimationFrame(frame)
@@ -568,15 +903,44 @@ function start() {
     const { controller } = pollController(navigator)
     const mode = game.mode
     game.controller(controller.status === 'connected' ? controller.index : undefined)
-    if (game.mode !== mode) pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+    if (game.mode !== mode && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
+      pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+    }
     const controls = readControls(controller, keys, tuning)
     if (touch) Object.assign(controls, { pitch: touch.pitch, roll: touch.roll })
     const action = nav.sample(controller, now)
     const practiceRestartPad = controller.status === 'connected' && !!controller.buttons[2]?.pressed
-    if (game.mode === 'paused') menu(action)
-    else if (controls.pause && !previous.pause) pause()
-    else if (game.mode !== 'flying') {
-      if (action === 'confirm' || (keys.has('Space') && !previous.boost)) fly()
+    const confirmHeld = (controller.status === 'connected' && !!controller.buttons[0]?.pressed) ||
+      keys.has('Enter') || keys.has('Space')
+
+    if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report') && game.mode !== 'paused') {
+      const guard = dogfight.phase === 'preflight' ? preflightGuard : reportGuard
+      const list = dogfight.phase === 'preflight' ? preflightItems() : reportItems()
+      const allowed = guard.allow(now, confirmHeld)
+      if (action === 'confirm') {
+        if (allowed) navigateList(list, 'confirm')
+      } else if (action === 'back') {
+        if (dogfight.phase === 'report') location.href = '/'
+      } else {
+        navigateList(list, action)
+      }
+      element('preflightHint').textContent = !allowed && confirmHeld && dogfight.phase === 'preflight'
+        ? 'Release button to launch'
+        : 'D-pad / arrows to select · A / Enter to launch'
+      element('reportHint').textContent = !allowed && confirmHeld && dogfight.phase === 'report'
+        ? 'Release button to continue'
+        : 'A / Enter to fly again · B for menu'
+    } else if (game.mode === 'paused') {
+      menu(action)
+    } else if (controls.pause && !previous.pause) {
+      pause()
+    } else if (isDogfightMode && dogfight && dogfight.phase === 'observing' && game.mode === 'crashed') {
+      // Keep world/effects alive during the 4s post-destruction observation window.
+      encounter.stepFromFlight(game)
+      processGunneryEvents()
+      evaluateDogfight(dt)
+    } else if (game.mode !== 'flying') {
+      if (!isDogfightMode && (action === 'confirm' || (keys.has('Space') && !previous.boost))) fly()
     } else {
       if (gunnery.practiceComplete && practiceRestartPad && !previousPracticeRestart) {
         fly(true)
@@ -592,22 +956,30 @@ function start() {
           stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
         })
         processGunneryEvents()
-        if (game.mode !== 'flying') {
-          if (game.mode === 'crashed') gunAudio.playGroundImpact()
+        const postMode = game.mode as 'ready' | 'flying' | 'paused' | 'crashed'
+        if (postMode === 'crashed') {
+          gunAudio.playGroundImpact()
+          if (isDogfightMode && dogfight) {
+            evaluateDogfight(0)
+            sync()
+          } else {
+            sync()
+          }
+        } else if (isDogfightMode && dogfight) {
+          evaluateDogfight(dt)
+        } else if (postMode !== 'flying') {
           sync()
         }
       }
     }
-    gunAudio.updateEnemyEngine(
-      encounter.lastSeparationMeters,
-      encounter.enemyState.speed,
-      encounter.active && game.mode === 'flying',
-    )
+    const audioActive = encounter.active && (game.mode === 'flying' || (!!dogfight && dogfight.phase === 'observing'))
+    gunAudio.updateEnemyEngine(encounter.lastSeparationMeters, encounter.enemyState.speed, audioActive)
     previousPracticeRestart = practiceRestartPad
     previous = controls
     frames++
     const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
-    view.draw(game, controls, game.mode === 'flying' ? dt : 0, gunnery, true, encounter, eHud)
+    const renderDt = game.mode === 'flying' || (!!dogfight && dogfight.phase === 'observing') ? dt : 0
+    view.draw(game, controls, renderDt, gunnery, true, encounter, eHud)
     updateReticle()
     if (now - lastHud >= 80) hud(now)
   }
@@ -642,6 +1014,17 @@ function start() {
           maxHealth: t.spec.maxHealth,
           destroyed: t.destroyed,
         })),
+        dogfight: dogfight
+          ? {
+              phase: dogfight.phase,
+              outcome: dogfight.outcome,
+              difficulty: encounter.difficulty,
+              elapsedSeconds: dogfight.elapsedSeconds,
+              observationRemaining: dogfight.observationRemaining,
+              observationDuration: dogfight.observationDuration,
+              report: dogfight.report,
+            }
+          : null,
         gunEffects: view.gunEffectsStats(),
         damageEffects: view.damageEffectsStats(),
         render: view.renderInfo(),
@@ -743,6 +1126,23 @@ function start() {
       return true
     },
     stepTicks(ticks: number, trigger = false, focus = false) {
+      if (isDogfightMode && dogfight && dogfight.phase === 'observing' && game.mode === 'crashed') {
+        const ctrl = {
+          roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
+          brake: false, focus, fire: false, assist: false, boost: false,
+          rear: false, level: false, distance: false, pause: false,
+        }
+        for (let i = 0; i < ticks; i++) {
+          encounter.stepFromFlight(game)
+          processGunneryEvents()
+          evaluateDogfight(STEP_SECONDS)
+          const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+          view.draw(game, ctrl, STEP_SECONDS, gunnery, i === ticks - 1, encounter, eHud)
+        }
+        updateReticle()
+        hud(performance.now())
+        return gunnery.getHudSnapshot()
+      }
       if (game.mode !== 'flying') fly()
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
@@ -754,6 +1154,7 @@ function start() {
           stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
         })
         processGunneryEvents()
+        if (isDogfightMode && dogfight) evaluateDogfight(STEP_SECONDS)
         const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
         view.draw(game, ctrl, STEP_SECONDS, gunnery, i === ticks - 1, encounter, eHud)
       }
@@ -772,7 +1173,9 @@ function start() {
     keys.clear()
     clearTouchStates()
     gunAudio.suspend()
-    if (game.mode === 'flying') pause('Window inactive')
+    if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
+      pause('Window inactive')
+    }
   })
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(request)
@@ -780,7 +1183,9 @@ function start() {
       keys.clear()
       clearTouchStates()
       gunAudio.suspend()
-      if (game.mode === 'flying') pause('Flight suspended')
+      if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
+        pause('Flight suspended')
+      }
     } else {
       last = performance.now()
       request = requestAnimationFrame(frame)
@@ -788,13 +1193,22 @@ function start() {
   })
   window.addEventListener('pagehide', event => {
     music.pause()
+    briefingMusic?.pause()
+    combatMusic?.pause()
+    reportMusic?.pause()
     gunAudio.suspend()
     if (!event.persisted) {
       cancelAnimationFrame(request)
+      briefingMusic?.dispose()
+      combatMusic?.dispose()
+      reportMusic?.dispose()
       gunAudio.dispose()
       view.dispose()
     }
   })
+  if (isDogfightMode) {
+    sync()
+  }
   request = requestAnimationFrame(frame)
 }
 

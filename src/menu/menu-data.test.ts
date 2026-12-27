@@ -8,6 +8,7 @@ import {
 
 test('main menu exposes required active items and routes without dead buttons', () => {
   expect(MAIN_MENU_PRIMARY_ITEMS.map(item => item.label)).toEqual([
+    'Quick Dogfight',
     'Free Flight',
     'Aircraft Hangar',
     'Explore Battlefield',
@@ -23,6 +24,7 @@ test('main menu exposes required active items and routes without dead buttons', 
       .filter(item => item.action.kind === 'route')
       .map(item => [item.id, item.action.kind === 'route' ? item.action.href : '']),
   )
+  expect(routeMap.get('quick-dogfight')).toBe('/flight/?mode=dogfight')
   expect(routeMap.get('hangar')).toBe('/hangar/')
   expect(routeMap.get('world')).toBe('/world/')
   expect(routeMap.get('diagnostics')).toBe('/diagnostics/')
@@ -45,7 +47,6 @@ test('Free Flight submenu routes Start Airborne, Start on Runway, Target Practic
 test('reserved future mode slots stay documented for expansion', () => {
   expect(FUTURE_MODE_SLOTS.map(slot => slot.id)).toEqual([
     'campaign',
-    'quick-dogfight',
     'survival',
     'flight-school',
   ])
