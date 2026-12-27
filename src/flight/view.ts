@@ -1,6 +1,6 @@
 import { readGear, surface } from './ground'
 import * as T from 'three'
-import { createSopwithCamel, type AircraftInstance } from '../aircraft'
+import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, type AircraftInstance } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
   WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset } from '../world'
 import type { Flight } from './simulation'
@@ -15,11 +15,26 @@ import type {
   QueuedImpactEvent,
   QueuedShotEvent,
 } from './gunnery'
+import type { EnemyHudSnapshot, FirstContactEncounter } from './encounter'
 
 export interface GunsightProjection {
   readonly x: number
   readonly y: number
   readonly visible: boolean
+}
+
+export interface ScreenProjection {
+  readonly x: number
+  readonly y: number
+  readonly visible: boolean
+  readonly onScreen: boolean
+  readonly angleDeg: number
+}
+
+export interface CombatHudProjection {
+  readonly enemy: ScreenProjection
+  readonly lead: ScreenProjection
+  readonly incomingAngleDeg: number | null
 }
 
 export function createView(canvas: HTMLCanvasElement) {
@@ -57,6 +72,8 @@ export function createView(canvas: HTMLCanvasElement) {
   const gunEffects = new GunEffects()
   scene.add(gunEffects.root)
   let practiceRangeView: PracticeRangeView | null = null
+  let enemyPlane: AircraftInstance | null = null
+  let enemyEnabled = false
   let world: CountrysideWorldInstance
   let plane: AircraftInstance
   let dirty = true
@@ -65,15 +82,63 @@ export function createView(canvas: HTMLCanvasElement) {
   const wing = new T.Vector3()
   const aimOffset = new T.Vector3()
   const aimPoint = new T.Vector3()
+  const enemyProj = new T.Vector3()
+  const leadProj = new T.Vector3()
+  const enemyWorldPos = new T.Vector3()
+  const enemyLocalScratch = new T.Vector3()
+  const camRight = new T.Vector3()
+  const camUp = new T.Vector3()
+  const camFwd = new T.Vector3()
+  const incomingVec = new T.Vector3()
   let lastGunsight: GunsightProjection = { x: 50, y: 50, visible: false }
+  const hiddenProj: ScreenProjection = { x: 50, y: 50, visible: false, onScreen: false, angleDeg: 0 }
+  let lastCombatProjection: CombatHudProjection = {
+    enemy: hiddenProj,
+    lead: hiddenProj,
+    incomingAngleDeg: null,
+  }
+
+  function readRootLocalMuzzles(aircraft: AircraftInstance): MuzzleOffsets {
+    aircraft.root.updateMatrixWorld(true)
+    const toLocal = (anchor: T.Object3D) => {
+      anchor.getWorldPosition(enemyLocalScratch)
+      aircraft.root.worldToLocal(enemyLocalScratch)
+      return { x: enemyLocalScratch.x, y: enemyLocalScratch.y, z: enemyLocalScratch.z }
+    }
+    return {
+      left: toLocal(aircraft.attachments.gunMuzzles.left),
+      right: toLocal(aircraft.attachments.gunMuzzles.right),
+    }
+  }
 
   function readMuzzles(): MuzzleOffsets {
-    const left = plane.attachments.gunMuzzles.left.position
-    const right = plane.attachments.gunMuzzles.right.position
-    return {
-      left: { x: left.x, y: left.y, z: left.z },
-      right: { x: right.x, y: right.y, z: right.z },
+    return readRootLocalMuzzles(plane)
+  }
+
+  function readEnemyMuzzles(): MuzzleOffsets | null {
+    if (!enemyPlane) return null
+    return readRootLocalMuzzles(enemyPlane)
+  }
+
+  function ensureEnemyPlane() {
+    if (enemyPlane) {
+      scene.remove(enemyPlane.root)
+      enemyPlane.dispose()
+      enemyPlane = null
     }
+    if (!enemyEnabled) return
+    enemyPlane = createFokkerDrI({
+      detailLevel: world.quality === 'low' ? 'low' : 'high',
+      markings: FOKKER_LIVERY_RICHTHOFEN_425,
+    })
+    scene.add(enemyPlane.root)
+  }
+
+  function setEnemyEnabled(enabled: boolean) {
+    if (enemyEnabled === enabled && (!!enemyPlane === enabled)) return
+    enemyEnabled = enabled
+    ensureEnemyPlane()
+    dirty = true
   }
 
   function resize() {
@@ -94,6 +159,7 @@ export function createView(canvas: HTMLCanvasElement) {
     world.setEnvironment({ windSpeedMps: 6 })
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
     scene.add(world.root, plane.root)
+    if (enemyEnabled) ensureEnemyPlane()
     resize()
   }
   quality('medium')
@@ -113,12 +179,47 @@ export function createView(canvas: HTMLCanvasElement) {
     if (shots.length > 0 || impacts.length > 0) dirty = true
   }
 
+  function projectToScreen(worldPos: T.Vector3, out: T.Vector3): ScreenProjection {
+    out.copy(worldPos).project(chase.camera)
+    const inFront = out.z >= -1 && out.z <= 1
+    let ndcX = out.x
+    let ndcY = out.y
+    if (!inFront) {
+      ndcX = -ndcX
+      ndcY = -ndcY
+    }
+    const onScreen = inFront && Math.abs(ndcX) <= 0.94 && Math.abs(ndcY) <= 0.90
+    if (onScreen) {
+      return {
+        x: (ndcX * 0.5 + 0.5) * 100,
+        y: (-ndcY * 0.5 + 0.5) * 100,
+        visible: true,
+        onScreen: true,
+        angleDeg: 0,
+      }
+    }
+    // Clamp off-screen directional indicator inside safe screen margins
+    const angleRad = Math.atan2(ndcX, ndcY)
+    const scale = Math.max(Math.abs(ndcX) / 0.86, Math.abs(ndcY) / 0.78, 1e-4)
+    const clampedX = ndcX / scale
+    const clampedY = ndcY / scale
+    return {
+      x: (clampedX * 0.5 + 0.5) * 100,
+      y: (-clampedY * 0.5 + 0.5) * 100,
+      visible: true,
+      onScreen: false,
+      angleDeg: (angleRad * 180) / Math.PI,
+    }
+  }
+
   function draw(
     game: Flight,
     input: ReturnType<typeof readControls>,
     dt: number,
     gunnery?: GunnerySession,
     render = true,
+    encounter?: FirstContactEncounter,
+    enemyHud?: EnemyHudSnapshot | null,
   ) {
     if (!dirty && game.mode !== 'flying') return
     const { previous, state, alpha } = game
@@ -141,8 +242,32 @@ export function createView(canvas: HTMLCanvasElement) {
     plane.components.wheelLeft.rotation.x = plane.components.wheelRight.rotation.x = game.wheelAngle
     root.updateMatrixWorld(true)
 
+    let focusTarget: T.Vector3 | null = null
+    const showEnemy = !!encounter && encounter.active && !!enemyPlane
+    if (showEnemy && enemyPlane) {
+      enemyPlane.root.visible = true
+      enemyPlane.root.position.lerpVectors(encounter.enemyPrevious.position, encounter.enemyState.position, alpha)
+      enemyPlane.root.quaternion.slerpQuaternions(encounter.enemyPrevious.orientation, encounter.enemyState.orientation, alpha)
+      const eBank = -wing.set(1, 0, 0).applyQuaternion(enemyPlane.root.quaternion).y
+      enemyPlane.setAnimationState({
+        propellerRadPerSec: 38 + 108 * encounter.enemyThrottle,
+        aileron: encounter.enemyState.rollRate / 2.9,
+        elevator: encounter.enemyState.pitchRate / 1.5,
+        rudder: eBank * 0.6,
+        airspeedMps: encounter.enemyState.speed,
+      })
+      enemyPlane.update(dt)
+      enemyPlane.root.updateMatrixWorld(true)
+      enemyWorldPos.copy(enemyPlane.root.position)
+      if (!game.grounded && input.focus && game.mode !== 'crashed') {
+        focusTarget = enemyWorldPos
+      }
+    } else if (enemyPlane) {
+      enemyPlane.root.visible = false
+    }
+
     world.update(dt)
-    chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap)
+    chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap, focusTarget)
     chase.camera.updateMatrixWorld()
 
     if (gunnery) {
@@ -153,11 +278,15 @@ export function createView(canvas: HTMLCanvasElement) {
         plane.attachments.gunMuzzles.right,
         root.quaternion,
         chase.camera.quaternion,
+        showEnemy ? encounter.projectiles : undefined,
+        showEnemy && enemyPlane ? enemyPlane.attachments.gunMuzzles.left : null,
+        showEnemy && enemyPlane ? enemyPlane.attachments.gunMuzzles.right : null,
+        showEnemy && enemyPlane ? enemyPlane.root.quaternion : null,
       )
       practiceRangeView?.sync(gunnery.practiceTargets, gunnery.practiceEnabled, dt)
     }
 
-    // Project twin-Vickers forward aim convergence (~280 m ahead, accounting for +0.515 m muzzle height and gentle gravity drop)
+    // Project twin-Vickers forward aim convergence (~280 m ahead)
     aimOffset.set(0, 0.25, -280).applyQuaternion(root.quaternion)
     aimPoint.copy(root.position).add(aimOffset).project(chase.camera)
     const sightVisible =
@@ -171,6 +300,41 @@ export function createView(canvas: HTMLCanvasElement) {
       x: (aimPoint.x * 0.5 + 0.5) * 100,
       y: (-aimPoint.y * 0.5 + 0.5) * 100,
       visible: sightVisible,
+    }
+
+    if (showEnemy && game.mode !== 'crashed') {
+      const eProj = projectToScreen(enemyWorldPos, enemyProj)
+      let lProj: ScreenProjection = hiddenProj
+      if (enemyHud?.leadPoint && !input.rear && eProj.onScreen && enemyHud.distanceMeters < 950) {
+        leadProj.set(enemyHud.leadPoint.x, enemyHud.leadPoint.y, enemyHud.leadPoint.z)
+        const projected = projectToScreen(leadProj, aimOffset)
+        lProj = projected.onScreen ? projected : hiddenProj
+      }
+      let incomingAngleDeg: number | null = null
+      if (enemyHud && enemyHud.incomingHitFlash > 0.04 && enemyHud.incomingHitFrom) {
+        incomingVec.set(
+          enemyHud.incomingHitFrom.x - root.position.x,
+          enemyHud.incomingHitFrom.y - root.position.y,
+          enemyHud.incomingHitFrom.z - root.position.z,
+        )
+        camRight.set(1, 0, 0).applyQuaternion(chase.camera.quaternion)
+        camUp.set(0, 1, 0).applyQuaternion(chase.camera.quaternion)
+        camFwd.set(0, 0, -1).applyQuaternion(chase.camera.quaternion)
+        const sx = incomingVec.dot(camRight)
+        const sy = incomingVec.dot(camFwd) + incomingVec.dot(camUp) * 0.35
+        incomingAngleDeg = (Math.atan2(sx, sy) * 180) / Math.PI
+      }
+      lastCombatProjection = {
+        enemy: eProj,
+        lead: lProj,
+        incomingAngleDeg,
+      }
+    } else {
+      lastCombatProjection = {
+        enemy: hiddenProj,
+        lead: hiddenProj,
+        incomingAngleDeg: null,
+      }
     }
 
     haze.far = Math.min(1850, Math.max(260, 2000 - game.range))
@@ -189,7 +353,10 @@ export function createView(canvas: HTMLCanvasElement) {
     chase,
     gear: readGear(plane!),
     get muzzles(): MuzzleOffsets { return readMuzzles() },
+    get enemyMuzzles(): MuzzleOffsets | null { return readEnemyMuzzles() },
     get gunsight(): GunsightProjection { return lastGunsight },
+    get combatProjection(): CombatHudProjection { return lastCombatProjection },
+    setEnemyEnabled,
     attachPracticeRange,
     ingestGunEvents,
     gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
@@ -208,6 +375,7 @@ export function createView(canvas: HTMLCanvasElement) {
     dispose() {
       gunEffects.dispose()
       practiceRangeView?.dispose()
+      enemyPlane?.dispose()
       world.dispose()
       plane.dispose()
       textures.dispose()

@@ -2,8 +2,8 @@ import * as T from 'three'
 import type { Projectile } from '../combat/index.ts'
 import type { QueuedImpactEvent, QueuedShotEvent } from './gunnery.ts'
 
-const MAX_TRACERS = 64
-const MAX_FLASHES = 6
+const MAX_TRACERS = 128
+const MAX_FLASHES = 10
 const MAX_PUFFS = 128
 const MAX_DEBRIS = 64
 
@@ -12,6 +12,7 @@ interface FlashSlot {
   age: number
   lifetime: number
   gun: 'left' | 'right'
+  shooterId: string
   scale: number
   roll: number
 }
@@ -152,6 +153,8 @@ export class GunEffects {
   // Rich daytime-readable WWI palette (NormalBlending so golden tracers pop against bright clouds)
   private readonly colorTracer = new T.Color('#ff8e1c')
   private readonly colorRegular = new T.Color('#e6b65c')
+  private readonly colorEnemyTracer = new T.Color('#ff4a2e')
+  private readonly colorEnemyRegular = new T.Color('#f0c8a8')
   private readonly colorFlashHot = new T.Color('#ffcf54')
   private readonly colorFlashWarm = new T.Color('#ff9624')
   private readonly colorSmoke = new T.Color('#e3ddd0')
@@ -229,7 +232,7 @@ export class GunEffects {
     this.root.add(this.debrisMesh)
 
     for (let i = 0; i < MAX_FLASHES; i++) {
-      this.flashes.push({ active: false, age: 0, lifetime: 0.055, gun: 'left', scale: 1, roll: 0 })
+      this.flashes.push({ active: false, age: 0, lifetime: 0.055, gun: 'left', shooterId: 'camel-1', scale: 1, roll: 0 })
       this.flashMesh.setMatrixAt(i, this.zeroMat)
       this.flashMesh.setColorAt(i, this.colorFlashHot)
     }
@@ -340,6 +343,7 @@ export class GunEffects {
       slot.age = 0
       slot.lifetime = shot.tracer ? 0.068 : 0.052
       slot.gun = shot.gun
+      slot.shooterId = shot.shooterId ?? 'camel-1'
       slot.scale = (shot.tracer ? 1.32 : 1.0) * (0.88 + this.nextRandom() * 0.25)
       slot.roll = this.nextRandom() * Math.PI * 2
 
@@ -428,33 +432,37 @@ export class GunEffects {
           )
         }
       } else {
-        // Target hit confirmation: bright amber spark flash + small canvas splinters
-        for (let i = 0; i < 4; i++) {
+        // Target hit confirmation: bright amber spark flash + restrained splinters scaled for aircraft vs balloons
+        const isAircraftHit = impact.targetId === 'camel-1' || impact.targetId === 'dr1-1'
+        const puffCount = isAircraftHit ? 3 : 4
+        for (let i = 0; i < puffCount; i++) {
           const theta = this.nextRandom() * Math.PI * 2
           const elev = (this.nextRandom() - 0.4) * Math.PI
-          const spd = 4 + this.nextRandom() * 11
+          const spd = isAircraftHit ? 2.5 + this.nextRandom() * 6 : 4 + this.nextRandom() * 11
           this.spawnPuff(
             impact.position.x, impact.position.y, impact.position.z,
             Math.cos(theta) * Math.cos(elev) * spd,
             Math.sin(elev) * spd,
             Math.sin(theta) * Math.cos(elev) * spd,
-            0.24 + this.nextRandom() * 0.16,
-            1.4, 3.6,
+            isAircraftHit ? 0.18 + this.nextRandom() * 0.12 : 0.24 + this.nextRandom() * 0.16,
+            isAircraftHit ? 0.55 : 1.4,
+            isAircraftHit ? 1.55 : 3.6,
             -2.0, 2.5, i < 2 ? this.colorSpark : this.colorSmoke,
           )
         }
-        for (let i = 0; i < 5; i++) {
+        const debrisCount = impact.targetId === 'camel-1' ? 0 : (isAircraftHit ? 3 : 5)
+        for (let i = 0; i < debrisCount; i++) {
           const theta = this.nextRandom() * Math.PI * 2
           const elev = (this.nextRandom() - 0.35) * Math.PI
-          const spd = 6 + this.nextRandom() * 14
+          const spd = isAircraftHit ? 4 + this.nextRandom() * 8 : 6 + this.nextRandom() * 14
           const color = i % 2 === 0 ? this.colorCanvasCream : this.colorCanvasRed
           this.spawnDebris(
             impact.position.x, impact.position.y, impact.position.z,
             Math.cos(theta) * Math.cos(elev) * spd,
             Math.sin(elev) * spd,
             Math.sin(theta) * Math.cos(elev) * spd,
-            0.45 + this.nextRandom() * 0.3,
-            0.75 + this.nextRandom() * 0.6,
+            isAircraftHit ? 0.35 + this.nextRandom() * 0.2 : 0.45 + this.nextRandom() * 0.3,
+            isAircraftHit ? 0.22 + this.nextRandom() * 0.18 : 0.75 + this.nextRandom() * 0.6,
             color,
           )
         }
@@ -473,10 +481,14 @@ export class GunEffects {
     rightMuzzle: T.Object3D,
     planeQuat: T.Quaternion,
     cameraQuat?: T.Quaternion,
+    enemyProjectiles?: readonly Projectile[],
+    enemyLeftMuzzle?: T.Object3D | null,
+    enemyRightMuzzle?: T.Object3D | null,
+    enemyQuat?: T.Quaternion | null,
   ): void {
     const camQ = cameraQuat ?? this.defaultCamQuat
 
-    // 1. Muzzle flashes glued smoothly to the rendered Camel muzzles
+    // 1. Muzzle flashes glued smoothly to rendered player and enemy muzzles
     let flashCount = 0
     for (let i = 0; i < MAX_FLASHES; i++) {
       const slot = this.flashes[i]!
@@ -490,34 +502,41 @@ export class GunEffects {
         this.flashMesh.setMatrixAt(i, this.zeroMat)
         continue
       }
+      const isEnemy = slot.shooterId === 'dr1-1'
+      const lMuz = isEnemy ? enemyLeftMuzzle : leftMuzzle
+      const rMuz = isEnemy ? enemyRightMuzzle : rightMuzzle
+      const qBase = isEnemy ? enemyQuat : planeQuat
+      if (!lMuz || !rMuz || !qBase) {
+        this.flashMesh.setMatrixAt(i, this.zeroMat)
+        continue
+      }
       const fade = 1 - slot.age / slot.lifetime
-      const muzzleObj = slot.gun === 'left' ? leftMuzzle : rightMuzzle
+      const muzzleObj = slot.gun === 'left' ? lMuz : rMuz
       muzzleObj.getWorldPosition(this.muzzleWorld)
       this.rollQuat.setFromAxisAngle(this.zAxis, slot.roll)
-      this.quat.copy(planeQuat).multiply(this.rollQuat)
+      this.quat.copy(qBase).multiply(this.rollQuat)
       const s = slot.scale * (0.65 + fade * 0.7)
       this.scaleVec.set(s, s, s * (0.9 + fade * 0.55))
       this.mat.compose(this.muzzleWorld, this.quat, this.scaleVec)
       this.flashMesh.setMatrixAt(i, this.mat)
-      this.flashMesh.setColorAt(i, fade > 0.45 ? this.colorFlashHot : this.colorFlashWarm)
+      this.flashMesh.setColorAt(i, isEnemy ? this.colorEnemyTracer : (fade > 0.45 ? this.colorFlashHot : this.colorFlashWarm))
       flashCount += 1
     }
     this.activeFlashCount = flashCount
     this.flashMesh.instanceMatrix.needsUpdate = true
     if (this.flashMesh.instanceColor) this.flashMesh.instanceColor.needsUpdate = true
 
-    // 2. Live projectile streaks from C08 simulation positions + brief impact flashes
+    // 2. Live projectile streaks from C08 simulation positions (both shooters) + brief impact flashes
     let tracerIdx = 0
-    const count = Math.min(projectiles.length, MAX_TRACERS)
-    for (let i = 0; i < count; i++) {
-      const p = projectiles[i]!
+    const appendProjectile = (p: Projectile, isEnemy: boolean) => {
+      if (tracerIdx >= MAX_TRACERS) return
       const vx = p.velocity.x
       const vy = p.velocity.y
       const vz = p.velocity.z
       const speed = Math.hypot(vx, vy, vz)
-      if (speed < 1e-3) continue
+      if (speed < 1e-3) return
 
-      const desiredLen = p.tracer ? 12.5 : 4.4
+      const desiredLen = p.tracer ? 13.5 : 4.4
       const len = Math.min(desiredLen, Math.max(1.0, p.distance))
       this.dir.set(vx / speed, vy / speed, vz / speed)
       this.pos.set(
@@ -526,12 +545,26 @@ export class GunEffects {
         p.position.z - this.dir.z * len * 0.5,
       )
       this.quat.setFromUnitVectors(this.upAxis, this.dir)
-      const thick = p.tracer ? 1.85 : 0.85
+      const thick = p.tracer ? (isEnemy ? 2.1 : 1.85) : 0.85
       this.scaleVec.set(thick, len, thick)
       this.mat.compose(this.pos, this.quat, this.scaleVec)
       this.tracerMesh.setMatrixAt(tracerIdx, this.mat)
-      this.tracerMesh.setColorAt(tracerIdx, p.tracer ? this.colorTracer : this.colorRegular)
+      this.tracerMesh.setColorAt(
+        tracerIdx,
+        isEnemy
+          ? (p.tracer ? this.colorEnemyTracer : this.colorEnemyRegular)
+          : (p.tracer ? this.colorTracer : this.colorRegular),
+      )
       tracerIdx += 1
+    }
+
+    for (let i = 0; i < projectiles.length; i++) {
+      appendProjectile(projectiles[i]!, false)
+    }
+    if (enemyProjectiles) {
+      for (let i = 0; i < enemyProjectiles.length; i++) {
+        appendProjectile(enemyProjectiles[i]!, true)
+      }
     }
 
     for (const s of this.briefStreaks) {
