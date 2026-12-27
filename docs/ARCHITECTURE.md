@@ -1,6 +1,6 @@
 # Technical architecture
 
-Status: planned. Build a static TypeScript application with Vite, Three.js and WebGL 2. Use the Gamepad API and Web Audio. Keep the simulation independent of browser globals. Target landscape play on the [required devices](TESTING.md#physical-device-matrix).
+The current game is a static TypeScript application with Vite, Three.js and WebGL 2. Use the Gamepad API and Web Audio. Keep the simulation independent of browser globals. Target landscape play on the [required devices](TESTING.md#physical-device-matrix).
 
 ## Module boundaries
 
@@ -29,4 +29,4 @@ Local saving lands before cloud sync. Offline saving assumes the game is loaded.
 
 ## Cloud delivery
 
-GitHub main is the stable line. Use develop for integration and short-lived agent branches for review. GitHub Actions runs clean install, static checks, unit tests, production build and browser smoke tests. Plan Cloudflare Pages Git integration with main for production, branch previews, build command **npm run build** and output **dist**. Confirm actual URLs and preview access before sharing. No live infrastructure is provisioned by this document.
+Use develop for integration and short-lived feature branches for review. Cloudflare Workers Builds publishes develop to the live game. Main is reserved for stable promotion and may lag behind. Follow [deployment and rollback](DEPLOYMENT.md). The module layout above is a guide for future work. Campaign storage and cloud reconciliation are planned.

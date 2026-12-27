@@ -25,6 +25,8 @@ Tap to start, drag to steer, hold the right-thumb **FIRE** button while steering
 
 ## Planned game controls
 
+**Binding conflicts to resolve before formations.** A11 proposes Y for cockpit toggle, V on keyboard and a touch button. The earlier Y target/order proposal below conflicts. Keep the camera accessible and agree a distinct mapping before A14. B currently pauses in flight and D-pad up changes chase distance. Resolve these overlaps before adding aerobatics or more camera controls. Never bind two simultaneous actions to one gesture.
+
 Use a shared action map. Support every screen from startup through restart with an Xbox controller. Detect reserved buttons and provide an alternate pause binding. Pause on disconnect and require deliberate resume.
 
 | Input | Flight action |
@@ -57,4 +59,4 @@ Default chase view follows smoothly with partial banking and speed-sensitive fie
 
 Place objectives, compass and selected target across the top. Center the sight and optional lead cue. Put radar, weapon heat and flight instruments across the bottom. Use edge arrows for offscreen threats and a damage silhouette. Pair colors with shapes for enemy, friendly, wingman, objective, threat and waypoint markers.
 
-Standard uses compact radar, analog instruments and selected-target lead. Arcade expands cues. Immersive minimizes them. Offer individual toggles, scaling and safe margins. The tactical map shows known contacts, objectives, damaged wingmen, friendly field condition and a route to the nearest operational base. Support waypoints and optional single-player map pause.
+Standard is the planned default with compact instruments, subtle distance cues and configurable lead. A12 removes the visible red enemy box and retains the off-screen arrow. Arcade expands cues. Immersive minimizes them. Offer individual toggles, scaling and safe margins. The tactical map shows known contacts, objectives, damaged wingmen, friendly field condition and a route to the nearest operational base. Support waypoints and optional single-player map pause.

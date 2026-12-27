@@ -5,6 +5,12 @@
 
 Chase a rival through the clouds, nurse a damaged fighter home and land to take another aircraft up. If your pilot is lost, a recruit takes over in the same squadron. The front remembers what happened.
 
+**[Resume development · Complete plan through 1.0](https://github.com/Viking-Maker/Sopwith-Camel/blob/develop/docs/MASTER_PLAN.md)** · [Current work queue](https://github.com/Viking-Maker/Sopwith-Camel/blob/develop/docs/TASKS.md) · [Progress](https://github.com/Viking-Maker/Sopwith-Camel/blob/develop/docs/PROGRESS.md) · [Play](https://sopwith-camel.jgust74.workers.dev/)
+
+Use [develop](https://github.com/Viking-Maker/Sopwith-Camel/tree/develop) for the current game and documentation. Cloudflare Workers Builds publishes from develop. The default branch main can lag behind.
+
+**[Quick Dogfight](docs/QUICK_DOGFIGHT.md)** includes a briefing, a duel, a combat report and replay. The persistent campaign described above is planned.
+
 **[Free Flight](docs/FREE_FLIGHT.md)** starts airborne above Vert Galant. Choose Free Flight on the home screen and press A, Enter or tap to fly.
 
 **Hardware checks** — Select **Open diagnostics** from the home screen or visit `/diagnostics/` to test your browser and controller. Press a controller button to make it visible to the browser. Use the D-pad or left stick to move, A to select, B to close the report and the right stick to scroll. Audio and fullscreen may require a tap.

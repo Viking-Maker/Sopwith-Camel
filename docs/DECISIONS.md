@@ -27,6 +27,12 @@ Baseline agreed December 26, 2026. Working subtitle **Knights of the Western Fro
 
 **December 27, 2026 · Decision 18.** The owner tested First Contact on Fire TV and found it playable but unsatisfactory. Fire TV is outside the support scope. Its performance, browser compatibility and input behavior no longer constrain features, graphics budgets, testing or release decisions. The [device matrix](TESTING.md#physical-device-matrix) defines the required platforms. Keep Xbox controller navigation and TV readability.
 
+**December 27, 2026 · Decisions 01, 04 and 10.** Following iPad playtesting, retain the existing handling, gunnery, damage balance and AI difficulty. The learning curve was enjoyable. Keep pilot health separate and require a stopped friendly landing for service.
+
+**December 27, 2026 · Decisions 02, 13 and 15.** Evaluate a cockpit and physical sight in A11. In A12 remove the red square around visible enemies, keep the red off-screen direction arrow, use subtle distance cues, and revisit the lead indicator after cockpit feedback. Keep hit X overlays out. Standard is the default HUD plan with Arcade and Immersive alternatives. Show damage to both aircraft in the combat report. A13 addresses persistent settings and screen transitions. See [acceptance checks](TASKS.md).
+
+**December 27, 2026 · Decisions 14 and 17.** Preserve louder gunfire relative to flight music. Improve material and distance cues later. Favor Antigravity for routine implementation and Codex for difficult systems and reviews. Work from GitHub in cloud environments. The live deployment is Cloudflare Workers Builds from develop.
+
 ## Scope boundaries
 
 Keep history in the action and the skippable newspaper. Exclude the encyclopedia and historical archives. Multiplayer and additional theaters are future options. Numerical balance, visual budgets, specific aircraft dates and browser mappings require validation. Record future revisions with the date, decision ID and gameplay consequence.
