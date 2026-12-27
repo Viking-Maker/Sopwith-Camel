@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A11 added the first-person Sopwith Camel cockpit view, live working analog mahogany instrument panel (ASI, Altimeter, Tachometer, Oil Pressure, Compass), ballistically aligned physical RFC ring-and-bead gunsight atop the Aldis tube, Xbox `Y` / keyboard `V` / touch / pause camera toggling with local persistence, and `docs/COCKPIT_VIEW.md`.
 - C10 adds the headless [formation and multi-aircraft simulation](docs/FORMATION_AI.md) for A14. Existing playable modes are unchanged.
 
 - Added the [project plan and recovery guide](docs/MASTER_PLAN.md) and reconciled task status through A10 and T01.

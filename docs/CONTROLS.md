@@ -16,12 +16,13 @@
 | Toggle leveling | Left stick click | L |
 | Hold rear view | Right stick click | R |
 | Cycle chase distance | D-pad up | C |
+| Toggle cockpit / chase view | Y (button 3) | V |
 | Toggle landing aid | D-pad down | G |
 | Restart Target Practice (when complete) | X (button 2) | Enter |
 | Pause | Menu, View or B | Escape or P |
 | Music on / off | Pause settings | M |
 
-Tap to start, drag to steer, hold the right-thumb **FIRE** button while steering on touch screens, and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. See [Free Flight](FREE_FLIGHT.md) and [First Shots](FIRST_SHOTS.md) for quality settings, gunnery integration and screenshots.
+Tap to start, drag to steer, hold the right-thumb **FIRE** button while steering on touch screens, tap **Cockpit** / **Chase** to toggle views, and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. See [Free Flight](FREE_FLIGHT.md), [First Shots](FIRST_SHOTS.md) and [Cockpit View](COCKPIT_VIEW.md) for quality settings, gunnery integration, cockpit camera and screenshots.
 
 ## Planned game controls
 

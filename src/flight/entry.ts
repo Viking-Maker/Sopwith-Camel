@@ -6,6 +6,7 @@ import { createGunAudio } from '../audio/gun-sfx'
 import { Flight } from './simulation'
 import { readControls } from './input'
 import { createView } from './view'
+import { resolveInitialCameraMode, saveCameraMode, type CameraMode } from './camera'
 import { GunnerySession } from './gunnery'
 import { FirstContactEncounter } from './encounter'
 import {
@@ -180,6 +181,29 @@ function start() {
     button.onlostpointercapture = releaseKey
   }
   element('aid').onclick = () => { game.assist = !game.assist }
+  const cameraSelect = element('cameraMode') as HTMLSelectElement
+  const cameraBtn = element('cameraBtn') as HTMLButtonElement
+  let cameraMode: CameraMode = resolveInitialCameraMode(params.get('camera'))
+  const setCameraMode = (next: CameraMode, persist = true) => {
+    cameraMode = next
+    view.setCameraMode(next)
+    cameraSelect.value = next
+    cameraBtn.setAttribute('aria-pressed', String(next === 'cockpit'))
+    cameraBtn.textContent = next === 'cockpit' ? 'Chase' : 'Cockpit'
+    if (persist) saveCameraMode(next)
+    lastHud = -Infinity
+  }
+  const toggleCameraMode = () => setCameraMode(cameraMode === 'cockpit' ? 'chase' : 'cockpit', true)
+  cameraBtn.onpointerdown = event => {
+    event.stopPropagation()
+  }
+  cameraBtn.onclick = event => {
+    event.stopPropagation()
+    toggleCameraMode()
+  }
+  cameraSelect.onchange = () => {
+    setCameraMode(cameraSelect.value === 'cockpit' ? 'cockpit' : 'chase', true)
+  }
   const distance = element('distance') as HTMLSelectElement
   const quality = element('quality') as HTMLSelectElement
   const getDialogItems = () =>
@@ -201,6 +225,7 @@ function start() {
   let sample = last
   let reason = ''
   let frozen = false
+  setCameraMode(cameraMode, false)
 
   function isConfirmHeld(): boolean {
     const { controller } = pollController(navigator)
@@ -581,6 +606,12 @@ function start() {
       if (!event.repeat) pause()
       return
     }
+    // A quick press and release can both arrive between animation frames.
+    // Consume this shortcut here so the polled controls cannot toggle it twice.
+    if (event.code === 'KeyV') {
+      if (!event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) toggleCameraMode()
+      return
+    }
     if (event.code === 'KeyM' && !event.repeat && game.mode === 'flying') {
       const enabled = input('music')
       enabled.checked = !enabled.checked
@@ -942,6 +973,7 @@ function start() {
         evaluateDogfight(STEP_SECONDS)
       })
     } else if (game.mode !== 'flying') {
+      if (controls.camera && !previous.camera) toggleCameraMode()
       if (!isDogfightMode && (action === 'confirm' || (keys.has('Space') && !previous.boost))) fly()
     } else {
       if (gunnery.practiceComplete && practiceRestartPad && !previousPracticeRestart) {
@@ -951,6 +983,7 @@ function start() {
         if (controls.fire && !previous.fire) gunAudio.unlock()
         if (controls.assist && !previous.assist) game.assist = !game.assist
         if (controls.level && !previous.level) game.leveling = !game.leveling
+        if (controls.camera && !previous.camera) toggleCameraMode()
         if (controls.distance && !previous.distance) {
           distance.selectedIndex = view.chase.distance = (view.chase.distance + 1) % 3
         }
@@ -1030,7 +1063,76 @@ function start() {
         damageEffects: view.damageEffectsStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
+        cameraMode: view.cameraMode,
+        pilotVisible: view.pilotVisible,
+        physicalSight: view.physicalSight,
       }
+    },
+    setCameraMode(mode: CameraMode, persist = true) {
+      setCameraMode(mode, persist)
+      const ctrl = {
+        roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
+        brake: false, focus: false, fire: false, assist: false, boost: false,
+        rear: false, level: false, distance: false, camera: false, pause: false,
+      }
+      const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      updateReticle()
+      hud(performance.now())
+      return view.cameraMode
+    },
+    setLook(lookX: number, lookY: number, rear = false) {
+      view.snapCamera()
+      const ctrl = {
+        roll: 0, pitch: 0, lookX, lookY, power: 0,
+        brake: false, focus: false, fire: false, assist: false, boost: false,
+        rear, level: false, distance: false, camera: false, pause: false,
+      }
+      const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      updateReticle()
+      hud(performance.now())
+      return { cameraMode: view.cameraMode, gunsight: view.gunsight, physicalSight: view.physicalSight }
+    },
+    poseFlight(options: {
+      position?: { x: number; y: number; z: number }
+      yaw?: number
+      pitch?: number
+      bank?: number
+      speed?: number
+      throttle?: number
+      lookX?: number
+      lookY?: number
+      rear?: boolean
+    }) {
+      if (game.mode !== 'flying') fly()
+      const next = createFlightState(options.speed ?? (game.state.speed || 40))
+      if (options.position) {
+        next.position.set(options.position.x, options.position.y, options.position.z)
+      } else {
+        next.position.copy(game.state.position)
+      }
+      next.orientation.setFromAxisAngle(new Vector3(0, 1, 0), options.yaw ?? 0)
+      if (options.pitch) {
+        next.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), options.pitch))
+      }
+      if (options.bank) {
+        next.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), options.bank))
+      }
+      next.orientation.normalize()
+      game.state = game.previous = next
+      if (options.throttle !== undefined) game.throttle = options.throttle
+      view.snapCamera()
+      const ctrl = {
+        roll: 0, pitch: 0, lookX: options.lookX ?? 0, lookY: options.lookY ?? 0, power: 0,
+        brake: false, focus: false, fire: false, assist: false, boost: false,
+        rear: !!options.rear, level: false, distance: false, camera: false, pause: false,
+      }
+      const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      updateReticle()
+      hud(performance.now())
+      return true
     },
     applyTestDamage(
       target: 'player' | 'enemy',
@@ -1069,7 +1171,7 @@ function start() {
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
         brake: false, focus: false, fire: false, assist: false, boost: false,
-        rear: false, level: false, distance: false, pause: false,
+        rear: false, level: false, distance: false, camera: false, pause: false,
       }
       view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
       hud(performance.now())
@@ -1118,7 +1220,7 @@ function start() {
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
         brake: false, focus: !!options.focus, fire: false, assist: false, boost: false,
-        rear: false, level: false, distance: false, pause: false,
+        rear: false, level: false, distance: false, camera: false, pause: false,
       }
       const eHud = encounter.getHudSnapshot(game.state)
       view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
@@ -1131,7 +1233,7 @@ function start() {
         const ctrl = {
           roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
           brake: false, focus, fire: false, assist: false, boost: false,
-          rear: false, level: false, distance: false, pause: false,
+          rear: false, level: false, distance: false, camera: false, pause: false,
         }
         for (let i = 0; i < ticks; i++) {
           encounter.stepFromFlight(game)
@@ -1148,7 +1250,7 @@ function start() {
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
         brake: false, focus, fire: trigger, assist: false, boost: false,
-        rear: false, level: false, distance: false, pause: false,
+        rear: false, level: false, distance: false, camera: false, pause: false,
       }
       for (let i = 0; i < ticks; i++) {
         game.advance(STEP_SECONDS, ctrl, (flight, tickControls) => {

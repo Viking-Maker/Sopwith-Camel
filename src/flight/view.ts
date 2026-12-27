@@ -1,10 +1,10 @@
-import { readGear, surface } from './ground'
+import { attitude, readGear, surface } from './ground'
 import * as T from 'three'
 import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, type AircraftInstance } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
   WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset } from '../world'
 import type { Flight } from './simulation'
-import { Chase } from './camera'
+import { Chase, type CameraMode } from './camera'
 import type { readControls } from './input'
 import { GunEffects, type GunEffectsStats } from './gun-effects'
 import { DamageEffects, type DamageEffectsStats } from './damage-effects'
@@ -23,6 +23,16 @@ export interface GunsightProjection {
   readonly x: number
   readonly y: number
   readonly visible: boolean
+}
+
+export interface PhysicalSightProjection {
+  readonly active: boolean
+  readonly rearX: number
+  readonly rearY: number
+  readonly frontX: number
+  readonly frontY: number
+  readonly convergenceX: number
+  readonly convergenceY: number
 }
 
 export interface ScreenProjection {
@@ -79,12 +89,15 @@ export function createView(canvas: HTMLCanvasElement) {
   let enemyEnabled = false
   let world: CountrysideWorldInstance
   let plane: AircraftInstance
+  let cameraMode: CameraMode = 'chase'
   let dirty = true
   let snap = true
   const shadowAngles = new T.Euler()
   const wing = new T.Vector3()
   const aimOffset = new T.Vector3()
   const aimPoint = new T.Vector3()
+  const sightRearWorld = new T.Vector3()
+  const sightFrontWorld = new T.Vector3()
   const enemyProj = new T.Vector3()
   const leadProj = new T.Vector3()
   const enemyWorldPos = new T.Vector3()
@@ -94,11 +107,33 @@ export function createView(canvas: HTMLCanvasElement) {
   const camFwd = new T.Vector3()
   const incomingVec = new T.Vector3()
   let lastGunsight: GunsightProjection = { x: 50, y: 50, visible: false }
+  let lastPhysicalSight: PhysicalSightProjection = {
+    active: false,
+    rearX: 50,
+    rearY: 50,
+    frontX: 50,
+    frontY: 50,
+    convergenceX: 50,
+    convergenceY: 50,
+  }
   const hiddenProj: ScreenProjection = { x: 50, y: 50, visible: false, onScreen: false, angleDeg: 0 }
   let lastCombatProjection: CombatHudProjection = {
     enemy: hiddenProj,
     lead: hiddenProj,
     incomingAngleDeg: null,
+  }
+
+  function syncPilotVisibility() {
+    if (!plane) return
+    plane.components.pilot.visible = cameraMode !== 'cockpit'
+  }
+
+  function setCameraMode(mode: CameraMode) {
+    if (cameraMode === mode) return
+    cameraMode = mode
+    syncPilotVisibility()
+    snap = true
+    dirty = true
   }
 
   function readRootLocalMuzzles(aircraft: AircraftInstance): MuzzleOffsets {
@@ -161,6 +196,7 @@ export function createView(canvas: HTMLCanvasElement) {
     world = createCountrysideWorld({ quality: preset, timeOfDay: 'midday', castShadows: false })
     world.setEnvironment({ windSpeedMps: 6 })
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
+    syncPilotVisibility()
     damageEffects.setQuality(preset)
     scene.add(world.root, plane.root)
     if (enemyEnabled) ensureEnemyPlane()
@@ -250,11 +286,26 @@ export function createView(canvas: HTMLCanvasElement) {
 
     const bank = -wing.set(1, 0, 0).applyQuaternion(root.quaternion).y
     const pPropFactor = playerDmg ? playerDmg.propellerFactor : 1
+    const propRadPerSec = (game.boosting ? 155 : 35 + 100 * game.throttle) * pPropFactor
     plane.setAnimationState({
-      propellerRadPerSec: (game.boosting ? 155 : 35 + 100 * game.throttle) * pPropFactor,
+      propellerRadPerSec: propRadPerSec,
       aileron: state.rollRate / 2.7, elevator: state.pitchRate / 1.45,
       rudder: bank * 0.6, airspeedMps: state.speed,
     })
+    if (cameraMode === 'cockpit' && plane.setCockpitInstruments) {
+      const headingDeg = ((-attitude(state).y * 180) / Math.PI + 360) % 360
+      const engineHealth = playerDmg ? playerDmg.condition.engine : 1
+      const oilPressure = playerDmg?.engineFailed
+        ? 0.05
+        : (0.28 + 0.72 * Math.max(0.15, game.throttle)) * engineHealth
+      plane.setCockpitInstruments({
+        airspeedMps: state.speed,
+        altitudeMeters: Math.max(0, game.grounded ? 0 : game.clearance),
+        rpm: (propRadPerSec * 60) / (Math.PI * 2),
+        headingDeg,
+        oilPressure,
+      })
+    }
     plane.update(dt)
     plane.components.wheelLeft.rotation.x = plane.components.wheelRight.rotation.x = game.wheelAngle
     root.updateMatrixWorld(true)
@@ -285,7 +336,30 @@ export function createView(canvas: HTMLCanvasElement) {
     }
 
     world.update(dt)
-    chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap, focusTarget)
+    const isCockpit = cameraMode === 'cockpit'
+    if (isCockpit) {
+      const playerFiring = !!gunnery && input.fire && !gunnery.overheated && game.mode === 'flying'
+      const engineSputter = game.damage ? game.damage.getControlModifiers().engineSputter : 0
+      chase.updateCockpit({
+        position: root.position,
+        attitude: root.quaternion,
+        eyeLocal: plane.attachments.cameras.cockpit.position,
+        speed: state.speed,
+        throttle: game.boosting ? 1 : game.throttle,
+        rollRate: state.rollRate,
+        pitchRate: state.pitchRate,
+        firing: playerFiring,
+        engineSputter,
+        lookX: input.lookX,
+        lookY: input.lookY,
+        rear: input.rear,
+        dt,
+        snap,
+        focusTarget,
+      })
+    } else {
+      chase.update(root.position, root.quaternion, state.speed, input.lookX, input.lookY, input.rear, dt, snap, focusTarget)
+    }
     chase.camera.updateMatrixWorld()
 
     damageEffects.update(
@@ -315,20 +389,44 @@ export function createView(canvas: HTMLCanvasElement) {
       practiceRangeView?.sync(gunnery.practiceTargets, gunnery.practiceEnabled, dt)
     }
 
-    // Project twin-Vickers forward aim convergence (~280 m ahead)
-    aimOffset.set(0, 0.25, -280).applyQuaternion(root.quaternion)
-    aimPoint.copy(root.position).add(aimOffset).project(chase.camera)
-    const sightVisible =
-      !input.rear &&
-      game.mode !== 'crashed' &&
-      aimPoint.z >= -1 &&
-      aimPoint.z <= 1 &&
-      Math.abs(aimPoint.x) <= 1.05 &&
-      Math.abs(aimPoint.y) <= 1.05
-    lastGunsight = {
-      x: (aimPoint.x * 0.5 + 0.5) * 100,
-      y: (-aimPoint.y * 0.5 + 0.5) * 100,
-      visible: sightVisible,
+    if (isCockpit) {
+      // Physical 3D ring-and-bead sight is active in cockpit view; suppress the floating 2D ring.
+      lastGunsight = { x: 50, y: 50, visible: false }
+      const sightAnchors = plane.attachments.gunsight
+      if (sightAnchors) {
+        sightAnchors.rear.getWorldPosition(sightRearWorld).project(chase.camera)
+        sightAnchors.front.getWorldPosition(sightFrontWorld).project(chase.camera)
+        aimOffset.set(0, 0.351, -201.5).applyQuaternion(root.quaternion)
+        aimPoint.copy(root.position).add(aimOffset).project(chase.camera)
+        lastPhysicalSight = {
+          active: !input.rear && game.mode !== 'crashed',
+          rearX: (sightRearWorld.x * 0.5 + 0.5) * 100,
+          rearY: (-sightRearWorld.y * 0.5 + 0.5) * 100,
+          frontX: (sightFrontWorld.x * 0.5 + 0.5) * 100,
+          frontY: (-sightFrontWorld.y * 0.5 + 0.5) * 100,
+          convergenceX: (aimPoint.x * 0.5 + 0.5) * 100,
+          convergenceY: (-aimPoint.y * 0.5 + 0.5) * 100,
+        }
+      } else {
+        lastPhysicalSight = { active: false, rearX: 50, rearY: 50, frontX: 50, frontY: 50, convergenceX: 50, convergenceY: 50 }
+      }
+    } else {
+      lastPhysicalSight = { active: false, rearX: 50, rearY: 50, frontX: 50, frontY: 50, convergenceX: 50, convergenceY: 50 }
+      // Project twin-Vickers forward aim convergence (~280 m ahead) for chase view reticle
+      aimOffset.set(0, 0.25, -280).applyQuaternion(root.quaternion)
+      aimPoint.copy(root.position).add(aimOffset).project(chase.camera)
+      const sightVisible =
+        !input.rear &&
+        game.mode !== 'crashed' &&
+        aimPoint.z >= -1 &&
+        aimPoint.z <= 1 &&
+        Math.abs(aimPoint.x) <= 1.05 &&
+        Math.abs(aimPoint.y) <= 1.05
+      lastGunsight = {
+        x: (aimPoint.x * 0.5 + 0.5) * 100,
+        y: (-aimPoint.y * 0.5 + 0.5) * 100,
+        visible: sightVisible,
+      }
     }
 
     if (showEnemy && game.mode !== 'crashed') {
@@ -380,10 +478,14 @@ export function createView(canvas: HTMLCanvasElement) {
     quality,
     resize,
     chase,
+    get cameraMode(): CameraMode { return cameraMode },
+    setCameraMode,
+    get pilotVisible(): boolean { return plane ? plane.components.pilot.visible : true },
     gear: readGear(plane!),
     get muzzles(): MuzzleOffsets { return readMuzzles() },
     get enemyMuzzles(): MuzzleOffsets | null { return readEnemyMuzzles() },
     get gunsight(): GunsightProjection { return lastGunsight },
+    get physicalSight(): PhysicalSightProjection { return lastPhysicalSight },
     get combatProjection(): CombatHudProjection { return lastCombatProjection },
     setEnemyEnabled,
     attachPracticeRange,

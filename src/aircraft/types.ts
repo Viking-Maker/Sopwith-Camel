@@ -116,6 +116,20 @@ export interface AircraftAnimationState {
   airspeedMps: number
 }
 
+/** Live analog cockpit gauge readings for first-person instrument rendering. */
+export interface CockpitInstrumentsState {
+  /** Airspeed in meters per second. */
+  readonly airspeedMps: number
+  /** Altitude above ground/sea reference in meters. */
+  readonly altitudeMeters: number
+  /** Engine speed in revolutions per minute (RPM). */
+  readonly rpm: number
+  /** Magnetic heading in degrees [0, 360). */
+  readonly headingDeg: number
+  /** Engine oil pressure / health indicator in [0, 1]. */
+  readonly oilPressure: number
+}
+
 /** Named local-space attachment points for weapons, cameras, ground contact and effects. */
 export interface AircraftAttachmentPoints {
   readonly gunMuzzles: {
@@ -133,6 +147,11 @@ export interface AircraftAttachmentPoints {
     readonly tailSkid: THREE.Object3D
   }
   readonly engineExhaust: THREE.Object3D
+  /** Optional physical gunsight alignment anchors (rear ring center and front bead). */
+  readonly gunsight?: {
+    readonly rear: THREE.Object3D
+    readonly front: THREE.Object3D
+  }
 }
 
 /** Named structural, animated and breakaway component groups exposed for simulation and damage. */
@@ -222,6 +241,8 @@ export interface AircraftInstance {
   readonly animationState: Readonly<AircraftAnimationState>
   /** Apply partial animation targets (clamped to physical limits). */
   setAnimationState(partial: Partial<AircraftAnimationState>): void
+  /** Update live analog cockpit instrument dials when supported by the aircraft. */
+  setCockpitInstruments?(state: CockpitInstrumentsState): void
   /** Advance time-dependent animations (propeller rotation, rotary cylinders, scarf wave). */
   update(deltaSeconds: number): void
   /** Toggle wireframe across all solid aircraft materials. */

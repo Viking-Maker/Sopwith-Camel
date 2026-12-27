@@ -1,14 +1,10 @@
 # Project status
 
-## C10 · Codex review handoff
-
-[Formation AI](FORMATION_AI.md) on [codex/c10-formation-ai](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c10-formation-ai) starts at develop e6cca2e. The contract includes the replay seeds, measurements and limitations. Typecheck, lint, headless tests and production build passed. See the PR for browser evidence. No physical device check or deployment. A14 can integrate 2v2 after review and merge. A11 remains independent.
-
 ## Current handoff · December 27, 2026
 
 [Resume from the master plan](MASTER_PLAN.md) · [Next assignments](TASKS.md) · [Play Quick Dogfight](https://sopwith-camel.jgust74.workers.dev/flight/?mode=dogfight)
 
-The latest gameplay milestone is A10. The owner confirmed deployment and supplied a victory report. The device scope change followed it. Starting reference for this planning update is [bbf1547](https://github.com/Viking-Maker/Sopwith-Camel/commit/bbf1547f7b850ee1bd7f184afc740387dcf016e9). Check current develop and open PRs before resuming. The owner requested the A11 prompt. Check whether work has begun before assigning it. A12 and A13 follow.
+A11 [#28](https://github.com/Viking-Maker/Sopwith-Camel/pull/28) adds cockpit view. Check physical sight alignment and controls before A12, followed by A13. C10 [#27](https://github.com/Viking-Maker/Sopwith-Camel/pull/27) merged at e49c07e. See [Formation AI](FORMATION_AI.md) for headless results and limits. Playable 2v2 integration belongs to A14.
 
 | Merged work | GitHub record |
 | --- | --- |
@@ -24,6 +20,8 @@ The latest gameplay milestone is A10. The owner confirmed deployment and supplie
 ## Historical implementation notes
 
 The following entries describe the state at each handoff. Earlier pending tests and proposed follow-ups are superseded by the current handoff and device matrix.
+
+**December 27, 2026 · A11 (PR #28).** Implemented on `antigravity/a11-cockpit-view` from `e6cca2e`: first-person Sopwith Camel cockpit camera (`src/flight/camera.ts`), live 5-gauge mahogany instrument panel (`src/aircraft/textures.ts`), ballistically aligned physical RFC ring-and-bead gunsight (`src/aircraft/sopwith-camel.ts`), Xbox `Y` / keyboard `V` / touch / pause toggling with local persistence, and [Cockpit View](COCKPIT_VIEW.md) with 8 Chromium screenshots. Physical Xbox Series X Edge, Android Chrome, and iPad mini 4 Safari 15 verification remain pending.
 
 **December 27, 2026 · T01.** The owner narrowed hardware verification to Xbox Series X, Android phone and iPad mini 4 after testing First Contact. Use the [device matrix](TESTING.md#physical-device-matrix) for future work. See [Decision 18](DECISIONS.md#revisions).
 

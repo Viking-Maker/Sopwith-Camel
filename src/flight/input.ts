@@ -27,6 +27,7 @@ export function readControls(pad: Controller, keys: ReadonlySet<string>, tuning:
     rear: held(11, 'KeyR'),
     level: held(10, 'KeyL'),
     distance: held(12, 'KeyC'),
+    camera: held(3, 'KeyV'),
     pause: held(9, 'Escape') || held(8, 'KeyP') || held(1, 'Backspace'),
   }
 }

@@ -77,7 +77,7 @@
         <button id="focusBtn" data-key="KeyT" aria-label="Focus enemy" hidden>FOCUS</button>
         <button id="fire" data-key="KeyF" aria-label="Fire machine guns">FIRE</button>
       </div>
-      <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button></div>
+      <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button><button id="cameraBtn" type="button" aria-label="Toggle cockpit view" aria-pressed="false">Cockpit</button></div>
     </div>
     <div id="dogfightObserve" role="status" aria-live="polite" hidden>
       <span id="dogfightObserveTitle">Fokker Dr.I Down</span>
@@ -183,6 +183,7 @@
     <div class="options">
       <button id="resume">Resume flight</button><button id="restart">Restart flight</button>
       <label>Graphics <select id="quality"><option>Low</option><option selected>Medium</option><option>High</option></select></label>
+      <label>Camera <select id="cameraMode"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
       <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
       <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
       <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
@@ -203,7 +204,7 @@
       </div>
     </div>
     <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. Hold LT, Shift or T to focus enemy while airborne (brakes on ground). A or Space boosts.</p>
-    <p>Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
+    <p>Y or V toggles cockpit view. Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
   </dialog>
   <noscript>Enable JavaScript for Free Flight.</noscript>
 </body>

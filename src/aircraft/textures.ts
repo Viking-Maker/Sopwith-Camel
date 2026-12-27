@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { AircraftDetailLevel, AircraftMarkings } from './types.ts'
+import type { AircraftDetailLevel, AircraftMarkings, CockpitInstrumentsState } from './types.ts'
 
 /** Roundel & rudder national colors tuned to vintage WWI aviation paintings. */
 export const RAF_COLORS = {
@@ -33,6 +33,7 @@ export interface ProceduralTextureSet {
   readonly leatherMap: THREE.Texture
   readonly allTextures: readonly THREE.Texture[]
   readonly estimatedBytes: number
+  updateInstrumentPanel(state: CockpitInstrumentsState): void
   dispose(): void
 }
 
@@ -651,69 +652,303 @@ function buildWheelCoverTexture(size: number, markings: AircraftMarkings): Creat
   })
 }
 
-/** Create simplified WWI cockpit mahogany instrument board with brass-bezel gauges. */
-function buildInstrumentPanelTexture(width: number, height: number): CreatedTexture {
-  return createProceduralTexture(width, height, (ctx, w, h) => {
-    // Varnished mahogany dashboard
-    const wood = ctx.createLinearGradient(0, 0, 0, h)
-    wood.addColorStop(0, '#5a3118')
-    wood.addColorStop(0.5, '#472512')
-    wood.addColorStop(1, '#361a0c')
-    ctx.fillStyle = wood
-    ctx.fillRect(0, 0, w, h)
+const DEFAULT_INSTRUMENTS: CockpitInstrumentsState = {
+  airspeedMps: 40,
+  altitudeMeters: 300,
+  rpm: 1150,
+  headingDeg: 0,
+  oilPressure: 0.85,
+}
 
-    // Wood grain
-    ctx.fillStyle = 'rgba(22, 10, 4, 0.18)'
-    for (let i = 0; i < 16; i++) {
-      ctx.fillRect(0, (i / 16) * h, w, 2)
-    }
+interface DynamicInstrumentPanel extends CreatedTexture {
+  update(state: CockpitInstrumentsState): void
+}
 
-    const drawGauge = (gx: number, gy: number, gr: number, angleRad: number, darkFace: boolean) => {
-      // Brass bezel
+/** Draw the varnished WWI mahogany instrument panel with 5 live analog RFC gauges. */
+function drawInstrumentPanel(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  state: CockpitInstrumentsState,
+): void {
+  // Varnished mahogany dashboard base
+  const wood = ctx.createLinearGradient(0, 0, 0, h)
+  wood.addColorStop(0, '#62351a')
+  wood.addColorStop(0.45, '#4c2713')
+  wood.addColorStop(1, '#33190b')
+  ctx.fillStyle = wood
+  ctx.fillRect(0, 0, w, h)
+
+  // Rich horizontal mahogany wood grain
+  for (let i = 0; i < 24; i++) {
+    const gy = (i / 24) * h
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(22, 10, 4, 0.22)' : 'rgba(138, 82, 40, 0.10)'
+    ctx.fillRect(0, gy, w, Math.max(1.5, h / 32))
+  }
+
+  // Darkened bevel border & four brass corner mounting screws
+  ctx.strokeStyle = 'rgba(20, 10, 4, 0.65)'
+  ctx.lineWidth = Math.max(2, h * 0.025)
+  ctx.strokeRect(ctx.lineWidth * 0.5, ctx.lineWidth * 0.5, w - ctx.lineWidth, h - ctx.lineWidth)
+
+  const screwInsetX = w * 0.035
+  const screwInsetY = h * 0.08
+  const screwR = Math.max(2, h * 0.022)
+  for (const [sx, sy] of [
+    [screwInsetX, screwInsetY],
+    [w - screwInsetX, screwInsetY],
+    [screwInsetX, h - screwInsetY],
+    [w - screwInsetX, h - screwInsetY],
+  ] as const) {
+    ctx.beginPath()
+    ctx.arc(sx, sy, screwR, 0, Math.PI * 2)
+    ctx.fillStyle = RAF_COLORS.brass
+    ctx.fill()
+    ctx.strokeStyle = '#3d2c12'
+    ctx.lineWidth = Math.max(1, screwR * 0.35)
+    ctx.beginPath()
+    ctx.moveTo(sx - screwR * 0.7, sy - screwR * 0.3)
+    ctx.lineTo(sx + screwR * 0.7, sy + screwR * 0.3)
+    ctx.stroke()
+  }
+
+  const drawBezelAndFace = (gx: number, gy: number, gr: number, darkFace: boolean) => {
+    // Drop shadow recess
+    ctx.beginPath()
+    ctx.arc(gx, gy + gr * 0.04, gr * 1.04, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(12, 6, 3, 0.55)'
+    ctx.fill()
+
+    // Stepped brass bezel
+    const bezelGrad = ctx.createLinearGradient(gx - gr, gy - gr, gx + gr, gy + gr)
+    bezelGrad.addColorStop(0, '#e3c474')
+    bezelGrad.addColorStop(0.5, RAF_COLORS.brass)
+    bezelGrad.addColorStop(1, '#7c5d22')
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr, 0, Math.PI * 2)
+    ctx.fillStyle = bezelGrad
+    ctx.fill()
+
+    // Inner bevel ring
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr * 0.88, 0, Math.PI * 2)
+    ctx.fillStyle = '#2a2217'
+    ctx.fill()
+
+    // Dial face
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr * 0.83, 0, Math.PI * 2)
+    ctx.fillStyle = darkFace ? '#181b1d' : '#efe6cf'
+    ctx.fill()
+  }
+
+  const drawNeedle = (gx: number, gy: number, gr: number, angleRad: number, color: string, lengthRatio = 0.68, widthRatio = 0.085) => {
+    ctx.save()
+    ctx.translate(gx, gy)
+    ctx.rotate(angleRad)
+    ctx.fillStyle = color
+    const tip = gr * lengthRatio
+    const tail = gr * 0.20
+    const halfW = Math.max(1.1, gr * widthRatio * 0.55)
+    ctx.beginPath()
+    ctx.moveTo(tip, 0)
+    ctx.lineTo(-tail, -halfW)
+    ctx.lineTo(-tail, halfW)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+
+  const drawHubCap = (gx: number, gy: number, gr: number) => {
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr * 0.13, 0, Math.PI * 2)
+    ctx.fillStyle = RAF_COLORS.brass
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr * 0.06, 0, Math.PI * 2)
+    ctx.fillStyle = '#3a2b12'
+    ctx.fill()
+  }
+
+  const drawStandardGauge = (
+    gx: number,
+    gy: number,
+    gr: number,
+    normValue: number,
+    darkFace: boolean,
+    label: string,
+    majorTicks: number,
+    redLowZone = false,
+  ) => {
+    drawBezelAndFace(gx, gy, gr, darkFace)
+
+    const startA = Math.PI * 0.75 // 7:30 o'clock
+    const sweepA = Math.PI * 1.50 // 270 deg clockwise sweep
+
+    if (redLowZone) {
       ctx.beginPath()
-      ctx.arc(gx, gy, gr, 0, Math.PI * 2)
-      ctx.fillStyle = RAF_COLORS.brass
-      ctx.fill()
-
-      // Dial face
-      ctx.beginPath()
-      ctx.arc(gx, gy, gr * 0.84, 0, Math.PI * 2)
-      ctx.fillStyle = darkFace ? '#1d2022' : '#efe7d2'
-      ctx.fill()
-
-      // Tick marks
-      ctx.strokeStyle = darkFace ? '#ece4ce' : '#1e1d1a'
-      ctx.lineWidth = Math.max(1, gr * 0.08)
-      for (let t = 0; t < 10; t++) {
-        const a = -Math.PI * 1.2 + (t / 9) * Math.PI * 1.4
-        ctx.beginPath()
-        ctx.moveTo(gx + Math.cos(a) * gr * 0.62, gy + Math.sin(a) * gr * 0.62)
-        ctx.lineTo(gx + Math.cos(a) * gr * 0.78, gy + Math.sin(a) * gr * 0.78)
-        ctx.stroke()
-      }
-
-      // Pointer needle
-      ctx.strokeStyle = darkFace ? '#f5efe0' : '#9f2c24'
-      ctx.lineWidth = Math.max(1.2, gr * 0.1)
-      ctx.beginPath()
-      ctx.moveTo(gx, gy)
-      ctx.lineTo(gx + Math.cos(angleRad) * gr * 0.68, gy + Math.sin(angleRad) * gr * 0.68)
+      ctx.arc(gx, gy, gr * 0.72, startA, startA + sweepA * 0.28)
+      ctx.strokeStyle = '#c43b2b'
+      ctx.lineWidth = Math.max(2, gr * 0.11)
       ctx.stroke()
-
-      // Center pin
-      ctx.fillStyle = RAF_COLORS.brass
-      ctx.beginPath()
-      ctx.arc(gx, gy, gr * 0.14, 0, Math.PI * 2)
-      ctx.fill()
     }
 
-    // Five classic Sopwith Camel F.1 instruments (ASI, Altimeter, Tachometer, Compass, Oil pressure)
-    drawGauge(w * 0.18, h * 0.42, h * 0.24, -0.7, true)
-    drawGauge(w * 0.38, h * 0.34, h * 0.26, -2.2, true)
-    drawGauge(w * 0.62, h * 0.34, h * 0.26, -0.4, false)
-    drawGauge(w * 0.82, h * 0.42, h * 0.23, -1.5, true)
-    drawGauge(w * 0.50, h * 0.72, h * 0.21, -1.9, false)
-  })
+    const ink = darkFace ? '#efe6cf' : '#1d1a16'
+    ctx.strokeStyle = ink
+    for (let t = 0; t <= majorTicks; t++) {
+      const a = startA + (t / majorTicks) * sweepA
+      ctx.lineWidth = Math.max(1.1, gr * 0.065)
+      ctx.beginPath()
+      ctx.moveTo(gx + Math.cos(a) * gr * 0.58, gy + Math.sin(a) * gr * 0.58)
+      ctx.lineTo(gx + Math.cos(a) * gr * 0.79, gy + Math.sin(a) * gr * 0.79)
+      ctx.stroke()
+    }
+
+    // Crisp vintage dial title
+    ctx.fillStyle = ink
+    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.26))}px Georgia, serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, gx, gy + gr * 0.42)
+
+    const clamped = Math.max(0, Math.min(1, normValue))
+    const angle = startA + clamped * sweepA
+    drawNeedle(gx, gy, gr, angle, darkFace ? '#f7f0db' : '#a8291f')
+    drawHubCap(gx, gy, gr)
+  }
+
+  // 1. Airspeed Indicator (0–140 MPH) — left
+  const mph = Math.max(0, state.airspeedMps * 2.23694)
+  drawStandardGauge(w * 0.16, h * 0.44, h * 0.28, mph / 140, true, 'MPH', 7)
+
+  // 2. Altimeter (0–10,000 ft; long hand = 1,000 ft/rev, short hand = 10,000 ft/rev) — center-left
+  const altFt = Math.max(0, state.altitudeMeters * 3.28084)
+  {
+    const gx = w * 0.37
+    const gy = h * 0.36
+    const gr = h * 0.29
+    drawBezelAndFace(gx, gy, gr, true)
+    ctx.strokeStyle = '#efe6cf'
+    for (let t = 0; t < 10; t++) {
+      const a = -Math.PI * 0.5 + (t / 10) * Math.PI * 2
+      ctx.lineWidth = Math.max(1.1, gr * 0.065)
+      ctx.beginPath()
+      ctx.moveTo(gx + Math.cos(a) * gr * 0.60, gy + Math.sin(a) * gr * 0.60)
+      ctx.lineTo(gx + Math.cos(a) * gr * 0.79, gy + Math.sin(a) * gr * 0.79)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#efe6cf'
+    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.25))}px Georgia, serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('ALT', gx, gy + gr * 0.38)
+    const tenKAngle = -Math.PI * 0.5 + ((altFt % 10000) / 10000) * Math.PI * 2
+    const oneKAngle = -Math.PI * 0.5 + ((altFt % 1000) / 1000) * Math.PI * 2
+    drawNeedle(gx, gy, gr, tenKAngle, '#d4b46a', 0.46, 0.11)
+    drawNeedle(gx, gy, gr, oneKAngle, '#f7f0db', 0.70, 0.08)
+    drawHubCap(gx, gy, gr)
+  }
+
+  // 3. Tachometer (0–1,600 RPM) — center-right (ivory dial with crimson needle)
+  const rpmNorm = Math.max(0, state.rpm) / 1600
+  drawStandardGauge(w * 0.63, h * 0.36, h * 0.29, rpmNorm, false, 'RPM', 8)
+
+  // 4. Oil Pressure / Engine Health (0–100%) — right
+  drawStandardGauge(w * 0.84, h * 0.44, h * 0.28, state.oilPressure, true, 'OIL', 6, true)
+
+  // 5. Magnetic Compass — lower center (rotating rose under fixed brass lubber mark)
+  {
+    const gx = w * 0.50
+    const gy = h * 0.76
+    const gr = h * 0.21
+    drawBezelAndFace(gx, gy, gr, true)
+
+    const headingRad = (((state.headingDeg % 360) + 360) % 360) * (Math.PI / 180)
+    ctx.save()
+    ctx.translate(gx, gy)
+    ctx.rotate(-headingRad)
+    const cardinals = [
+      ['N', 0, '#e35642'],
+      ['E', Math.PI * 0.5, '#efe6cf'],
+      ['S', Math.PI, '#efe6cf'],
+      ['W', Math.PI * 1.5, '#efe6cf'],
+    ] as const
+    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.32))}px Georgia, serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const [letter, angle, color] of cardinals) {
+      ctx.save()
+      ctx.rotate(angle)
+      ctx.fillStyle = color
+      ctx.fillText(letter, 0, -gr * 0.54)
+      ctx.restore()
+    }
+    // Fine compass rose cross
+    ctx.strokeStyle = 'rgba(239, 230, 207, 0.45)'
+    ctx.lineWidth = Math.max(1, gr * 0.05)
+    ctx.beginPath()
+    ctx.moveTo(0, -gr * 0.32)
+    ctx.lineTo(0, gr * 0.32)
+    ctx.moveTo(-gr * 0.32, 0)
+    ctx.lineTo(gr * 0.32, 0)
+    ctx.stroke()
+    ctx.restore()
+
+    // Fixed top lubber triangle
+    ctx.fillStyle = RAF_COLORS.brass
+    ctx.beginPath()
+    ctx.moveTo(gx, gy - gr * 0.76)
+    ctx.lineTo(gx - gr * 0.14, gy - gr * 0.94)
+    ctx.lineTo(gx + gr * 0.14, gy - gr * 0.94)
+    ctx.closePath()
+    ctx.fill()
+    drawHubCap(gx, gy, gr * 0.75)
+  }
+}
+
+/** Create live-updatable WWI cockpit mahogany instrument board with brass-bezel analog gauges. */
+function buildInstrumentPanelTexture(width: number, height: number): DynamicInstrumentPanel {
+  const bytes = Math.round(width * height * 4 * 1.33)
+  let lastKey = ''
+
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      drawInstrumentPanel(ctx, width, height, DEFAULT_INSTRUMENTS)
+      const tex = new THREE.CanvasTexture(canvas)
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 4
+      tex.wrapS = THREE.ClampToEdgeWrapping
+      tex.wrapT = THREE.ClampToEdgeWrapping
+      tex.needsUpdate = true
+
+      return {
+        texture: tex,
+        bytes,
+        update(state: CockpitInstrumentsState) {
+          // Quantize gently so idle/unchanged frames skip canvas redraw & GPU upload
+          const key = `${Math.round(state.airspeedMps * 2)}|${Math.round(state.altitudeMeters)}|${Math.round(state.rpm / 15)}|${Math.round(state.headingDeg)}|${Math.round(state.oilPressure * 40)}`
+          if (key === lastKey) return
+          lastKey = key
+          drawInstrumentPanel(ctx, width, height, state)
+          tex.needsUpdate = true
+        },
+      }
+    }
+  }
+
+  const data = new Uint8Array([140, 130, 100, 255, 140, 130, 100, 255, 140, 130, 100, 255, 140, 130, 100, 255])
+  const tex = new THREE.DataTexture(data, 2, 2, THREE.RGBAFormat)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return {
+    texture: tex,
+    bytes: 16,
+    update() { /* Headless Node/Vitest fallback */ },
+  }
 }
 
 /** Create stitched dark saddle-leather texture for cockpit coaming and pilot helmet. */
@@ -752,7 +987,7 @@ export function createCamelTextureSet(
   const propellerBlur = buildPropellerBlurTexture(hi ? 256 : 128)
   const spruce = buildSpruceTexture(hi ? 128 : 64, hi ? 128 : 64)
   const wheelCover = buildWheelCoverTexture(hi ? 256 : 128, markings)
-  const instrumentPanel = buildInstrumentPanelTexture(hi ? 256 : 128, hi ? 128 : 64)
+  const instrumentPanel = buildInstrumentPanelTexture(hi ? 512 : 256, hi ? 256 : 128)
   const leather = buildLeatherTexture(hi ? 128 : 64)
 
   const created = [
@@ -789,6 +1024,9 @@ export function createCamelTextureSet(
     leatherMap: leather.texture,
     allTextures,
     estimatedBytes,
+    updateInstrumentPanel(state: CockpitInstrumentsState) {
+      instrumentPanel.update(state)
+    },
     dispose() {
       for (const tex of allTextures) {
         tex.dispose()

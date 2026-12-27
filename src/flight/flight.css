@@ -101,6 +101,12 @@ a { text-align: center }
   #touch #focusBtn { width: 54px; height: 54px; min-height: 54px; border-radius: 50%; padding: 0; font: 800 10px system-ui,sans-serif; letter-spacing: .06em; color: #ffebc0; background: #1e312ec8; border: 1.5px solid #ffdb8cbb; box-shadow: 0 3px 10px #0005; display: grid; place-items: center }
   #touch #focusBtn[hidden] { display: none }
   #touch #focusBtn:active, #touch #focusBtn.pressed { background: #36594ce6; border-color: #fff6d2; color: #fff }
+  #touch #cameraBtn[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: #263e34e0 }
+}
+@media (any-pointer: coarse) and (max-height: 440px) {
+  #touch button { min-height: 34px; padding: .28em .42em; font-size: 11px }
+  #touch #fire { width: 58px; height: 58px; min-height: 58px }
+  #touch #focusBtn { width: 48px; height: 48px; min-height: 48px }
 }
 
 /* First Contact Combat HUD — restrained WWI brass, parchment & weathered crimson */

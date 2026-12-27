@@ -23,6 +23,7 @@ import type {
   AircraftInstance,
   AircraftMarkings,
   AircraftStats,
+  CockpitInstrumentsState,
 } from './types.ts'
 
 const DEG = Math.PI / 180
@@ -174,16 +175,65 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
   }
 
   // Central Aldis tubular optical sight & mounting stanchions between the twin Vickers guns
-  const sightTube = new THREE.CylinderGeometry(0.016, 0.016, 0.56, highDetail ? 10 : 6)
+  const sightTube = new THREE.CylinderGeometry(0.016, 0.016, 0.56, highDetail ? 12 : 7)
   sightTube.rotateX(Math.PI * 0.5)
   sightTube.translate(0, 0.615, -0.72)
   brassParts.push(sightTube)
+
+  // Ocular & objective brass collars on the Aldis tube
+  for (const cz of [-0.44, -1.00]) {
+    const collar = new THREE.CylinderGeometry(0.020, 0.020, 0.024, highDetail ? 12 : 7)
+    collar.rotateX(Math.PI * 0.5)
+    collar.translate(0, 0.615, cz)
+    brassParts.push(collar)
+  }
 
   for (const sz of [-0.92, -0.54]) {
     const post = new THREE.CylinderGeometry(0.006, 0.008, 0.09, 6)
     post.translate(0, 0.57, sz)
     brassParts.push(post)
   }
+
+  // Period-appropriate RFC physical ring-and-bead auxiliary gunsight aligned from cockpit eye (0, 0.680, 0.18)
+  // directly to twin-Vickers 200 m projectile convergence (0, 0.351, -201.5).
+  // Rear aperture ring at (0, 0.6789, -0.50)
+  const rearRingY = 0.6789
+  const rearRingZ = -0.50
+  const rearRingRadius = 0.036
+  const rearRing = new THREE.TorusGeometry(rearRingRadius, 0.0022, 6, highDetail ? 24 : 14)
+  rearRing.translate(0, rearRingY, rearRingZ)
+  metalParts.push(rearRing)
+
+  // Four slender stadia ticks inside the rear ring leaving a wide clear center window
+  const tickLen = 0.010
+  const tickThick = 0.0014
+  const tickOffset = rearRingRadius - tickLen * 0.5 - 0.001
+  const hTickL = new THREE.BoxGeometry(tickLen, tickThick, tickThick)
+  hTickL.translate(-tickOffset, rearRingY, rearRingZ)
+  const hTickR = new THREE.BoxGeometry(tickLen, tickThick, tickThick)
+  hTickR.translate(tickOffset, rearRingY, rearRingZ)
+  const vTickT = new THREE.BoxGeometry(tickThick, tickLen, tickThick)
+  vTickT.translate(0, rearRingY + tickOffset, rearRingZ)
+  const vTickB = new THREE.BoxGeometry(tickThick, tickLen, tickThick)
+  vTickB.translate(0, rearRingY - tickOffset, rearRingZ)
+  metalParts.push(hTickL, hTickR, vTickT, vTickB)
+
+  // Rear ring brass mounting stem connecting to the Aldis tube
+  const rearStem = new THREE.CylinderGeometry(0.0032, 0.0042, 0.016, 6)
+  rearStem.translate(0, 0.635, rearRingZ)
+  brassParts.push(rearStem)
+
+  // Front bead post & aiming bead at (0, 0.6781, -1.00)
+  const frontBeadY = 0.6781
+  const frontBeadZ = -1.00
+  const frontStemHeight = frontBeadY - 0.631 - 0.004
+  const frontStem = new THREE.CylinderGeometry(0.0020, 0.0032, frontStemHeight, 6)
+  frontStem.translate(0, 0.631 + frontStemHeight * 0.5, frontBeadZ)
+  metalParts.push(frontStem)
+
+  const frontBead = new THREE.SphereGeometry(0.0046, highDetail ? 10 : 6, highDetail ? 8 : 5)
+  frontBead.translate(0, frontBeadY, frontBeadZ)
+  brassParts.push(frontBead)
 
   return {
     metal: mergeBufferGeometries(metalParts),
@@ -230,8 +280,8 @@ function buildCockpitInteriorGeometry(highDetail: boolean): { wood: THREE.Buffer
   rearBulkhead.translate(0, -0.04, 0.36)
   darkParts.push(rearBulkhead)
 
-  const frontBulkhead = new THREE.BoxGeometry(0.62, 0.62, 0.04)
-  frontBulkhead.translate(0, -0.04, -0.35)
+  const frontBulkhead = new THREE.BoxGeometry(0.68, 0.72, 0.04)
+  frontBulkhead.translate(0, 0.03, -0.335)
   darkParts.push(frontBulkhead)
 
   // Wicker / plywood pilot bucket seat
@@ -609,7 +659,8 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
       roughness: 0.12,
       metalness: 0.15,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.22,
+      depthWrite: false,
       side: THREE.DoubleSide,
     }),
   )
@@ -740,12 +791,12 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
   cockpit.add(new THREE.Mesh(registerGeo(interior.wood), spruceMat))
   cockpit.add(new THREE.Mesh(registerGeo(interior.darkTub), cockpitDarkMat))
 
-  // Simplified WWI mahogany instrument panel facing pilot
-  const panelGeom = registerGeo(new THREE.PlaneGeometry(0.54, 0.24))
+  // WWI mahogany instrument panel mounted beneath front coaming and angled toward pilot
+  const panelGeom = registerGeo(new THREE.PlaneGeometry(0.48, 0.21))
   const panelMesh = new THREE.Mesh(panelGeom, instrumentPanelMat)
   panelMesh.name = 'instrument_panel'
-  panelMesh.position.set(0, 0.255, -0.295)
-  panelMesh.rotation.x = -0.18
+  panelMesh.position.set(0, 0.295, -0.285)
+  panelMesh.rotation.x = -0.34
   cockpit.add(panelMesh)
 
   // Vintage framed windscreen mounted ahead of cockpit
@@ -1347,6 +1398,10 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
       tailSkid: makeAnchor('attach_contact_tail_skid', 0, -0.60, 3.02),
     },
     engineExhaust: makeAnchor('attach_engine_exhaust', 0, -0.45, -1.58),
+    gunsight: {
+      rear: makeAnchor('attach_gunsight_rear', 0, 0.6789, -0.50),
+      front: makeAnchor('attach_gunsight_front', 0, 0.6781, -1.00),
+    },
   }
 
   // =========================================================================
@@ -1574,6 +1629,11 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
     },
   }
 
+  function setCockpitInstruments(state: CockpitInstrumentsState): void {
+    if (disposed) return
+    textures.updateInstrumentPanel(state)
+  }
+
   return {
     spec: SOPWITH_CAMEL_F1_SPEC,
     detailLevel,
@@ -1584,6 +1644,7 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
     attachments,
     animationState,
     setAnimationState,
+    setCockpitInstruments,
     update,
     setWireframe,
     getStats,
