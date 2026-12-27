@@ -1,5 +1,7 @@
 # Project status
 
+C06 on `codex/first-playable-flight` connects C05, A03 and A04 in [Free Flight](FREE_FLIGHT.md). Automated checks and screenshot review cover Chromium. Verify handling and performance on physical devices before tuning the next phase.
+
 **December 26, 2026 · Design baseline**
 
 - Approved all 18 design decisions and the working subtitle Knights of the Western Front.
