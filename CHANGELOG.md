@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A04 added the procedural 4 km × 4 km Western Front countryside and Vert Galant RFC airfield module (`src/world/`), pure deterministic terrain/runway/service-zone query API, scalable quality presets (`high`/`medium`/`low`), and interactive `/world/` inspection screen with mouse, touch, keyboard, and Xbox controller support.
 - C04 connected the live dashboard, controller navigation, browser tests and report download at /diagnostics/.
 
 - A01 added the vintage WWI diagnostics dashboard UI for `/diagnostics` consuming the five typed fixtures with controller-friendly navigation, responsive TV/phone layouts and screenshot-friendly reporting.

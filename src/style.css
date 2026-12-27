@@ -41,15 +41,22 @@ footer {
   font: clamp(0.875rem, 1.4vw, 1.25rem)/1.6 monospace;
 }
 
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  margin-top: 3.5vh;
+}
+
 main a {
   display: inline-block;
-  margin-top: 4vh;
-  padding: 0.65em 1.4em;
+  padding: 0.6em 1.3em;
   background: #ecc886;
   color: #1a231e;
   border-radius: 0.3em;
   text-decoration: none;
-  font: bold clamp(1rem, 2vw, 1.3rem) Georgia, serif;
+  font: bold clamp(0.95rem, 2vw, 1.25rem) Georgia, serif;
 }
 
 main a:focus, main a:hover {
