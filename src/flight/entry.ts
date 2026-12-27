@@ -935,10 +935,12 @@ function start() {
     } else if (controls.pause && !previous.pause) {
       pause()
     } else if (isDogfightMode && dogfight && dogfight.phase === 'observing' && game.mode === 'crashed') {
-      // Keep world/effects alive during the 4s post-destruction observation window.
-      encounter.stepFromFlight(game)
-      processGunneryEvents()
-      evaluateDogfight(dt)
+      // Advance post-crash observation at fixed 60 Hz regardless of display frame rate.
+      dogfight.advanceObservation(dt, () => {
+        encounter.stepFromFlight(game)
+        processGunneryEvents()
+        evaluateDogfight(STEP_SECONDS)
+      })
     } else if (game.mode !== 'flying') {
       if (!isDogfightMode && (action === 'confirm' || (keys.has('Space') && !previous.boost))) fly()
     } else {
@@ -954,6 +956,7 @@ function start() {
         }
         game.advance(dt, { ...controls, boost: armed && controls.boost }, (flight, tickControls) => {
           stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
+          if (isDogfightMode && dogfight) evaluateDogfight(STEP_SECONDS)
         })
         processGunneryEvents()
         const postMode = game.mode as 'ready' | 'flying' | 'paused' | 'crashed'
@@ -965,8 +968,6 @@ function start() {
           } else {
             sync()
           }
-        } else if (isDogfightMode && dogfight) {
-          evaluateDogfight(dt)
         } else if (postMode !== 'flying') {
           sync()
         }

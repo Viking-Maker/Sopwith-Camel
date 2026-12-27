@@ -1,4 +1,5 @@
 import type { Difficulty } from '../ai/index.ts'
+import { STEP_SECONDS } from '../physics/flight.ts'
 import type { StorageLike } from '../settings/preferences.ts'
 import type { AircraftCondition, AircraftDamageSnapshot, DestructionOutcome } from './damage.ts'
 
@@ -328,6 +329,7 @@ export class DogfightController {
   private currentPhase: DogfightPhase = 'preflight'
   private pendingOutcome: DogfightOutcome | null = null
   private observationElapsed = 0
+  private observationAccumulator = 0
   private combatElapsed = 0
   private finalizedReport: DogfightReport | null = null
   private abandonConfirmation = false
@@ -372,6 +374,7 @@ export class DogfightController {
     this.currentPhase = 'active'
     this.pendingOutcome = null
     this.observationElapsed = 0
+    this.observationAccumulator = 0
     this.combatElapsed = 0
     this.finalizedReport = null
     this.abandonConfirmation = false
@@ -382,6 +385,7 @@ export class DogfightController {
     if (!toPreflight) this.sortieCounter += 1
     this.pendingOutcome = null
     this.observationElapsed = 0
+    this.observationAccumulator = 0
     this.combatElapsed = 0
     this.finalizedReport = null
     this.abandonConfirmation = false
@@ -393,6 +397,31 @@ export class DogfightController {
 
   cancelAbandon(): void {
     this.abandonConfirmation = false
+  }
+
+  /**
+   * Accumulate frame delta time and invoke `onStep` at fixed 60 Hz (`STEP_SECONDS`)
+   * while in the post-destruction observation phase. Matches `Flight.advance()` clamping
+   * so 30, 60, and 120 FPS execute the exact same discrete simulation steps.
+   */
+  advanceObservation(dt: number, onStep: () => void): number {
+    if (this.currentPhase !== 'observing') {
+      this.observationAccumulator = 0
+      return 0
+    }
+    const clamped = Number.isFinite(dt) ? Math.max(0, Math.min(0.2, dt)) : 0
+    this.observationAccumulator += clamped
+    let steps = 0
+    while (this.observationAccumulator + 1e-12 >= STEP_SECONDS) {
+      this.observationAccumulator = Math.max(0, this.observationAccumulator - STEP_SECONDS)
+      onStep()
+      steps += 1
+      if (this.currentPhase !== 'observing') {
+        this.observationAccumulator = 0
+        break
+      }
+    }
+    return steps
   }
 
   /**

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { STEP_SECONDS } from '../physics/flight'
 import type { StorageLike } from '../settings/preferences'
 import type { AircraftDamageSnapshot } from './damage'
 import {
@@ -378,5 +379,98 @@ describe('HeldInputGuard and formatting', () => {
     expect(formatDuration(9.9)).toBe('00:09')
     expect(formatDuration(75)).toBe('01:15')
     expect(formatDuration(-4)).toBe('00:00')
+  })
+})
+
+describe('Fixed 60 Hz post-crash observation consistency', () => {
+  test.each([30, 60, 120])('produces identical 240 ticks and Draw outcome at %i FPS', fps => {
+    const ctrl = new DogfightController(4.0)
+    ctrl.startSortie()
+
+    const crashedPlayer = makeDamageSnap({ destroyed: true, outcome: 'ground-impact' })
+    let enemy = makeDamageSnap({ aircraftId: 'dr1-1' })
+
+    // Trigger post-crash observation on player terrain impact
+    expect(ctrl.evaluate({
+      dt: 0,
+      difficulty: 'Regular',
+      playerDamage: crashedPlayer,
+      enemyDamage: enemy,
+      playerCrashed: true,
+      enemyCrashed: false,
+      roundsFired: 25,
+      hitsLanded: 8,
+      hitsReceived: 6,
+    })).toBe('observing')
+
+    let simTicks = 0
+    const frameDt = 1 / fps
+    let frames = 0
+    while (ctrl.phase === 'observing' && frames < fps * 10) {
+      frames += 1
+      ctrl.advanceObservation(frameDt, () => {
+        simTicks += 1
+        // Simulate enemy succumbing to fire at exactly 2.5s (tick 150) into observation
+        if (simTicks === 150) {
+          enemy = makeDamageSnap({ aircraftId: 'dr1-1', destroyed: true, outcome: 'burning' })
+        }
+        ctrl.evaluate({
+          dt: STEP_SECONDS,
+          difficulty: 'Regular',
+          playerDamage: crashedPlayer,
+          enemyDamage: enemy,
+          playerCrashed: true,
+          enemyCrashed: false,
+          roundsFired: 25,
+          hitsLanded: 8,
+          hitsReceived: 6,
+        })
+      })
+    }
+
+    expect(simTicks).toBe(240)
+    expect(ctrl.phase).toBe('report')
+    expect(ctrl.report?.outcome).toBe('draw')
+    expect(ctrl.report?.confirmedAerialVictory).toBe(false)
+    expect(ctrl.report?.enemyOutcome).toBe('burning')
+  })
+
+  test('clamps large frame spikes to 0.2s and clears accumulator outside observation', () => {
+    const ctrl = new DogfightController(4.0)
+    ctrl.startSortie()
+    let steps = 0
+    expect(ctrl.advanceObservation(1.0, () => { steps += 1 })).toBe(0)
+    expect(steps).toBe(0)
+
+    ctrl.evaluate({
+      dt: 0,
+      difficulty: 'Recruit',
+      playerDamage: makeDamageSnap({ destroyed: true, outcome: 'ground-impact' }),
+      enemyDamage: makeDamageSnap({ aircraftId: 'dr1-1' }),
+      playerCrashed: true,
+      enemyCrashed: false,
+      roundsFired: 0,
+      hitsLanded: 0,
+      hitsReceived: 0,
+    })
+
+    // 5s frame spike clamps to 0.2s = 12 fixed 60 Hz ticks
+    const ran = ctrl.advanceObservation(5.0, () => {
+      steps += 1
+      ctrl.evaluate({
+        dt: STEP_SECONDS,
+        difficulty: 'Recruit',
+        playerDamage: makeDamageSnap({ destroyed: true, outcome: 'ground-impact' }),
+        enemyDamage: makeDamageSnap({ aircraftId: 'dr1-1' }),
+        playerCrashed: true,
+        enemyCrashed: false,
+        roundsFired: 0,
+        hitsLanded: 0,
+        hitsReceived: 0,
+      })
+    })
+    expect(ran).toBe(12)
+    expect(steps).toBe(12)
+    expect(ctrl.phase).toBe('observing')
   })
 })
