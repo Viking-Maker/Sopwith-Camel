@@ -1,0 +1,19 @@
+import { execFileSync } from 'node:child_process'
+import { defineConfig } from 'vite'
+import { buildId } from './src/build-id.ts'
+import pkg from './package.json' with { type: 'json' }
+
+function revision() {
+  const provided = process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA
+  if (provided) return provided
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch {
+    // Source archives may have no Git metadata.
+    return undefined
+  }
+}
+
+export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(buildId(pkg.version, revision())) },
+})

@@ -5,7 +5,7 @@
 
 Chase a rival through the clouds, nurse a damaged fighter home and land to take another aircraft up. If your pilot is lost, a recruit takes over in the same squadron. The front remembers what happened.
 
-**Status** — Design approved. No playable build yet. The first milestone is a controller and graphics test on Xbox Series X, Android, iPad mini and Insignia Fire TV. See [progress](docs/PROGRESS.md) and [first assignments](docs/TASKS.md).
+**Phase 0** — The C01 boot screen shows build identity without requiring a controller. Gameplay and diagnostics are pending. See [progress](docs/PROGRESS.md).
 
 ## Start here
 
@@ -20,3 +20,5 @@ Chase a rival through the clouds, nurse a damaged fighter home and land to take 
 [Codex and shared guidance](AGENTS.md) · [Antigravity guidance](GEMINI.md)
 
 GitHub holds the project history. Cloud agents build and test feature branches. The planned Cloudflare Pages previews let the owner playtest from a browser without a development computer. No local setup is required of the player.
+
+Use Node from `.nvmrc`, run `npm ci`, then `npm run dev`. To inspect the production output, run `npm run build` followed by `npm run preview`. The screen displays the package version, short commit ID (or local for archives), and Three.js revision. No runtime services or credentials are required. See [automated checks](docs/TESTING.md) for browser setup.

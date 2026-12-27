@@ -1,6 +1,6 @@
 # Phase 0 work queue
 
-**Start with C01.** These are planned assignments. Each row gives the owner, prerequisite and completion evidence. No agent jobs have been started.
+**C01 implemented on codex/cloud-bootstrap for review against develop.** C02 follows integration.
 
 | ID | Owner | Depends on | Deliverable and acceptance |
 | --- | --- | --- | --- |
