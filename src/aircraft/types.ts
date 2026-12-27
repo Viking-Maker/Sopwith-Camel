@@ -42,6 +42,12 @@ export interface AircraftMarkings {
   readonly cowlingAccentColor?: string | null
   /** Optional pilot scarf tint (defaults to vintage ivory white). */
   readonly scarfColor?: string
+  /** Optional national cross style for Central Powers liveries ('balkenkreuz' | 'iron-cross'). */
+  readonly crossStyle?: 'balkenkreuz' | 'iron-cross'
+  /** Optional Fokker factory streaked olive-green finish beneath painted accents. */
+  readonly streakedFinish?: boolean
+  /** Optional rudder background color override (e.g. white rudder on German triplanes). */
+  readonly rudderColor?: string
 }
 
 /** Control-surface deflection limits in radians. */
@@ -139,6 +145,7 @@ export interface AircraftComponents {
   readonly propellerBlurDisc: THREE.Object3D
   readonly wings: THREE.Group
   readonly upperWing: THREE.Group
+  readonly middleWing?: THREE.Group
   readonly lowerWingLeft: THREE.Group
   readonly lowerWingRight: THREE.Group
   readonly aileronUpperLeft: THREE.Group
@@ -153,6 +160,7 @@ export interface AircraftComponents {
   readonly verticalFin: THREE.Group
   readonly rudder: THREE.Group
   readonly landingGear: THREE.Group
+  readonly axleWing?: THREE.Group
   readonly wheelLeft: THREE.Group
   readonly wheelRight: THREE.Group
   readonly tailSkid: THREE.Group

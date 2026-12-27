@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {
-  createSopwithCamel,
-  SOPWITH_CAMEL_F1_SPEC,
+  getAircraftCatalogEntry,
+  type AircraftCatalogId,
   type AircraftDetailLevel,
   type AircraftInstance,
   type AircraftStats,
@@ -10,12 +10,14 @@ import {
   clampOrbitState,
   computeControlDemoDeflections,
   getCameraPreset,
+  getCameraPresetForAircraft,
   shortestAngleDelta,
   type CameraPresetId,
   type OrbitCameraState,
 } from './hangar-state.ts'
 
 export interface HangarSceneMetrics {
+  readonly aircraftId: AircraftCatalogId
   readonly aircraft: AircraftStats
   readonly sceneTriangles: number
   readonly sceneDrawCalls: number
@@ -24,7 +26,10 @@ export interface HangarSceneMetrics {
 
 export interface HangarSceneController {
   readonly canvas: HTMLCanvasElement
+  setAircraft(id: AircraftCatalogId): void
+  getAircraftId(): AircraftCatalogId
   setPreset(id: CameraPresetId, immediate?: boolean): void
+  setOrbit(orbit: Partial<OrbitCameraState>, immediate?: boolean): void
   orbitBy(deltaAzimuth: number, deltaElevation: number): void
   zoomBy(deltaDistance: number): void
   setDetailLevel(level: AircraftDetailLevel): void
@@ -108,20 +113,24 @@ function createSkyDomeTexture(): THREE.CanvasTexture | null {
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, width, height)
 
-  // Soft painterly cumulus puffs along upper horizon band
+  // Soft painterly cumulus puffs along upper horizon band (wrapped seamlessly across 360 deg seam)
   for (let i = 0; i < 18; i++) {
-    const cx = ((i * 89 + 23) % width)
+    const cx = (i * 89 + 23) % width
     const cy = height * (0.35 + ((i * 37) % 100) / 100 * 0.13)
     const rx = 28 + (i % 5) * 14
     const ry = 10 + (i % 4) * 5
-    const cloudGrad = ctx.createRadialGradient(cx, cy - ry * 0.2, 2, cx, cy, rx)
-    cloudGrad.addColorStop(0, 'rgba(255, 248, 232, 0.42)')
-    cloudGrad.addColorStop(0.6, 'rgba(242, 234, 214, 0.18)')
-    cloudGrad.addColorStop(1, 'rgba(242, 234, 214, 0)')
-    ctx.fillStyle = cloudGrad
-    ctx.beginPath()
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-    ctx.fill()
+    for (const offset of [-width, 0, width]) {
+      const px = cx + offset
+      if (px + rx < 0 || px - rx > width) continue
+      const cloudGrad = ctx.createRadialGradient(px, cy - ry * 0.2, 2, px, cy, rx)
+      cloudGrad.addColorStop(0, 'rgba(255, 248, 232, 0.42)')
+      cloudGrad.addColorStop(0.6, 'rgba(242, 234, 214, 0.18)')
+      cloudGrad.addColorStop(1, 'rgba(242, 234, 214, 0)')
+      ctx.fillStyle = cloudGrad
+      ctx.beginPath()
+      ctx.ellipse(px, cy, rx, ry, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas)
@@ -342,6 +351,7 @@ export function createHangarScene(container: HTMLElement): HangarSceneController
   aircraftMount.name = 'aircraft_mount'
   scene.add(aircraftMount)
 
+  let aircraftId: AircraftCatalogId = 'sopwith-camel-f1'
   let detailLevel: AircraftDetailLevel = 'high'
   let liveryIndex = 0
   let wireframe = false
@@ -357,13 +367,14 @@ export function createHangarScene(container: HTMLElement): HangarSceneController
       aircraft.dispose()
       aircraft = null
     }
+    const entry = getAircraftCatalogEntry(aircraftId)
     const presetMarkings =
-      SOPWITH_CAMEL_F1_SPEC.liveryPresets[liveryIndex] ?? SOPWITH_CAMEL_F1_SPEC.defaultMarkings
-    aircraft = createSopwithCamel({
+      entry.spec.liveryPresets[liveryIndex] ?? entry.spec.defaultMarkings
+    aircraft = entry.factory.create({
       detailLevel,
       markings: presetMarkings,
     })
-    // Orient parked Camel with quaternion (+X pitch nose-up so main wheels and tail skid touch y = 0)
+    // Orient parked aircraft with quaternion (+X pitch nose-up so main wheels and tail skid touch y = 0)
     aircraft.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), aircraft.spec.groundPitchRad)
     aircraft.root.position.set(0, aircraft.spec.groundRestHeight, 0)
     aircraft.setWireframe(wireframe)
@@ -372,13 +383,14 @@ export function createHangarScene(container: HTMLElement): HangarSceneController
       airspeedMps: propellerRunning ? 26 : 3.5,
     })
     aircraftMount.add(aircraft.root)
+    renderer.domElement.setAttribute('aria-label', `Interactive 3D ${entry.spec.name} aircraft viewer`)
     renderer.shadowMap.needsUpdate = true
   }
 
   mountAircraft()
 
   // Camera orbit state (current smoothly damped toward target)
-  const initialPreset = getCameraPreset('front-quarter')
+  const initialPreset = getCameraPresetForAircraft('front-quarter', aircraftId)
   let activePresetId: CameraPresetId = initialPreset.id
   let currentOrbit: OrbitCameraState = {
     azimuth: initialPreset.azimuth,
@@ -475,14 +487,43 @@ export function createHangarScene(container: HTMLElement): HangarSceneController
 
   return {
     canvas: renderer.domElement,
+    setAircraft(id: AircraftCatalogId) {
+      if (aircraftId === id) return
+      aircraftId = id
+      liveryIndex = 0
+      mountAircraft()
+      if (activePresetId === 'cockpit') {
+        this.setPreset('cockpit', false)
+      }
+    },
+    getAircraftId() {
+      return aircraftId
+    },
     setPreset(id: CameraPresetId, immediate = false) {
       activePresetId = id
-      const preset = getCameraPreset(id)
+      const preset = getCameraPresetForAircraft(id, aircraftId)
       targetOrbit = clampOrbitState({
         azimuth: preset.azimuth,
         elevation: preset.elevation,
         distance: preset.distance,
         target: [...preset.target],
+      })
+      if (immediate) {
+        currentOrbit = {
+          azimuth: targetOrbit.azimuth,
+          elevation: targetOrbit.elevation,
+          distance: targetOrbit.distance,
+          target: [...targetOrbit.target],
+        }
+        syncCameraTransform()
+      }
+    },
+    setOrbit(orbit: Partial<OrbitCameraState>, immediate = false) {
+      targetOrbit = clampOrbitState({
+        azimuth: orbit.azimuth ?? targetOrbit.azimuth,
+        elevation: orbit.elevation ?? targetOrbit.elevation,
+        distance: orbit.distance ?? targetOrbit.distance,
+        target: orbit.target ? [...orbit.target] : [...targetOrbit.target],
       })
       if (immediate) {
         currentOrbit = {
@@ -513,7 +554,8 @@ export function createHangarScene(container: HTMLElement): HangarSceneController
       mountAircraft()
     },
     setLiveryIndex(index: number) {
-      const count = SOPWITH_CAMEL_F1_SPEC.liveryPresets.length
+      const entry = getAircraftCatalogEntry(aircraftId)
+      const count = entry.spec.liveryPresets.length
       const normalized = ((index % count) + count) % count
       if (liveryIndex === normalized) return
       liveryIndex = normalized
@@ -537,6 +579,7 @@ export function createHangarScene(container: HTMLElement): HangarSceneController
     getMetrics(): HangarSceneMetrics {
       const aircraftStats = aircraft!.getStats()
       return {
+        aircraftId,
         aircraft: aircraftStats,
         sceneTriangles: renderer.info.render.triangles,
         sceneDrawCalls: renderer.info.render.calls,

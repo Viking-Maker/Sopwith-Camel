@@ -22,3 +22,20 @@ export {
 } from './sopwith-camel.spec-data.ts'
 
 export { createSopwithCamel, sopwithCamelFactory } from './sopwith-camel.ts'
+
+export {
+  FOKKER_DRI_SPEC,
+  FOKKER_LIVERY_JASTA11_152,
+  FOKKER_LIVERY_JASTA19_545,
+  FOKKER_LIVERY_RICHTHOFEN_425,
+} from './fokker-dri.spec-data.ts'
+
+export { createFokkerDrI, fokkerDrIFactory } from './fokker-dri.ts'
+
+export {
+  AIRCRAFT_CATALOG,
+  cycleAircraftCatalogId,
+  getAircraftCatalogEntry,
+  type AircraftCatalogEntry,
+  type AircraftCatalogId,
+} from './catalog.ts'

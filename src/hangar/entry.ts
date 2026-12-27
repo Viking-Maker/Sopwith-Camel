@@ -1,4 +1,10 @@
-import { SOPWITH_CAMEL_F1_SPEC, type AircraftDetailLevel } from '../aircraft/index.ts'
+import {
+  AIRCRAFT_CATALOG,
+  cycleAircraftCatalogId,
+  getAircraftCatalogEntry,
+  type AircraftCatalogId,
+  type AircraftDetailLevel,
+} from '../aircraft/index.ts'
 import { createScreenMusicController } from '../audio/tracks.ts'
 import { createPadNavigation } from '../diagnostics/gamepad-nav.ts'
 import { pollController } from '../diagnostics/live/devices.ts'
@@ -9,10 +15,13 @@ import {
   createInitialHangarState,
   cycleCameraPreset,
   type CameraPresetId,
+  type OrbitCameraState,
 } from './hangar-state.ts'
 
 interface HangarDebugHandle {
+  setAircraft(id: AircraftCatalogId): void
   setPreset(id: CameraPresetId, immediate?: boolean): void
+  setOrbit(orbit: Partial<OrbitCameraState>, immediate?: boolean): void
   setDetailLevel(level: AircraftDetailLevel): void
   setLiveryIndex(index: number): void
   setPropellerRunning(running: boolean): void
@@ -75,13 +84,19 @@ function mountHangar(): void {
   topbar.className = 'hangar-topbar'
   hud.appendChild(topbar)
 
+  const initialEntry = getAircraftCatalogEntry(state.aircraftId)
+
   const titleWrap = document.createElement('div')
   titleWrap.className = 'hangar-topbar-left'
   titleWrap.innerHTML = `
     <div class="hangar-title-card">
-      <p class="hangar-kicker">Airfield Inspection Hangar</p>
-      <h1>${SOPWITH_CAMEL_F1_SPEC.name} ${SOPWITH_CAMEL_F1_SPEC.variant}</h1>
-      <p class="hangar-subtitle" id="hangar-livery-label">${SOPWITH_CAMEL_F1_SPEC.defaultMarkings.label} · ${SOPWITH_CAMEL_F1_SPEC.dimensions.wingspan.value} m span · ${SOPWITH_CAMEL_F1_SPEC.dimensions.length.value} m length</p>
+      <div class="hangar-kicker-row">
+        <p class="hangar-kicker" id="hangar-nationality">${initialEntry.nationality}</p>
+        <span class="hangar-badge" id="hangar-status-badge">Player Flight Aircraft</span>
+      </div>
+      <h1 id="hangar-aircraft-title">${initialEntry.spec.name} ${initialEntry.spec.variant}</h1>
+      <p class="hangar-subtitle" id="hangar-livery-label">${initialEntry.spec.role} · ${initialEntry.spec.defaultMarkings.label}</p>
+      <dl class="hangar-specs" id="hangar-specs-list" aria-label="Aircraft specifications"></dl>
     </div>
   `
   topbar.appendChild(titleWrap)
@@ -148,6 +163,25 @@ function mountHangar(): void {
   dock.className = 'hangar-dock'
   dock.setAttribute('aria-label', 'Aircraft inspection controls')
   hud.appendChild(dock)
+
+  // Row 0: Aircraft inspection selector (Sopwith Camel vs Fokker Dr.I)
+  const aircraftRow = document.createElement('div')
+  aircraftRow.className = 'hangar-row'
+  aircraftRow.setAttribute('role', 'group')
+  aircraftRow.setAttribute('aria-label', 'Select aircraft to inspect')
+  aircraftRow.innerHTML = '<span class="row-label">Aircraft</span>'
+  const aircraftButtons = new Map<AircraftCatalogId, HTMLButtonElement>()
+  for (const entry of AIRCRAFT_CATALOG) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'hangar-btn hangar-btn-aircraft'
+    btn.dataset.aircraft = entry.id
+    btn.textContent = entry.shortLabel
+    btn.addEventListener('click', () => setAircraft(entry.id))
+    aircraftRow.appendChild(btn)
+    aircraftButtons.set(entry.id, btn)
+  }
+  dock.appendChild(aircraftRow)
 
   // Row 1: Camera view presets
   const viewsRow = document.createElement('div')
@@ -249,18 +283,23 @@ function mountHangar(): void {
   const hints = document.createElement('div')
   hints.className = 'hangar-hints'
   hints.innerHTML = `
-    <span>Mouse/Touch: Drag to orbit · Scroll/Pinch to zoom</span>
+    <span>Mouse/Touch: Drag to orbit · Scroll/Pinch to zoom · [ / ] switch aircraft</span>
     <span>Xbox Pad: Left Stick orbit · Triggers/Right Stick zoom · LB/RB views · D-Pad + A controls · X prop · Y demo · B reset</span>
   `
   dock.appendChild(hints)
 
+  const nationalityEl = titleWrap.querySelector<HTMLElement>('#hangar-nationality')!
+  const statusBadgeEl = titleWrap.querySelector<HTMLElement>('#hangar-status-badge')!
+  const aircraftTitleEl = titleWrap.querySelector<HTMLElement>('#hangar-aircraft-title')!
   const liveryLabelEl = titleWrap.querySelector<HTMLElement>('#hangar-livery-label')!
+  const specsListEl = titleWrap.querySelector<HTMLElement>('#hangar-specs-list')!
   const statLodEl = statsEl.querySelector<HTMLElement>('[data-stat="lod"]')!
   const statTrisEl = statsEl.querySelector<HTMLElement>('[data-stat="tris"]')!
   const statCallsEl = statsEl.querySelector<HTMLElement>('[data-stat="calls"]')!
   const statMemEl = statsEl.querySelector<HTMLElement>('[data-stat="mem"]')!
 
   const focusables: HTMLElement[] = [
+    ...Array.from(aircraftButtons.values()),
     ...Array.from(presetButtons.values()),
     propBtn,
     demoBtn,
@@ -276,7 +315,12 @@ function mountHangar(): void {
     hudToggleBtn,
   ]
 
+  let lastRenderedSpecsAircraft: AircraftCatalogId | null = null
+
   function syncUi(): void {
+    for (const [id, btn] of aircraftButtons) {
+      btn.setAttribute('aria-pressed', String(state.aircraftId === id))
+    }
     for (const [id, btn] of presetButtons) {
       btn.setAttribute('aria-pressed', String(state.preset === id))
     }
@@ -289,9 +333,23 @@ function mountHangar(): void {
     hud.classList.toggle('is-hidden', !state.hudVisible)
     hudToggleBtn.textContent = state.hudVisible ? 'Hide HUD' : 'Show HUD'
 
-    const preset =
-      SOPWITH_CAMEL_F1_SPEC.liveryPresets[state.liveryIndex] ?? SOPWITH_CAMEL_F1_SPEC.defaultMarkings
-    liveryLabelEl.textContent = `${preset.label} · ${SOPWITH_CAMEL_F1_SPEC.dimensions.wingspan.value} m span · ${SOPWITH_CAMEL_F1_SPEC.dimensions.length.value} m length`
+    const entry = getAircraftCatalogEntry(state.aircraftId)
+    const preset = entry.spec.liveryPresets[state.liveryIndex] ?? entry.spec.defaultMarkings
+    nationalityEl.textContent = `${entry.nationality} · ${entry.serviceLabel}`
+    statusBadgeEl.textContent = entry.inspectionOnly ? 'Inspection Only' : 'Player Flight Aircraft'
+    statusBadgeEl.dataset.faction = entry.spec.faction
+    aircraftTitleEl.textContent = `${entry.spec.name} ${entry.spec.variant}`
+    liveryLabelEl.textContent = `${entry.spec.role} · ${preset.label}`
+
+    if (lastRenderedSpecsAircraft !== entry.id) {
+      lastRenderedSpecsAircraft = entry.id
+      specsListEl.innerHTML = entry.summarySpecs
+        .map(
+          item =>
+            `<div class="spec-item"><dt>${item.label}</dt><dd>${item.value}</dd></div>`,
+        )
+        .join('')
+    }
   }
 
   function refreshStats(): void {
@@ -300,6 +358,15 @@ function mountHangar(): void {
     statTrisEl.textContent = m.aircraft.triangles.toLocaleString()
     statCallsEl.textContent = `${m.aircraft.estimatedDrawCalls} (${m.sceneDrawCalls} total)`
     statMemEl.textContent = formatMemoryMb(m.aircraft.estimatedTotalBytes)
+  }
+
+  function setAircraft(id: AircraftCatalogId): void {
+    if (state.aircraftId === id) return
+    state.aircraftId = id
+    state.liveryIndex = 0
+    sceneCtrl.setAircraft(id)
+    syncUi()
+    refreshStats()
   }
 
   function applyPreset(id: CameraPresetId, immediate = false): void {
@@ -316,7 +383,8 @@ function mountHangar(): void {
   }
 
   function setLivery(index: number): void {
-    const count = SOPWITH_CAMEL_F1_SPEC.liveryPresets.length
+    const entry = getAircraftCatalogEntry(state.aircraftId)
+    const count = entry.spec.liveryPresets.length
     state.liveryIndex = ((index % count) + count) % count
     sceneCtrl.setLiveryIndex(state.liveryIndex)
     syncUi()
@@ -413,6 +481,8 @@ function mountHangar(): void {
     else if (key === 'c') setControlDemo(!state.controlDemo)
     else if (key === 'f') setWireframe(!state.wireframe)
     else if (key === 'l') setDetailLevel(state.detailLevel === 'high' ? 'low' : 'high')
+    else if (key === '[') setAircraft(cycleAircraftCatalogId(state.aircraftId, -1))
+    else if (key === ']') setAircraft(cycleAircraftCatalogId(state.aircraftId, 1))
     else if (key === 'r') applyPreset('front-quarter')
     else if (key === 'h') setHudVisible(!state.hudVisible)
     else if (key === 'm') {
@@ -432,12 +502,13 @@ function mountHangar(): void {
     }
   })
 
-  // Xbox controller support: sticks for orbit/zoom, LB/RB for views, D-pad/A for HUD, X/Y/B shortcuts
+  // Xbox controller support: sticks for orbit/zoom, LB/RB for views, D-pad/A for HUD, X/Y/B/View shortcuts
   const padNav = createPadNavigation()
   let prevX = false
   let prevY = false
   let prevLb = false
   let prevRb = false
+  let prevView = false
   let prevStart = false
 
   function moveFocus(step: number): void {
@@ -472,18 +543,21 @@ function mountHangar(): void {
     const yBtn = held(3)
     const lbBtn = held(4)
     const rbBtn = held(5)
+    const viewBtn = held(8)
     const startBtn = held(9)
 
     if (xBtn && !prevX) setPropeller(!state.propellerRunning)
     if (yBtn && !prevY) setControlDemo(!state.controlDemo)
     if (lbBtn && !prevLb) applyPreset(cycleCameraPreset(state.preset, -1).id)
     if (rbBtn && !prevRb) applyPreset(cycleCameraPreset(state.preset, 1).id)
+    if (viewBtn && !prevView) setAircraft(cycleAircraftCatalogId(state.aircraftId, 1))
     if (startBtn && !prevStart) setHudVisible(!state.hudVisible)
 
     prevX = xBtn
     prevY = yBtn
     prevLb = lbBtn
     prevRb = rbBtn
+    prevView = viewBtn
     prevStart = startBtn
 
     // Restrict padNav directional sampling to D-pad only (sticks control 3D orbit/zoom!)
@@ -505,10 +579,19 @@ function mountHangar(): void {
 
   // Expose deterministic test/inspection hook for automated Playwright screenshots
   window.__HANGAR__ = {
+    setAircraft: id => {
+      setAircraft(id)
+      sceneCtrl.renderFrame(1 / 60)
+      refreshStats()
+    },
     setPreset: (id, immediate = true) => {
       applyPreset(id, immediate)
       sceneCtrl.renderFrame(1 / 60)
       refreshStats()
+    },
+    setOrbit: (orbit, immediate = true) => {
+      sceneCtrl.setOrbit(orbit, immediate)
+      sceneCtrl.renderFrame(1 / 60)
     },
     setDetailLevel: level => {
       setDetailLevel(level)
