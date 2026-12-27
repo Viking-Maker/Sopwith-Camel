@@ -1,17 +1,27 @@
-# Cloudflare Pages
+# Cloudflare Workers deployment
 
-C04 builds a static site. No worker, database, runtime secrets or API token are needed. The workspace has no authenticated Cloudflare account. An existing Pages project could not be confirmed. Check the account before creating anything.
+The target is the existing **sopwith-camel** Worker at [sopwith-camel.jgust74.workers.dev](https://sopwith-camel.jgust74.workers.dev/). It serves the Vite client as static assets. The game needs no server code, database or runtime secrets for diagnostics. This guide supersedes earlier Pages planning notes.
 
-## Connect or verify the project
+## Build and publish
 
-1. Sign in to the Cloudflare dashboard and select the account that owns the site. Open **Workers & Pages**. Search existing Pages projects and check **Settings → Builds & deployments** for a Git connection to **Viking-Maker/Sopwith-Camel**. Reuse that project if present. If it belongs to another account or uses Direct Upload, confirm ownership and deployment method before creating a duplicate.
-2. Only if absent, choose **Create application → Pages → Connect to Git** (also shown as **Import an existing Git repository**). Choose GitHub, authorize Cloudflare Pages for just this repository, select **Viking-Maker/Sopwith-Camel** and click **Begin setup**. Choose an available project name such as **sopwith-camel**.
-3. Under **Set up builds and deployments**, set production branch to **main**, framework preset to **None**, build command to **npm run build**, output directory to **dist** and root to the repository root (leave blank). Use the Node version in `.nvmrc` for previews and production. If necessary set **Settings → Variables and Secrets → NODE_VERSION** to that version. Keep automatic dependency installation enabled. Pages supplies the commit SHA.
-4. For a new project, choose **Save and Deploy**. The initial main build may fail because main currently has no app or package.json. Keep main as production. Do not merge development code to unblock it. For an existing project, check the same build settings under **Settings → Builds & deployments → Build configurations**.
-5. Under **Settings → Builds & deployments → Branch control**, keep production on **main**. Set preview deployments to **Custom branches**. Include **develop** and **codex/diagnostics-integration** to preview C04 before merge. Preserve any other authorized preview branches. Save the settings.
-6. A push to an enabled branch triggers a preview. Under **Deployments**, filter for **Preview**, choose the matching branch and commit, and retry an existing build if necessary. If there is no build for an already-pushed branch, trigger it with the next push or create a **Deploy hook** for that branch in **Settings → Builds & deployments**, invoke it privately and delete it after use. Treat the hook URL as a secret.
-7. Open **View deployment** for the successful preview. Copy its actual HTTPS URL and append `/diagnostics/`. Verify the build plate matches the intended short SHA. Record the verified link in [progress](PROGRESS.md). Check preview access policies on the target devices before sharing. No Pages URL has been verified yet.
+Use the repository root, Node from .nvmrc and the reviewed commit. The initial diagnostics candidate is on develop. The original main branch contains design documents only. Check branch contents before changing a production build trigger.
 
-## Smoke test
+| Step | Command |
+| --- | --- |
+| Install from lockfile | `npm ci` |
+| Build site | `npm run build` |
+| Validate static Worker without publishing | `npm run check:worker` |
+| Publish built assets with authorized Cloudflare credentials | `npm run deploy:worker` |
 
-Open the preview root and select **Open diagnostics**. Confirm live readings, test audio after a tap, start the benchmark, check fullscreen, export JSON, restart and return home. Check `/diagnostics/?fixture=missingWebGL` for the simulated badge and fallback. Follow [physical device checks](TESTING.md) for each target. Use **Deployments** to inspect failures and retry the affected preview. Never promote a preview to production during C04.
+The last two commands pin the Cloudflare CLI. They use the existing dist directory, including the root and diagnostics entry points. Never upload the repository root. The deployment enables the workers.dev route. Inspect the destination, current deployment, bindings and routes before replacing a Worker. Avoid forced updates.
+
+## Cloud build settings
+
+In the existing Worker's build settings, verify the Git provider, Viking-Maker/Sopwith-Camel, root directory and target branch. Build with `npm run build` and deploy with `npm run deploy:worker`. Keep feature branches off the live URL. Use the existing account's build integration or a manual deployment from the reviewed commit. Choose one publisher to avoid competing deployments. Store credentials only in the deployment service.
+
+## Verification and rollback
+
+1. Record the previous deployment ID and active route state. Verify that GitHub checks passed for the chosen revision.
+2. Open the [home screen](https://sopwith-camel.jgust74.workers.dev/) and [live diagnostics](https://sopwith-camel.jgust74.workers.dev/diagnostics/). Check the build ID against the intended revision. Confirm referenced JS and CSS load.
+3. Test audio, benchmark, report freeze and resume, export, restart and home. The [simulated fallback](https://sopwith-camel.jgust74.workers.dev/diagnostics/?fixture=missingWebGL) must identify itself as simulated.
+4. Complete [device testing](TESTING.md). If a deployment breaks the site, roll back to the recorded working version through the Worker deployment history and recheck both paths.

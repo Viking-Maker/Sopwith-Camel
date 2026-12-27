@@ -19,6 +19,6 @@ Chase a rival through the clouds, nurse a damaged fighter home and land to take 
 
 [Codex and shared guidance](AGENTS.md) · [Antigravity guidance](GEMINI.md)
 
-See [Cloudflare Pages deployment](docs/DEPLOYMENT.md) and [diagnostics modes](docs/DIAGNOSTICS.md).
+See [Cloudflare Workers deployment](docs/DEPLOYMENT.md) and [diagnostics modes](docs/DIAGNOSTICS.md).
 
 Use Node from `.nvmrc`, run `npm ci`, then `npm run dev`. To inspect the production output, run `npm run build` followed by `npm run preview`. The screen displays the package version, short commit ID (or local for archives), and Three.js revision. No runtime services or credentials are required. See [automated checks](docs/TESTING.md) for browser setup.
