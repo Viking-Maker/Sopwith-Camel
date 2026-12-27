@@ -34,6 +34,7 @@ export interface PracticeTargetState {
 }
 
 export interface QueuedShotEvent {
+  readonly shooterId?: string
   readonly projectileId: number
   readonly gun: 'left' | 'right'
   readonly tracer: boolean
@@ -42,6 +43,7 @@ export interface QueuedShotEvent {
 }
 
 export interface QueuedImpactEvent {
+  readonly shooterId?: string
   readonly projectileId: number
   readonly gun: 'left' | 'right'
   readonly tracer: boolean
@@ -227,7 +229,13 @@ export class GunnerySession {
   }
 
   /** Advance one authoritative 60 Hz simulation step right after `Flight.tick`. */
-  stepFromFlight(flight: Flight, trigger: boolean, terrain: Terrain = surface): void {
+  stepFromFlight(
+    flight: Flight,
+    trigger: boolean,
+    terrain: Terrain = surface,
+    extraTargets?: readonly Target[],
+    onExternalHit?: (impact: Impact) => void,
+  ): void {
     this.elapsedSeconds += STEP_SECONDS
     this.hitConfirmTimer = Math.max(0, this.hitConfirmTimer - STEP_SECONDS)
     this.killConfirmTimer = Math.max(0, this.killConfirmTimer - STEP_SECONDS)
@@ -253,6 +261,10 @@ export class GunnerySession {
     const effectiveTrigger = trigger && flight.mode === 'flying'
     this.lastTrigger = effectiveTrigger
 
+    const targets = extraTargets && extraTargets.length > 0
+      ? [...this.activeSphereTargets, ...extraTargets]
+      : this.activeSphereTargets
+
     this.combat.step(
       {
         position: pose.position,
@@ -261,7 +273,7 @@ export class GunnerySession {
         muzzles: this.muzzles,
         trigger: effectiveTrigger,
       },
-      this.activeSphereTargets,
+      targets,
       terrain,
     )
 
@@ -270,13 +282,18 @@ export class GunnerySession {
     }
     this.wasOverheated = this.combat.overheated
 
-    this.consumeTickEvents(this.combat.shots, this.combat.impacts)
+    this.consumeTickEvents(this.combat.shots, this.combat.impacts, onExternalHit)
   }
 
-  private consumeTickEvents(shots: readonly Shot[], impacts: readonly Impact[]): void {
+  private consumeTickEvents(
+    shots: readonly Shot[],
+    impacts: readonly Impact[],
+    onExternalHit?: (impact: Impact) => void,
+  ): void {
     for (const shot of shots) {
       this.shotsFiredCount += 1
       this.queuedShots.push({
+        shooterId: this.combat.shooterId,
         projectileId: shot.projectileId,
         gun: shot.gun,
         tracer: shot.tracer,
@@ -302,10 +319,16 @@ export class GunnerySession {
             this.killConfirmTimer = 0.48
             targetsChanged = true
           }
+        } else if (!target) {
+          // External moving target (e.g., Fokker Dr.I in First Contact)
+          this.hitsLandedCount += 1
+          this.hitConfirmTimer = 0.24
+          onExternalHit?.(impact)
         }
       }
 
       this.queuedImpacts.push({
+        shooterId: this.combat.shooterId,
         projectileId: impact.projectileId,
         gun: impact.gun,
         tracer: impact.tracer,

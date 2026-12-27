@@ -7,9 +7,11 @@ import { Flight } from './simulation'
 import { readControls } from './input'
 import { createView } from './view'
 import { GunnerySession } from './gunnery'
+import { FirstContactEncounter } from './encounter'
+import type { Difficulty } from '../ai'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import type { WorldQualityPreset } from '../world'
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 
 const element = (id: string) => document.getElementById(id)!
 const input = (id: string) => element(id) as HTMLInputElement
@@ -23,10 +25,17 @@ const music = new Music(new URL('../../Wings Over France.mp3', import.meta.url).
   element('message').textContent = 'Music unavailable. Enable it again in pause settings.'
 })
 
+function parseDifficulty(raw: string | null): Difficulty {
+  if (raw === 'Regular' || raw === 'Veteran' || raw === 'Recruit') return raw
+  return 'Recruit'
+}
+
 function start() {
   const params = new URLSearchParams(location.search)
   const startMode = params.get('start') === 'ground' ? 'ground' : 'air'
-  const initialPractice = params.get('practice') === '1' || params.get('practice') === 'true'
+  const initialEncounter = params.get('encounter') === '1' || params.get('encounter') === 'true'
+  const initialPractice = !initialEncounter && (params.get('practice') === '1' || params.get('practice') === 'true')
+  const initialDifficulty = parseDifficulty(params.get('difficulty'))
 
   const view = createView(canvas)
   const game = new Flight(view.gear, startMode)
@@ -34,15 +43,31 @@ function start() {
     muzzles: view.muzzles,
     practiceEnabled: initialPractice,
   })
+  view.setEnemyEnabled(initialEncounter)
+  const encounter = new FirstContactEncounter({
+    enabled: initialEncounter,
+    difficulty: initialDifficulty,
+    muzzles: view.enemyMuzzles ?? undefined,
+    playerSpawn: game.state,
+  })
   view.attachPracticeRange(gunnery.practiceTargets)
   // Keep the flight soundtrack behind the guns at every master volume.
   const musicLevel = 0.4
   const gunAudio = createGunAudio(input('volume').valueAsNumber)
   music.setVolume(input('volume').valueAsNumber * musicLevel)
 
+  input('encounter').checked = initialEncounter
   input('practice').checked = initialPractice
-  element('modeSubtitle').textContent = initialPractice ? 'Target Practice' : 'Free Flight'
+  const difficultySelect = element('difficulty') as HTMLSelectElement
+  difficultySelect.value = initialDifficulty
+  element('modeSubtitle').textContent = initialEncounter
+    ? 'First Contact'
+    : initialPractice
+      ? 'Target Practice'
+      : 'Free Flight'
   element('practiceHud').hidden = !initialPractice
+  element('encounterHud').hidden = !initialEncounter
+  element('focusBtn').hidden = !initialEncounter
 
   const touchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#touch [data-key]'))
   for (const button of touchButtons) {
@@ -113,11 +138,31 @@ function start() {
     lastHud = -Infinity
   }
 
+  function syncModeLabels() {
+    element('modeSubtitle').textContent = encounter.active
+      ? 'First Contact'
+      : gunnery.practiceEnabled
+        ? 'Target Practice'
+        : 'Free Flight'
+    element('practiceHud').hidden = !gunnery.practiceEnabled
+    element('encounterHud').hidden = !encounter.active
+    element('focusBtn').hidden = !encounter.active
+    if (!gunnery.practiceEnabled) element('practiceComplete').hidden = true
+    if (!encounter.active) {
+      element('enemyMarker').hidden = true
+      element('enemyOffscreen').hidden = true
+      element('leadPip').hidden = true
+      element('incomingDir').hidden = true
+      element('hitVignette').style.opacity = '0'
+    }
+  }
+
   function fly(restart = false) {
     gunAudio.unlock()
     if (restart || game.mode === 'crashed') {
       game.restart()
       gunnery.reset()
+      encounter.reset(game.state)
       view.reset()
     }
     game.fly()
@@ -140,15 +185,36 @@ function start() {
   quality.onchange = () => {
     view.quality(quality.value.toLowerCase() as WorldQualityPreset)
     gunnery.setMuzzles(view.muzzles)
+    if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
     last = performance.now()
   }
   distance.onchange = () => { view.chase.distance = distance.selectedIndex }
+  input('encounter').onchange = () => {
+    const enabled = input('encounter').checked
+    if (enabled && input('practice').checked) {
+      input('practice').checked = false
+      gunnery.setPracticeEnabled(false)
+    }
+    view.setEnemyEnabled(enabled)
+    if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
+    encounter.setEnabled(enabled, game.state)
+    syncModeLabels()
+    view.markDirty()
+    lastHud = -Infinity
+  }
+  difficultySelect.onchange = () => {
+    encounter.setDifficulty(parseDifficulty(difficultySelect.value))
+    lastHud = -Infinity
+  }
   input('practice').onchange = () => {
     const enabled = input('practice').checked
+    if (enabled && input('encounter').checked) {
+      input('encounter').checked = false
+      view.setEnemyEnabled(false)
+      encounter.setEnabled(false, game.state)
+    }
     gunnery.setPracticeEnabled(enabled)
-    element('modeSubtitle').textContent = enabled ? 'Target Practice' : 'Free Flight'
-    element('practiceHud').hidden = !enabled
-    if (!enabled) element('practiceComplete').hidden = true
+    syncModeLabels()
     view.markDirty()
     lastHud = -Infinity
   }
@@ -244,6 +310,60 @@ function start() {
     }
     const g = gunnery.getHudSnapshot()
     reticle.dataset.overheat = g.overheated ? 'true' : 'false'
+
+    const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+    const marker = element('enemyMarker')
+    const offscreen = element('enemyOffscreen')
+    const leadPip = element('leadPip')
+    const incomingDir = element('incomingDir')
+    const hitVignette = element('hitVignette')
+
+    if (eHud && game.mode !== 'crashed') {
+      const proj = view.combatProjection
+      const distText = `${Math.round(eHud.distanceMeters)}m`
+      if (proj.enemy.visible && proj.enemy.onScreen) {
+        marker.hidden = false
+        offscreen.hidden = true
+        marker.style.left = `${proj.enemy.x.toFixed(2)}%`
+        marker.style.top = `${proj.enemy.y.toFixed(2)}%`
+        element('enemyTagDist').textContent = distText
+      } else if (proj.enemy.visible) {
+        marker.hidden = true
+        offscreen.hidden = false
+        offscreen.style.left = `${proj.enemy.x.toFixed(2)}%`
+        offscreen.style.top = `${proj.enemy.y.toFixed(2)}%`
+        const arrow = offscreen.querySelector<HTMLElement>('.arrow')!
+        arrow.style.transform = `rotate(${proj.enemy.angleDeg.toFixed(1)}deg)`
+        element('enemyOffscreenDist').textContent = distText
+      } else {
+        marker.hidden = true
+        offscreen.hidden = true
+      }
+
+      if (proj.lead.visible && proj.lead.onScreen) {
+        leadPip.hidden = false
+        leadPip.style.left = `${proj.lead.x.toFixed(2)}%`
+        leadPip.style.top = `${proj.lead.y.toFixed(2)}%`
+      } else {
+        leadPip.hidden = true
+      }
+
+      hitVignette.style.opacity = eHud.incomingHitFlash > 0.01
+        ? (eHud.incomingHitFlash * 0.85).toFixed(2)
+        : '0'
+      if (proj.incomingAngleDeg !== null && eHud.incomingHitFlash > 0.04) {
+        incomingDir.hidden = false
+        incomingDir.style.transform = `translate(-50%, -50%) rotate(${proj.incomingAngleDeg.toFixed(1)}deg)`
+      } else {
+        incomingDir.hidden = true
+      }
+    } else {
+      marker.hidden = true
+      offscreen.hidden = true
+      leadPip.hidden = true
+      incomingDir.hidden = true
+      hitVignette.style.opacity = '0'
+    }
   }
 
   function hud(now: number) {
@@ -280,11 +400,21 @@ function start() {
             ? 'Hot'
             : 'Ready'
 
-    // Practice target counter & completion banner (hidden in ordinary Free Flight)
-    element('modeSubtitle').textContent = g.practiceEnabled ? 'Target Practice' : 'Free Flight'
+    // Mode counters
+    element('modeSubtitle').textContent = encounter.active
+      ? 'First Contact'
+      : g.practiceEnabled
+        ? 'Target Practice'
+        : 'Free Flight'
     element('practiceHud').hidden = !g.practiceEnabled
     if (g.practiceEnabled) {
       element('targetsCount').textContent = `${g.targetsDestroyed} / ${g.targetsTotal}`
+    }
+    element('encounterHud').hidden = !encounter.active
+    if (encounter.active) {
+      const liveDist = encounter.enemyState.position.distanceTo(game.state.position)
+      element('enemyRange').textContent = `${Math.round(liveDist)} m`
+      element('combatHits').textContent = String(encounter.playerHitsOnEnemy)
     }
     element('practiceComplete').hidden = !(g.practiceComplete && game.mode === 'flying')
 
@@ -308,6 +438,21 @@ function start() {
     lastHud = now
   }
 
+  function stepSimulationTick(flight: Flight, tickControls: ReturnType<typeof readControls>) {
+    if (encounter.active) {
+      encounter.stepFromFlight(flight)
+      gunnery.stepFromFlight(
+        flight,
+        !!tickControls.fire,
+        undefined,
+        [encounter.currentEnemyTarget],
+        impact => encounter.recordPlayerHitOnEnemy(impact, flight.previous.position),
+      )
+    } else {
+      gunnery.stepFromFlight(flight, !!tickControls.fire)
+    }
+  }
+
   function processGunneryEvents() {
     const { shots, impacts, overheatJustTriggered } = gunnery.drainEvents()
     if (shots.length > 0 || impacts.length > 0) {
@@ -318,6 +463,21 @@ function start() {
       if (impact.targetId) gunAudio.playTargetHit(impact.destroyedTarget)
     }
     if (overheatJustTriggered) gunAudio.playOverheat()
+
+    if (encounter.active) {
+      const eEvents = encounter.drainEvents()
+      if (eEvents.shots.length > 0 || eEvents.impacts.length > 0) {
+        view.ingestGunEvents(eEvents.shots, eEvents.impacts)
+      }
+      const dist = encounter.lastSeparationMeters
+      for (const shot of eEvents.shots) gunAudio.playEnemyShot(shot.gun, shot.tracer, dist)
+      for (const impact of eEvents.impacts) {
+        if (impact.targetId === 'camel-1') gunAudio.playIncomingHit()
+      }
+      for (const nm of eEvents.nearMisses) {
+        gunAudio.playNearMiss(nm.distanceMeters)
+      }
+    }
   }
 
   function frame(now: number) {
@@ -353,16 +513,22 @@ function start() {
           distance.selectedIndex = view.chase.distance = (view.chase.distance + 1) % 3
         }
         game.advance(dt, { ...controls, boost: armed && controls.boost }, (flight, tickControls) => {
-          gunnery.stepFromFlight(flight, !!tickControls.fire)
+          stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
         })
         processGunneryEvents()
         if (game.mode !== 'flying') sync()
       }
     }
+    gunAudio.updateEnemyEngine(
+      encounter.lastSeparationMeters,
+      encounter.enemyState.speed,
+      encounter.active && game.mode === 'flying',
+    )
     previousPracticeRestart = practiceRestartPad
     previous = controls
     frames++
-    view.draw(game, controls, game.mode === 'flying' ? dt : 0, gunnery)
+    const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+    view.draw(game, controls, game.mode === 'flying' ? dt : 0, gunnery, true, encounter, eHud)
     updateReticle()
     if (now - lastHud >= 80) hud(now)
   }
@@ -372,6 +538,7 @@ function start() {
     getState() {
       const g = gunnery.getHudSnapshot()
       const data = game.telemetry
+      const e = encounter.active ? encounter.getHudSnapshot(game.state) : null
       return {
         mode: game.mode,
         grounded: game.grounded,
@@ -381,7 +548,10 @@ function start() {
         rollRate: game.state.rollRate,
         pitchRate: game.state.pitchRate,
         ...g,
-        activeProjectiles: gunnery.projectiles.length,
+        activeProjectiles: gunnery.projectiles.length + (encounter.active ? encounter.projectiles.length : 0),
+        encounterActive: encounter.active,
+        enemy: e,
+        combatProjection: view.combatProjection,
         targets: gunnery.practiceTargets.map(t => ({
           id: t.spec.id,
           name: t.spec.name,
@@ -406,19 +576,60 @@ function start() {
       view.snapCamera()
       return true
     },
-    stepTicks(ticks: number, trigger = false) {
+    poseEncounter(options: {
+      enemyOffset: { x: number; y: number; z: number }
+      enemyYaw?: number
+      enemyBank?: number
+      playerHeading?: number
+      focus?: boolean
+    }) {
+      if (!encounter.active) return false
+      const pPos = game.state.position
+      const nextEnemy = createFlightState(42)
+      nextEnemy.position.set(
+        pPos.x + options.enemyOffset.x,
+        pPos.y + options.enemyOffset.y,
+        pPos.z + options.enemyOffset.z,
+      )
+      nextEnemy.orientation.setFromAxisAngle(new Vector3(0, 1, 0), options.enemyYaw ?? 0)
+      if (options.enemyBank) {
+        nextEnemy.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), options.enemyBank)).normalize()
+      }
+      encounter.enemyState = encounter.enemyPrevious = nextEnemy
+      if (options.playerHeading !== undefined) {
+        const nextPlayer = createFlightState(game.state.speed || 40)
+        nextPlayer.position.copy(pPos)
+        nextPlayer.orientation.setFromAxisAngle(new Vector3(0, 1, 0), options.playerHeading)
+        game.state = game.previous = nextPlayer
+      }
+      if (options.focus) keys.add('KeyT')
+      else keys.delete('KeyT')
+      view.snapCamera()
+      const ctrl = {
+        roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
+        brake: false, focus: !!options.focus, fire: false, assist: false, boost: false,
+        rear: false, level: false, distance: false, pause: false,
+      }
+      const eHud = encounter.getHudSnapshot(game.state)
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      updateReticle()
+      hud(performance.now())
+      return true
+    },
+    stepTicks(ticks: number, trigger = false, focus = false) {
       if (game.mode !== 'flying') fly()
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
-        brake: false, fire: trigger, assist: false, boost: false,
+        brake: false, focus, fire: trigger, assist: false, boost: false,
         rear: false, level: false, distance: false, pause: false,
       }
       for (let i = 0; i < ticks; i++) {
         game.advance(STEP_SECONDS, ctrl, (flight, tickControls) => {
-          gunnery.stepFromFlight(flight, !!tickControls.fire)
+          stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
         })
         processGunneryEvents()
-        view.draw(game, ctrl, STEP_SECONDS, gunnery, i === ticks - 1)
+        const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+        view.draw(game, ctrl, STEP_SECONDS, gunnery, i === ticks - 1, encounter, eHud)
       }
       updateReticle()
       hud(performance.now())

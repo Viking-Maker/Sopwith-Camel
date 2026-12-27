@@ -10,6 +10,7 @@
 | Free look | Right stick | WASD |
 | Less / more throttle | LB / RB | Q / E |
 | Wheel brakes (on ground) | LT | Shift |
+| Focus enemy camera (airborne, First Contact) | Hold LT | Hold Shift or T |
 | Fire machine guns | Hold RT (button 7) | Hold F |
 | Boost while held, up to 3 seconds | A after release | Space |
 | Toggle leveling | Left stick click | L |

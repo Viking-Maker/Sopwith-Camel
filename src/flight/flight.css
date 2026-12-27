@@ -92,9 +92,47 @@ a { text-align: center }
 #touch { display: none }
 @media (any-pointer: coarse) {
   #touch:not([hidden]) { position: absolute; right: 4vw; top: 48%; transform: translateY(-50%); display: flex; align-items: center; gap: 12px; pointer-events: none }
+  #touch .touch-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none }
   #touch .touch-stack { display: grid; gap: 4px; pointer-events: none }
   #touch button { min-height: 42px; touch-action: none; padding: .4em; font-size: 12px; pointer-events: auto }
   #touch button:active, #touch button.pressed { color: var(--gold); background: #284739 }
   #touch #fire { width: 64px; height: 64px; min-height: 64px; border-radius: 50%; padding: 0; font: 800 13px system-ui,sans-serif; letter-spacing: .08em; color: #fff8e6; background: #8c291ec8; border: 2px solid #ffdb8ccf; box-shadow: 0 3px 12px #0006; display: grid; place-items: center }
   #touch #fire:active, #touch #fire.pressed { background: #c43a2ae6; border-color: #fff6d2; color: #fff; transform: scale(.96) }
+  #touch #focusBtn { width: 54px; height: 54px; min-height: 54px; border-radius: 50%; padding: 0; font: 800 10px system-ui,sans-serif; letter-spacing: .06em; color: #ffebc0; background: #1e312ec8; border: 1.5px solid #ffdb8cbb; box-shadow: 0 3px 10px #0005; display: grid; place-items: center }
+  #touch #focusBtn[hidden] { display: none }
+  #touch #focusBtn:active, #touch #focusBtn.pressed { background: #36594ce6; border-color: #fff6d2; color: #fff }
+}
+
+/* First Contact Combat HUD — restrained WWI brass, parchment & weathered crimson */
+#hitVignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at center, transparent 54%, rgba(168, 42, 28, 0.56) 100%); transition: opacity .08s ease-out; z-index: 2 }
+#encounterHud { padding: .42em .78em; gap: .68em; font-size: .88em; border-top-color: #c25542 }
+#encounterHud[hidden] { display: none }
+#encounterHud b { font-size: 1.24em; line-height: 1.15 }
+.enemy-cross { width: 1.15em; height: 1.15em; flex-shrink: 0; border-radius: 50%; border: 1.5px solid #f0dfc0cc; background: #8f2d22; position: relative; box-shadow: 0 1px 4px #0006 }
+.enemy-cross::before, .enemy-cross::after { content: ''; position: absolute; background: #f3ead3 }
+.enemy-cross::before { left: 50%; top: 18%; bottom: 18%; width: 2.5px; transform: translateX(-50%) }
+.enemy-cross::after { top: 50%; left: 18%; right: 18%; height: 2.5px; transform: translateY(-50%) }
+
+#enemyMarker { position: absolute; pointer-events: none; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 1 }
+#enemyMarker[hidden] { display: none }
+#enemyMarker .diamond { width: 22px; height: 22px; border: 1.8px solid #d94c38e0; transform: rotate(45deg); box-shadow: 0 0 0 1px #101614aa }
+#enemyMarker .enemy-tag { font: 700 11px system-ui,sans-serif; letter-spacing: .06em; color: #fff6df; text-shadow: 0 1px 3px #000, 0 0 5px #000; white-space: nowrap; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%) }
+#enemyMarker .enemy-tag b { color: #ffcf96; font-weight: 700 }
+
+#enemyOffscreen { position: absolute; pointer-events: none; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 1 }
+#enemyOffscreen[hidden] { display: none }
+#enemyOffscreen .arrow { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 14px solid #d94c38ee; filter: drop-shadow(0 1px 3px #000c); transform-origin: 50% 60% }
+#enemyOffscreen span { font: 700 11px system-ui,sans-serif; color: #fff2dc; text-shadow: 0 1px 3px #000, 0 0 5px #000 }
+
+#leadPip { position: absolute; pointer-events: none; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; border: 1.8px solid #ffdb8ce8; box-shadow: 0 0 0 1.2px #101614aa; z-index: 1 }
+#leadPip[hidden] { display: none }
+#leadPip::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); border-radius: 50%; background: #ffdb8c; box-shadow: 0 0 2px #000 }
+
+#incomingDir { position: absolute; left: 50%; top: 50%; width: 180px; height: 180px; transform: translate(-50%, -50%); pointer-events: none; z-index: 2 }
+#incomingDir[hidden] { display: none }
+#incomingDir .wedge { position: absolute; left: 50%; top: 0; width: 0; height: 0; transform: translateX(-50%); border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 18px solid #e04632dd; filter: drop-shadow(0 0 6px #0009) }
+
+@media (max-height: 500px), (max-width: 760px) {
+  #encounterHud { font-size: .78em; padding: .35em .62em; gap: .5em }
+  #incomingDir { width: 132px; height: 132px }
 }

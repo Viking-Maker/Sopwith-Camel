@@ -91,6 +91,13 @@ export const FREE_FLIGHT_SUBMENU_ITEMS: readonly MenuItemSpec[] = [
     action: { kind: 'route', href: '/flight/?start=air&practice=1' },
   },
   {
+    id: 'first-contact',
+    label: 'First Contact',
+    subtitle: 'One-on-one duel against a Fokker Dr.I',
+    tier: 'primary',
+    action: { kind: 'route', href: '/flight/?start=air&encounter=1' },
+  },
+  {
     id: 'free-flight-back',
     label: 'Back',
     tier: 'secondary',

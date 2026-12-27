@@ -10,6 +10,7 @@
 </head>
 <body>
   <canvas aria-label="Free flight over Vert Galant"></canvas>
+  <div id="hitVignette" aria-hidden="true"></div>
   <main>
     <header>
       <div class="header-left">
@@ -18,10 +19,25 @@
           <span class="bullseye-dot" aria-hidden="true"></span>
           <div><small>Targets</small><b id="targetsCount">0 / 5</b></div>
         </div>
+        <div id="encounterHud" class="plate" hidden>
+          <span class="enemy-cross" aria-hidden="true"></span>
+          <div><small>Fokker Dr.I</small><b id="enemyRange">485 m</b></div>
+          <div><small>Hits</small><b id="combatHits">0</b></div>
+        </div>
       </div>
       <div id="compass"><div id="tape"></div><b id="heading">N 000°</b></div>
       <button id="pause" aria-label="Pause and settings"><span aria-hidden="true"></span></button>
     </header>
+    <div id="enemyMarker" aria-hidden="true" hidden>
+      <i class="diamond"></i>
+      <span class="enemy-tag">Dr.I <b id="enemyTagDist">485m</b></span>
+    </div>
+    <div id="enemyOffscreen" aria-hidden="true" hidden>
+      <i class="arrow"></i>
+      <span id="enemyOffscreenDist">485m</span>
+    </div>
+    <div id="leadPip" aria-hidden="true" hidden></div>
+    <div id="incomingDir" aria-hidden="true" hidden><i class="wedge"></i></div>
     <div id="reticle" aria-hidden="true"><i class="pip"></i></div>
     <div id="warnings" role="status"></div>
     <div id="practiceComplete" role="status" hidden>
@@ -42,7 +58,10 @@
       <div id="gunCell" data-state="cool"><small>Guns</small><div class="heat-row"><span class="heat-track"><span id="gunHeatBar"></span></span><b id="gunState">Ready</b></div></div></div>
     </footer>
     <div id="touch" hidden>
-      <button id="fire" data-key="KeyF" aria-label="Fire machine guns">FIRE</button>
+      <div class="touch-actions">
+        <button id="focusBtn" data-key="KeyT" aria-label="Focus enemy" hidden>FOCUS</button>
+        <button id="fire" data-key="KeyF" aria-label="Fire machine guns">FIRE</button>
+      </div>
       <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button></div>
     </div>
     <div id="fps"></div>
@@ -57,13 +76,15 @@
       <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
       <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
       <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
+      <label>First Contact <input id="encounter" type="checkbox"></label>
+      <label>AI Pilot <select id="difficulty"><option>Recruit</option><option>Regular</option><option>Veteran</option></select></label>
       <label>Target practice <input id="practice" type="checkbox"></label>
       <label>Music <input id="music" type="checkbox"></label>
       <label>Volume <input id="volume" type="range" value=".35" min="0" max="1" step=".05"></label>
       <label>Show FPS <input id="showFps" type="checkbox"></label>
       <a href="/">Return home</a>
     </div>
-    <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. A or Space boosts.</p>
+    <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. Hold LT, Shift or T to focus enemy while airborne (brakes on ground). A or Space boosts.</p>
     <p>Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
   </dialog>
   <noscript>Enable JavaScript for Free Flight.</noscript>
