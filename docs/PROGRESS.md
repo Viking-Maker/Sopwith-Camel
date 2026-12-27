@@ -1,5 +1,7 @@
 # Project status
 
+C08 on `codex/c08-gunnery-core` adds [arcade gunnery](GUNNERY.md). Flight integration and playtesting remain pending.
+
 C06 on `codex/first-playable-flight` connects C05, A03 and A04 in [Free Flight](FREE_FLIGHT.md). Automated checks and screenshot review cover Chromium. Verify handling and performance on physical devices before tuning the next phase.
 
 **December 26, 2026 · Design baseline**

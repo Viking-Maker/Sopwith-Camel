@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- C08 adds deterministic twin-gun simulation and swept impact events for future flight integration.
+
 - C06 added Free Flight over Vert Galant with a chase camera, controller and keyboard input, flight instruments, optional music and crash recovery.
 
 - A03 added the procedural Sopwith Camel F.1 Three.js aircraft factory (`src/aircraft/`) with High/Low LOD, configurable WWI markings, animated propeller/rotary/controls/scarf, resource disposal, and the interactive `/hangar/` inspection route with Xbox controller, mouse, and touch support.
