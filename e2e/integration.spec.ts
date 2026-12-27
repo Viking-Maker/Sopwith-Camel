@@ -93,3 +93,16 @@ test('live pad drives navigation and a stable report across reconnects', async (
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByText('900 × 500 CSS px')).toBeVisible()
 })
+
+test('live reports update until frozen and resume with the latest reading', async ({ page }) => {
+  await page.goto('/diagnostics/?report=1')
+  const report = page.getByRole('dialog')
+  await page.setViewportSize({ width: 930, height: 510 })
+  await expect(report).toContainText('930')
+  await report.getByRole('button', { name: 'Freeze' }).click()
+  await page.setViewportSize({ width: 820, height: 430 })
+  await expect(page.locator('.viewport-primary')).toContainText('820')
+  await expect(report).toContainText('930')
+  await report.getByRole('button', { name: 'Resume Live' }).click()
+  await expect(report).toContainText('820')
+})

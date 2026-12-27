@@ -117,8 +117,7 @@ function mount() {
   const firstEnabled = () => toolbar.querySelector<HTMLButtonElement>('button:enabled') ?? home
   firstEnabled().focus({ preventScroll: true })
 
-  // The dashboard rebuilds its dialog on update. Freeze the report for reading
-  // and keep spatial navigation inside it until the existing toolbar is active.
+  // A02 manages report freezing. Keep navigation inside the open dialog.
   const observer = new MutationObserver(() => {
     for (const item of toolbar.querySelectorAll('button')) {
       item.toggleAttribute('data-nav-item', !toolbar.hasAttribute('inert'))
@@ -140,7 +139,7 @@ function mount() {
     if (pad.status === 'connected' && pad.mapping === 'standard') {
       const scroll = pad.axes[3] ?? 0
       if (Math.abs(scroll) > 0.3) {
-        const surface = root.querySelector('.report-sheet') ?? window
+        const surface = root.querySelector('.report-overlay:not([hidden]) .report-sheet') ?? window
         surface.scrollBy(0, scroll * elapsed * 0.8)
       }
     }
@@ -150,7 +149,7 @@ function mount() {
       if (action === 'confirm') document.activeElement?.scrollIntoView({ block: 'nearest' })
       dashboard.dispatchNav(action)
     }
-    if (disposed || toolbar.hasAttribute('inert') || now - lastRender < 100) return
+    if (disposed || now - lastRender < 100) return
     lastRender = now
     const key = JSON.stringify(snapshot)
     if (previous === key) return
