@@ -2,6 +2,28 @@
 
 The squadron owns the war. A pilot owns a career. Choose an entry chapter and a pilot identity for an Allied squadron. The Central Powers are AI-controlled. Historical availability sets the baseline. Strategic actions can change the outcome.
 
+## Astra16 · First posting
+
+Choose **Campaign → New Campaign**. The form arrives complete. Accept immediately or use the three dice independently. The name die uses the selected [place of origin](PILOT_ORIGINS.md). Type up to 48 characters to supply your own name. Origin has no effect on age, rank, appearance or ability. Aim for 10–20 seconds from opening the form to headquarters.
+
+Use the Xbox D-pad or enabled left stick and A, tap, or use Tab or up/down and Enter. B, Escape and Back return one page. The form starts on the portrait die. Two upward presses reach Accept posting. Once filed, the roster is read-only. Headquarters assigns all wingmen and replacements.
+
+The scenario opens on 1 April 1918, the day the RAF formed. The posting to No. 43 Squadron at the game's Vert Galant field, four Camel serials and all personnel are fictional scenario details. Every recruit begins as a second lieutenant aged 18–25. The eight [original SVG studies](../src/campaign/portrait.ts) use shared drawing paths and independent portrait IDs. Extend the ID list and study map together and retain existing IDs for saves.
+
+**Continue Campaign** opens a single valid slot or lists several by current pilot, date and short ID. Inspect the squadron roll, aircraft and mission log. The first log is empty. Campaign flying, mission generation, dynamic front movement and newspapers are future work. Standalone modes remain separate.
+
+### Save contract
+
+[Storage](../src/campaign/storage.ts) uses IndexedDB database `sopwith-camel.campaigns`, store `slots`, keyed by campaign ID. The device preference reset only touches settings. New postings use add-only writes. Headquarters opens after commit. Storage failures leave the draft available for retry. Unknown versions and malformed slots stay untouched. Clearing browser data can erase local records. No cloud sync, import, backups or migrations yet.
+
+The v1 record stores a revision and parent, recruitment seed, date, Allied squadron, pilot roll, aircraft, sector control, home field state and dated outcomes. A future sortie calls `saveOutcome(campaignId, revision, outcome)` with a stable unique outcome ID. One transaction rejects stale revisions and ignores retries. Each accepted result advances one day for now. Aircraft condition comes from the result independently of pilot fate. Death or capture retains the old record and appends a fresh recruit in the same role with no personal awards, victories or sorties. Only the player role moves the active player ID. No player-facing control can manufacture losses or select a replacement.
+
+Run `npm test` for seeded continuity, malformed saves and transaction tests using fake-indexeddb. Build and run `npm run test:e2e -- campaign.spec.ts` for browser storage, simulated controller, touch and keyboard. On physical devices also check the on-screen keyboard, name editing, readability, timing, reload and controller focus.
+
+## Longer-term design
+
+The sections below describe the wider campaign plan.
+
 ## Time and place
 
 | Year | Chapter | Emphasis |

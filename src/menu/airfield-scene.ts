@@ -24,6 +24,7 @@ export interface MenuAirfieldMetrics {
 }
 
 export interface MenuAirfieldController {
+  setPanelOpen(open: boolean): void
   setQuality(quality: GraphicsQuality): void
   setReducedMotion(reducedMotion: boolean): void
   renderFrame(dtSeconds: number): void
@@ -134,6 +135,7 @@ export function createMenuAirfieldScene(
   let quality: GraphicsQuality = initialOptions.quality
   let reducedMotion = initialOptions.reducedMotion
   let disposed = false
+  let panelOpen = false
   let paused = document.hidden
 
   const renderer = new THREE.WebGLRenderer({
@@ -441,8 +443,12 @@ export function createMenuAirfieldScene(
 
   const handleVisibility = () => {
     if (disposed) return
-    paused = document.hidden
+    const shouldPause = document.hidden || panelOpen
+    if (paused === shouldPause) return
+    paused = shouldPause
     if (paused) {
+      window.clearTimeout(yieldTimer)
+      yieldTimer = 0
       cancelAnimationFrame(rafId)
       rafId = 0
     } else {
@@ -462,6 +468,10 @@ export function createMenuAirfieldScene(
   }
 
   return {
+    setPanelOpen(open) {
+      panelOpen = open
+      handleVisibility()
+    },
     setQuality(nextQuality) {
       if (disposed || quality === nextQuality) return
       quality = nextQuality

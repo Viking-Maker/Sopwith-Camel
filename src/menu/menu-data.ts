@@ -1,4 +1,4 @@
-export type MenuPanelId = 'root' | 'free-flight' | 'settings' | 'credits'
+export type MenuPanelId = 'root' | 'campaign' | 'free-flight' | 'settings' | 'credits'
 
 export type MenuItemAction =
   | { readonly kind: 'route'; readonly href: string }
@@ -13,7 +13,7 @@ export interface MenuItemSpec {
 }
 
 export interface FutureModeSlot {
-  readonly id: 'campaign' | 'survival' | 'flight-school'
+  readonly id: 'survival' | 'flight-school'
   readonly label: string
   readonly targetPhase: string
 }
@@ -57,6 +57,13 @@ export const MAIN_MENU_PRIMARY_ITEMS: readonly MenuItemSpec[] = [
     subtitle: 'HUD, music, graphics & controls',
     tier: 'primary',
     action: { kind: 'panel', panel: 'settings' },
+  },
+  {
+    id: 'campaign',
+    label: 'Campaign',
+    subtitle: 'Allied squadron headquarters · 1918',
+    tier: 'primary',
+    action: { kind: 'panel', panel: 'campaign' },
   },
 ]
 
@@ -117,7 +124,6 @@ export const FREE_FLIGHT_SUBMENU_ITEMS: readonly MenuItemSpec[] = [
  * nonfunctional gameplay buttons on the live menu.
  */
 export const FUTURE_MODE_SLOTS: readonly FutureModeSlot[] = [
-  { id: 'campaign', label: 'Campaign', targetPhase: 'Phase 4' },
   { id: 'survival', label: 'Survival', targetPhase: 'Phase 3' },
   { id: 'flight-school', label: 'Flight School', targetPhase: 'Phase 3' },
 ]

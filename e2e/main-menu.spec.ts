@@ -34,7 +34,8 @@ test('main menu renders all required navigation, Free Flight submenu, Credits, a
   await expect(page.getByRole('button', { name: 'Credits' })).toBeVisible()
 
   // No unimplemented dead buttons
-  for (const label of ['Campaign', 'Survival', 'Flight School']) {
+  await expect(page.getByRole('button', { name: /Campaign/ })).toBeVisible()
+  for (const label of ['Survival', 'Flight School']) {
     await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0)
   }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Astra16 opens [1918 Allied headquarters](docs/CAMPAIGN.md). File a pilot record with an original sepia portrait, continue a local squadron and inspect the roll, aircraft and log.
+
 - A14 / Astra15 adds [2v2 patrols](docs/PATROL.md) alongside the 1v1 duel in Quick Dogfight. Switch targets, signal a wingman, spectate after a loss and replay from the four-pilot combat report.
 
 - A13 / Astra14 shares [device settings](docs/SETTINGS.md) across screens, adds pause reset and requires controller release after transitions to prevent unwanted actions.

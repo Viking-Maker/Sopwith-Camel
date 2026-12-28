@@ -1,3 +1,4 @@
+import { campaignPanel } from '../campaign/panel'
 import { addFlightSettings } from './flight-settings'
 import { createHudControls } from '../settings/hud-controls'
 import type { ScreenMusicController, ScreenMusicState } from '../audio/tracks.ts'
@@ -19,6 +20,7 @@ export interface MenuUiOptions {
   readonly preferences: PreferencesStore
   readonly music: ScreenMusicController
   readonly buildId: string
+  readonly onPanelChange?: (open: boolean) => void
   readonly onPreferencesChanged?: () => void
 }
 
@@ -91,6 +93,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     onPreferencesChanged,
   } = options
 
+  let campaign: ReturnType<typeof campaignPanel> | undefined
   let activePanel: MenuPanelId = 'root'
   let syncSettings: (() => void) | undefined
   let lastTriggerId: string | undefined
@@ -460,7 +463,10 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
       lastTriggerId = active?.dataset.menuId
     }
     syncSettings = undefined
+    campaign = panel === 'campaign' ? campaignPanel(() => openPanel('root', true)) : undefined
+    panelLayer.classList.toggle('campaign-layer', !!campaign)
     activePanel = panel
+    options.onPanelChange?.(panel !== 'root')
     panelLayer.innerHTML = ''
     panelLayer.parentElement?.classList.toggle('has-panel', panel !== 'root')
     if (panel === 'root') {
@@ -472,13 +478,10 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
       }
     } else {
       panelLayer.hidden = false
-      const content =
-        panel === 'free-flight'
-          ? renderFreeFlightPanel()
-          : panel === 'settings'
-            ? renderSettingsPanel()
-            : renderCreditsPanel()
-      panelLayer.appendChild(content)
+      if (campaign) panelLayer.appendChild(campaign.panel)
+      else if (panel === 'free-flight') panelLayer.appendChild(renderFreeFlightPanel())
+      else if (panel === 'settings') panelLayer.appendChild(renderSettingsPanel())
+      else panelLayer.appendChild(renderCreditsPanel())
     }
     if (focusFirst) {
       getFocusableElements()[0]?.focus()
@@ -487,7 +490,8 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
 
   function goBack(): boolean {
     if (activePanel === 'root') return false
-    openPanel('root', true)
+    if (campaign) campaign.goBack()
+    else openPanel('root', true)
     return true
   }
 
