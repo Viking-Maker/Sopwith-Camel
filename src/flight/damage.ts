@@ -240,6 +240,34 @@ export class AircraftDamage {
     return this.condition
   }
 
+  get hitsReceived() { return this.hitCount }
+
+  // A surviving deadstick landing ends a duel but can leave a repairable airframe.
+  get isLost() {
+    const c = this.condition
+    return this.destroyed && (this.outcome !== 'forced-landing' || c.structure <= 0 ||
+      c.pilot <= 0 || this.wingDetached !== null || (this.onFire && c.fuel <= 0))
+  }
+
+  // Timed ground work preserves projectile deduplication, combat history and RNG.
+  repairAirframe() {
+    if (this.isLost) return
+    const c = this.condition
+    c.structure = c.engine = c.leftWing = c.rightWing = c.tail = c.fuel = c.guns = 1
+    this.leakingFuel = this.onFire = this.destroyed = false
+    this.fireAge = 0
+    this.outcome = 'none'
+  }
+
+  treatPilot() {
+    if (this.condition.pilot > 0) this.condition.pilot = 1
+  }
+
+  transferPilotTo(replacement: AircraftDamage) {
+    replacement.condition.pilot = this.condition.pilot
+    this.condition.pilot = 1
+  }
+
   get isDestroyed(): boolean {
     return this.destroyed
   }
