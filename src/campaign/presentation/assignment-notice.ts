@@ -14,7 +14,15 @@ export interface AssignmentNoticeData {
   readonly date: string
   readonly age: number
   readonly role: AssignmentRole
+  /**
+   * Optional service name for the letterhead, for example "Royal Air Force"
+   * or "Royal Flying Corps". Missing or blank values use the current 1918
+   * campaign default, "Royal Air Force".
+   */
+  readonly serviceName?: string
 }
+
+const DEFAULT_SERVICE_NAME = 'Royal Air Force'
 
 const ROLE_HEADINGS: Record<AssignmentRole, string> = {
   player: 'Report for duty',
@@ -56,9 +64,11 @@ export function createAssignmentNotice(data: AssignmentNoticeData): HTMLElement 
   const heading = document.createElement('div')
   heading.className = 'assignment-notice__heading'
 
+  const serviceName = data.serviceName?.trim() || DEFAULT_SERVICE_NAME
+
   const kicker = document.createElement('p')
   kicker.className = 'assignment-notice__kicker'
-  kicker.textContent = 'Royal Flying Corps · Headquarters'
+  kicker.textContent = `${serviceName} · Headquarters`
 
   const title = document.createElement('h2')
   title.id = headingId

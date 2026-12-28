@@ -66,6 +66,7 @@ const WINGMAN: AssignmentNoticeData = {
   squadron: 'Escadrille SPA.103',
   date: '12 June 1918',
   age: 24,
+  serviceName: 'Royal Flying Corps',
 }
 
 const LONG_PLAYER: AssignmentNoticeData = {
@@ -121,6 +122,27 @@ function detail(notice: Locator, field: string): Locator {
   return notice.locator(`.assignment-notice__row[data-field="${field}"] dd`)
 }
 
+function letterhead(notice: Locator): Locator {
+  return notice.locator('.assignment-notice__kicker')
+}
+
+test('letterhead defaults to Royal Air Force and accepts Royal Flying Corps', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 600 })
+  const cases: [AssignmentNoticeData, string][] = [
+    [PLAYER, 'Royal Air Force · Headquarters'],
+    [{ ...PLAYER, serviceName: 'Royal Air Force' }, 'Royal Air Force · Headquarters'],
+    [{ ...PLAYER, serviceName: '' }, 'Royal Air Force · Headquarters'],
+    [{ ...PLAYER, serviceName: '   ' }, 'Royal Air Force · Headquarters'],
+    [{ ...PLAYER, serviceName: '  Royal Flying Corps  ' }, 'Royal Flying Corps · Headquarters'],
+    [WINGMAN, 'Royal Flying Corps · Headquarters'],
+  ]
+
+  for (const [data, expected] of cases) {
+    const notice = await openNotice(page, data)
+    await expect(letterhead(notice)).toHaveText(expected)
+  }
+})
+
 async function expectReadOnly(notice: Locator): Promise<void> {
   await expect(
     notice.locator('button, input, select, textarea, a, [contenteditable], [tabindex], [role="button"]'),
@@ -135,6 +157,7 @@ test('player notice shows "Report for duty" with headquarters identity details',
   await expect(notice.getByRole('heading', { level: 2, name: 'Report for duty' })).toBeVisible()
   await expect(notice).toHaveAccessibleName('Report for duty')
   await expect(notice.getByRole('heading', { name: 'Replacement wingman assigned' })).toHaveCount(0)
+  await expect(letterhead(notice)).toHaveText('Royal Air Force · Headquarters')
 
   await expect(detail(notice, 'name')).toHaveText(PLAYER.name)
   await expect(detail(notice, 'rank')).toHaveText(PLAYER.rank)
@@ -158,6 +181,7 @@ test('wingman notice shows "Replacement wingman assigned" for an AI arrival', as
   await expect(notice.getByRole('heading', { level: 2, name: 'Replacement wingman assigned' })).toBeVisible()
   await expect(notice).toHaveAccessibleName('Replacement wingman assigned')
   await expect(notice.getByRole('heading', { name: 'Report for duty' })).toHaveCount(0)
+  await expect(letterhead(notice)).toHaveText('Royal Flying Corps · Headquarters')
 
   await expect(detail(notice, 'name')).toHaveText(WINGMAN.name)
   await expect(detail(notice, 'rank')).toHaveText(WINGMAN.rank)
@@ -181,6 +205,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       const notice = await openNotice(page, data)
       const expectedHeading = data.role === 'player' ? 'Report for duty' : 'Replacement wingman assigned'
       await expect(notice.getByRole('heading', { level: 2 })).toHaveText(expectedHeading)
+      const expectedKicker = data.role === 'player' ? 'Royal Air Force · Headquarters' : 'Royal Flying Corps · Headquarters'
+      await expect(letterhead(notice)).toHaveText(expectedKicker)
 
       const metrics = await page.evaluate(() => {
         const root = document.documentElement
@@ -258,12 +284,14 @@ test('supplied strings render as literal text, never as markup or controls', asy
     squadron: '<button type="button">Misclick</button>',
     date: '<em>3 April 1918</em>',
     age: 19,
+    serviceName: '<img src=x onerror="window.__assignmentNoticeXss = true"> Royal Flying Corps',
   }
 
   const notice = await openNotice(page, hostile)
 
   await expect(notice.locator('img, script, b, em, a, button, input, select, textarea')).toHaveCount(0)
   await expectReadOnly(notice)
+  await expect(letterhead(notice)).toHaveText(`${hostile.serviceName} · Headquarters`)
   await expect(detail(notice, 'name')).toHaveText(hostile.name)
   await expect(detail(notice, 'rank')).toHaveText(hostile.rank)
   await expect(detail(notice, 'origin')).toHaveText(hostile.origin)
@@ -272,6 +300,7 @@ test('supplied strings render as literal text, never as markup or controls', asy
 
   const rendered = await notice.evaluate(element => element.textContent ?? '')
   expect(rendered).toContain(hostile.name)
+  expect(rendered).toContain(`${hostile.serviceName} · Headquarters`)
   expect(rendered).toContain('A &amp; B <b>bold</b> "quoted"')
   expect(rendered).toContain('<button type="button">Misclick</button>')
   expect(await page.evaluate(() => window.__assignmentNoticeXss)).toBeUndefined()
