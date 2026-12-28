@@ -1,3 +1,4 @@
+import { SectorTurn } from '../physics/sector'
 import { Vector3 } from 'three'
 import { createPilot, fokkerDrI, presets, type Difficulty, type Guidance } from '../ai'
 import { join, separate, station, type Layout, type Order } from '../ai/formation'
@@ -25,7 +26,7 @@ export interface Spawn {
   base?: { x: number, z: number }
 }
 
-export interface Controls { flight: FlightInput, trigger: boolean }
+export interface Controls { flight: FlightInput, trigger: boolean, boost?: boolean, leveling?: boolean, sectorAid?: boolean }
 export type Status = 'forming' | 'holding' | 'engaging' | 'searching' | 'returning' |
   'disengaging' | 'retreating' | 'lost-assignment' | 'destroyed'
 
@@ -37,6 +38,7 @@ function equip(spec: Spawn) {
   return {
     id, team, pilotId, state, previous: state, difficulty,
     base: { x: spec.base?.x ?? state.position.x, z: spec.base?.z ?? state.position.z },
+    sector: new SectorTurn(), throttle: 0,
     config: model === 'camel' ? sopwithCamel : fokkerDrI,
     muzzles: model === 'camel' ? DEFAULT_CAMEL_MUZZLES : DEFAULT_FOKKER_MUZZLES,
     damage: new AircraftDamage(id, combatSeed + 17),
@@ -248,12 +250,20 @@ export class Sortie {
           ? live.find(other => other !== a)!.id : b?.id,
         guidance: avoid ?? route, stallSpeed: a.config.stallSpeed,
       })
+      a.throttle = controls.flight.throttle
       a.trigger = a.damage.shouldAllowFire(controls.trigger)
       return controls
     })
     const targets: Target[] = live.map((a, index) => {
       const controls = decisions[index]!
-      a.state = stepFlight(a.state, a.damage.modulateInput(controls.flight), a.damage.applyToConfig(a.config))
+      const pilot = manual?.get(a.id)
+      const config = pilot && (pilot.boost || pilot.leveling === false)
+        ? { ...a.config, leveling: pilot.leveling === false ? 0 : a.config.leveling,
+          maxThrustAcceleration: pilot.boost ? 14 : a.config.maxThrustAcceleration }
+        : a.config
+      const input = pilot?.sectorAid && a.sector.returning ? { ...controls.flight, roll: 0 } : controls.flight
+      a.state = stepFlight(a.state, a.damage.modulateInput(input), a.damage.applyToConfig(config))
+      if (pilot?.sectorAid) a.sector.guide(a.state)
       return { id: a.id, team: a.team, radius: AIRCRAFT_HIT_RADIUS,
         start: a.previous.position, end: a.state.position }
     })

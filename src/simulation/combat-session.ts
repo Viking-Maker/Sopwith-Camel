@@ -126,6 +126,7 @@ export class CombatSession {
     return {
       role, id: a.id, team: a.team, pilotId: a.pilotId, previous: a.previous, state: a.state,
       velocity: a.velocity, damage: a.damage.getSnapshot(), stats: { ...this.ledger.stats(a.id) },
+      throttle: a.throttle, returning: a.sector.returning, sputter: a.damage.getControlModifiers().engineSputter,
       heat: a.guns.heat, overheated: a.guns.overheated, projectiles: a.guns.projectiles,
       targetId: role === 'player' ? this.selected : a.targetId,
       order: role === 'player' ? null : { ...a.order }, status: role === 'player' ? null : a.status,

@@ -26,7 +26,7 @@ export const MAIN_MENU_PRIMARY_ITEMS: readonly MenuItemSpec[] = [
   {
     id: 'quick-dogfight',
     label: 'Quick Dogfight',
-    subtitle: '1v1 airborne duel vs. Fokker Dr.I',
+    subtitle: '1v1 duel or 2v2 patrol vs. Fokker Dr.Is',
     tier: 'primary',
     action: { kind: 'route', href: '/flight/?mode=dogfight' },
   },

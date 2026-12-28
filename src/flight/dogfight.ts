@@ -354,6 +354,10 @@ export class DogfightController {
     this.abandonConfirmation = false
   }
 
+  showTeamReport() {
+    this.currentPhase = 'report'
+  }
+
   requestAbandon(): void {
     this.abandonConfirmation = true
   }

@@ -433,7 +433,7 @@ export class GunEffects {
         }
       } else {
         // Target hit confirmation: bright amber spark flash + restrained splinters scaled for aircraft vs balloons
-        const isAircraftHit = impact.targetId === 'camel-1' || impact.targetId === 'dr1-1'
+        const isAircraftHit = impact.targetId.startsWith('camel-') || impact.targetId.startsWith('dr1-')
         const puffCount = isAircraftHit ? 3 : 4
         for (let i = 0; i < puffCount; i++) {
           const theta = this.nextRandom() * Math.PI * 2
@@ -450,7 +450,7 @@ export class GunEffects {
             -2.0, 2.5, i < 2 ? this.colorSpark : this.colorSmoke,
           )
         }
-        const debrisCount = impact.targetId === 'camel-1' ? 0 : (isAircraftHit ? 3 : 5)
+        const debrisCount = impact.targetId.startsWith('camel-') ? 0 : (isAircraftHit ? 3 : 5)
         for (let i = 0; i < debrisCount; i++) {
           const theta = this.nextRandom() * Math.PI * 2
           const elev = (this.nextRandom() - 0.35) * Math.PI
@@ -502,7 +502,7 @@ export class GunEffects {
         this.flashMesh.setMatrixAt(i, this.zeroMat)
         continue
       }
-      const isEnemy = slot.shooterId === 'dr1-1'
+      const isEnemy = slot.shooterId.startsWith('dr1-')
       const lMuz = isEnemy ? enemyLeftMuzzle : leftMuzzle
       const rMuz = isEnemy ? enemyRightMuzzle : rightMuzzle
       const qBase = isEnemy ? enemyQuat : planeQuat

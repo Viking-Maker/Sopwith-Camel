@@ -1,6 +1,8 @@
+import type { TeamFlight } from './team-flight'
+import type { AircraftView, CombatTick } from '../simulation/combat-session'
 import { attitude, readGear, surface } from './ground'
 import * as T from 'three'
-import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, type AircraftInstance } from '../aircraft'
+import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, FOKKER_LIVERY_JASTA11_152, type AircraftInstance } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
   WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset } from '../world'
 import type { Flight } from './simulation'
@@ -179,6 +181,62 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     dirty = true
   }
 
+  function createWings() {
+    const camel = createSopwithCamel({ detailLevel: 'low' })
+    const dr1 = createFokkerDrI({ detailLevel: 'low', markings: FOKKER_LIVERY_JASTA11_152 })
+    const guns = new GunEffects(), damage = new DamageEffects()
+    damage.setQuality(world.quality)
+    scene.add(camel.root, dr1.root, guns.root, damage.root)
+    return { camel, dr1, guns, damage }
+  }
+  let wings: ReturnType<typeof createWings> | undefined
+
+  function enableTeam(active: boolean) {
+    if (active && !wings) wings = createWings()
+    if (!active && wings) {
+      for (const item of Object.values(wings)) {
+        scene.remove(item.root)
+        item.dispose()
+      }
+      wings = undefined
+    }
+    plane.root.visible = true
+    dirty = true
+  }
+
+  function teamEvents(tick: CombatTick) {
+    if (!wings) return
+    for (const shot of tick.shots) {
+      const guns = shot.shooterId.endsWith('-2') ? wings.guns : gunEffects
+      guns.ingest([shot], [])
+    }
+    for (const impact of tick.impacts) {
+      const guns = impact.shooterId.endsWith('-2') ? wings.guns : gunEffects
+      guns.ingest([], [{ ...impact, destroyedTarget: tick.losses.some(l => l.aircraftId === impact.targetId) }])
+    }
+    for (const { applied } of tick.hits) damageEffects.ingestDamageEvent(applied)
+    dirty = true
+  }
+
+  function companion(model: AircraftInstance, a: AircraftView, team: TeamFlight, dt: number) {
+    const root = model.root
+    root.visible = !a.damage.destroyed
+    root.position.lerpVectors(a.previous.position, a.state.position, team.alpha)
+    root.quaternion.slerpQuaternions(a.previous.orientation, a.state.orientation, team.alpha)
+    if (!root.visible) return
+    if (a.role === 'wingman' && team.signalUntil > team.session.tick) {
+      root.rotateZ(0.28 * Math.sin((team.signalUntil - team.session.tick) * Math.PI / 30))
+    }
+    model.setAnimationState({
+      propellerRadPerSec: (38 + a.throttle * 108) * a.damage.propellerFactor,
+      aileron: a.state.rollRate / 2.9, elevator: a.state.pitchRate / 1.5,
+      rudder: -wing.set(1, 0, 0).applyQuaternion(root.quaternion).y * 0.6,
+      airspeedMps: a.state.speed,
+    })
+    model.update(dt)
+    root.updateMatrixWorld(true)
+  }
+
   function resize() {
     const height = { low: 540, medium: 720, high: 1080 }[world.quality]
     renderer.setPixelRatio(Math.min(devicePixelRatio, height / innerHeight))
@@ -198,6 +256,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
     syncPilotVisibility()
     damageEffects.setQuality(preset)
+    wings?.damage.setQuality(preset)
     scene.add(world.root, plane.root)
     if (enemyEnabled) ensureEnemyPlane()
     resize()
@@ -266,10 +325,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     gunnery?: GunnerySession,
     render = true,
     encounter?: FirstContactEncounter,
-    enemyHud?: EnemyHudSnapshot | null,
+    enemyHud?: Pick<EnemyHudSnapshot, 'leadPoint' | 'distanceMeters' | 'incomingHitFlash' | 'incomingHitFrom'> | null,
+    team?: TeamFlight,
   ) {
     if (!dirty && game.mode !== 'flying') return
-    const { previous, state, alpha } = game
+    const { previous, state } = team?.planes.player ?? game
+    const alpha = team?.alpha ?? game.alpha
+    plane.root.visible = !team?.planes.player.damage.destroyed
     const root = plane.root
     root.position.lerpVectors(previous.position, state.position, alpha)
     root.quaternion.slerpQuaternions(previous.orientation, state.orientation, alpha)
@@ -278,9 +340,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     shadow.rotation.y = shadowAngles.setFromQuaternion(root.quaternion, 'YXZ').y
     shadow.scale.set(plane.spec.dimensions.wingspan.value * 1.3, plane.spec.dimensions.length.value, 1)
     shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))
-    shadow.visible = shadow.material.opacity > 0
-    const playerDmg = game.damage ? game.damage.getSnapshot(game.serviceEligible) : null
-    const enemyDmg: AircraftDamageSnapshot | null = (encounter && encounter.active)
+    shadow.visible = root.visible && shadow.material.opacity > 0
+    const playerDmg = team?.planes.player.damage ?? game.damage?.getSnapshot(game.serviceEligible) ?? null
+    const enemyDmg: AircraftDamageSnapshot | null = (!team && encounter && encounter.active)
       ? encounter.getEnemyDamageSnapshot()
       : null
 
@@ -311,8 +373,16 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     root.updateMatrixWorld(true)
 
     let focusTarget: T.Vector3 | null = null
-    const showEnemy = !!encounter && encounter.active && !!enemyPlane
-    if (showEnemy && enemyPlane) {
+    const showEnemy = !team && !!encounter && encounter.active && !!enemyPlane
+    if (team && wings && enemyPlane) {
+      companion(enemyPlane, team.planes.enemyLead, team, dt)
+      companion(wings.camel, team.planes.wingman, team, dt)
+      companion(wings.dr1, team.planes.enemyWing, team, dt)
+      if (team.target) {
+        enemyWorldPos.copy(team.target.role === 'enemyLead' ? enemyPlane.root.position : wings.dr1.root.position)
+        if (input.focus) focusTarget = enemyWorldPos
+      }
+    } else if (showEnemy && enemyPlane) {
       enemyPlane.root.visible = true
       enemyPlane.root.position.lerpVectors(encounter.enemyPrevious.position, encounter.enemyState.position, alpha)
       enemyPlane.root.quaternion.slerpQuaternions(encounter.enemyPrevious.orientation, encounter.enemyState.orientation, alpha)
@@ -336,10 +406,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     }
 
     world.update(dt)
-    const isCockpit = cameraMode === 'cockpit'
-    if (isCockpit) {
-      const playerFiring = !!gunnery && input.fire && !gunnery.overheated && game.mode === 'flying'
-      const engineSputter = game.damage ? game.damage.getControlModifiers().engineSputter : 0
+    const isCockpit = cameraMode === 'cockpit' && !team?.spectating
+    if (team?.spectating && wings) {
+      const follow = wings.camel.root
+      chase.update(follow.position, follow.quaternion, team.observer.state.speed, input.lookX, input.lookY, input.rear, dt, snap, focusTarget)
+    } else if (isCockpit) {
+      const playerFiring = input.fire && !(team?.observer.overheated ?? gunnery?.overheated) && game.mode === 'flying'
+      const engineSputter = team?.observer.sputter ?? game.damage?.getControlModifiers().engineSputter ?? 0
       chase.updateCockpit({
         position: root.position,
         attitude: root.quaternion,
@@ -362,7 +435,18 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     }
     chase.camera.updateMatrixWorld()
 
-    damageEffects.update(
+    if (team && wings && enemyPlane) {
+      const pair = (a: AircraftView, b: AircraftView, left: AircraftInstance, right: AircraftInstance,
+        damage: DamageEffects, guns: GunEffects) => {
+        const l = left.attachments, r = right.attachments
+        damage.update(dt, chase.camera.quaternion, left.root.visible ? a.damage : null,
+          l.engineExhaust, left.root.quaternion, right.root.visible ? b.damage : null, r.engineExhaust, right.root.quaternion)
+        guns.update(dt, a.projectiles, l.gunMuzzles.left, l.gunMuzzles.right, left.root.quaternion,
+          chase.camera.quaternion, b.projectiles, r.gunMuzzles.left, r.gunMuzzles.right, right.root.quaternion)
+      }
+      pair(team.planes.player, team.planes.enemyLead, plane, enemyPlane, damageEffects, gunEffects)
+      pair(team.planes.wingman, team.planes.enemyWing, wings.camel, wings.dr1, wings.damage, wings.guns)
+    } else damageEffects.update(
       dt,
       chase.camera.quaternion,
       playerDmg,
@@ -373,7 +457,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       showEnemy && enemyPlane ? enemyPlane.root.quaternion : null,
     )
 
-    if (gunnery) {
+    if (!team && gunnery) {
       gunEffects.update(
         dt,
         gunnery.projectiles,
@@ -429,7 +513,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       }
     }
 
-    if (showEnemy && game.mode !== 'crashed') {
+    if ((showEnemy || team?.target) && game.mode !== 'crashed') {
       const eProj = projectToScreen(enemyWorldPos, enemyProj)
       let lProj: ScreenProjection = hiddenProj
       if (enemyHud?.leadPoint && !input.rear && eProj.onScreen && enemyHud.distanceMeters < 950) {
@@ -475,6 +559,10 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   }
   return {
     draw,
+    enableTeam,
+    teamEvents,
+    breakup(position: T.Vector3) { damageEffects.breakup(position) },
+    project(position: T.Vector3) { return projectToScreen(position, enemyProj) },
     quality,
     resize,
     chase,
@@ -496,17 +584,21 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     renderInfo() {
       return {
         calls: renderer.info.render.calls,
+        ...renderer.info.memory,
         triangles: renderer.info.render.triangles,
       }
     },
     markDirty() { dirty = true },
     snapCamera() { snap = dirty = true },
     reset() {
+      wings?.guns.reset()
+      wings?.damage.reset()
       gunEffects.reset()
       damageEffects.reset()
       snap = dirty = true
     },
     dispose() {
+      enableTeam(false)
       gunEffects.dispose()
       damageEffects.dispose()
       practiceRangeView?.dispose()

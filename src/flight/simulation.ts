@@ -1,6 +1,7 @@
+import { SectorTurn } from '../physics/sector'
 import { attitude, contact, evaluate, groundPose, runwayOffset, roll, surface, tuning, unsafe,
   type Gear, type Landing, type Phase } from './ground'
-import { MathUtils, Quaternion, Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { createFlightState, flightTelemetry, sopwithCamel, STEP_SECONDS, stepFlight } from '../physics/flight'
 import { isPointInServiceZone, WESTERN_FRONT_AIRFIELD } from '../world/terrain'
 import type { AircraftDamage } from './damage'
@@ -15,7 +16,6 @@ export interface Controls {
   boost: boolean
 }
 
-const up = new Vector3(0, 1, 0)
 const manual = { ...sopwithCamel, leveling: 0 }
 const boosted = { ...sopwithCamel, maxThrustAcceleration: 14 }
 const manualBoost = { ...boosted, leveling: 0 }
@@ -60,14 +60,12 @@ export class Flight {
   mode: Mode = 'ready'
   throttle = 0.64
   leveling = true
-  returning = false
+  private sector = new SectorTurn()
+  get returning() { return this.sector.returning }
   boosting = false
   private boostRemaining = 3
   private accumulator = 0
-  private turnSide = 1
   private padIndex?: number
-  private turn = new Quaternion()
-  private forward = new Vector3()
 
   get clearance() {
     const { x, y, z } = this.state.position
@@ -100,7 +98,7 @@ export class Flight {
     this.leveling = true
     this.boostRemaining = 3
     this.accumulator = 0
-    this.boosting = this.returning = false
+    this.boosting = this.sector.returning = false
     this.damage?.reset()
     this.mode = 'ready'
   }
@@ -132,12 +130,15 @@ export class Flight {
     }
   }
 
-  private tick(input: Controls) {
+  updatePower(input: Controls, disabled: boolean) {
     this.throttle = MathUtils.clamp(this.throttle + input.power * 0.35 * STEP_SECONDS, 0, 1)
-    this.boosting = input.boost && this.boostRemaining > 0 && !this.damage?.engineFailed && !this.damage?.isDestroyed
+    this.boosting = input.boost && this.boostRemaining > 0 && !disabled
     if (this.boosting) this.boostRemaining = Math.max(0, this.boostRemaining - STEP_SECONDS)
     else if (!input.boost) this.boostRemaining = Math.min(3, this.boostRemaining + STEP_SECONDS / 2)
+  }
 
+  private tick(input: Controls) {
+    this.updatePower(input, !!(this.damage?.engineFailed || this.damage?.isDestroyed))
     this.previous = this.state
     this.braking = this.grounded && !!input.brake
     if (this.grounded) {
@@ -170,7 +171,7 @@ export class Flight {
     }
     const flightInput = this.damage ? this.damage.modulateInput(rawInput) : rawInput
     this.state = stepFlight(this.state, flightInput, config)
-    this.guideHome()
+    this.sector.guide(this.state)
     if (this.clearance <= 5) this.touchdown()
   }
 
@@ -193,24 +194,6 @@ export class Flight {
     const angles = attitude(this.state)
     this.state = groundPose(this.state.position, this.state.speed * Math.cos(angles.x), angles.y, this.gear)
     this.phase = 'Landing rollout'
-    this.returning = false
-  }
-
-  // Keep the direction of the first turn even when the nose points straight out.
-  // Start with room for a half-circle at terminal dive speed. Never teleport.
-  private guideHome() {
-    if (this.range < 1400) this.returning = false
-    if (!this.returning && this.range < 1600) return
-    const { position, orientation } = this.state
-    const f = this.forward.set(0, 0, -1).applyQuaternion(orientation)
-    const cross = f.x * position.z - f.z * position.x
-    const dot = -f.x * position.x - f.z * position.z
-    const angle = Math.atan2(cross, dot)
-    if (!this.returning) {
-      this.returning = true
-      this.turnSide = Math.sign(angle) || 1
-    }
-    const turn = Math.abs(angle) > 2.6 ? this.turnSide : MathUtils.clamp(angle * 2, -1, 1)
-    orientation.premultiply(this.turn.setFromAxisAngle(up, turn * 0.65 * STEP_SECONDS)).normalize()
+    this.sector.returning = false
   }
 }
