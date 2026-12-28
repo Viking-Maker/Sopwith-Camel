@@ -1,10 +1,14 @@
 # Project status
 
-## A12 / Sol01 · Review handoff
+## A12 / Sol01 · [PR #31](https://github.com/Viking-Maker/Sopwith-Camel/pull/31)
 
-Historical targeting and [two-aircraft combat reports](QUICK_DOGFIGHT.md) are in review on `codex/sol01-targeting-combat-report`, based on develop `5932a86`. Sol02 owns HUD presets and individual assistance choices. Physical Xbox Series X, Android and iPad verification is pending.
+Historical targeting and [two-aircraft combat reports](QUICK_DOGFIGHT.md) replace the visible diamond and show both aircraft's final condition. The off-screen arrow remains. Physical Xbox Series X, Android and iPad verification is pending. The owner accepts the current cockpit for now. Defer refinements. Astra13 handles HUD options next.
 
-## C11 · Codex review handoff
+## C12 · Merged in [PR #30](https://github.com/Viking-Maker/Sopwith-Camel/pull/30)
+
+[Airfield servicing and inventory](AIRFIELD_SERVICE.md) on [codex/c12-airfield-service](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c12-airfield-service) starts from develop 5932a86 after C11 merged. The simulation supports timed service, facility damage and exclusive swaps. Seed 91 sends two rounds into the parked aircraft on the final refuel tick and interrupts the job without granting fuel. Standalone modes stay independent. Future ground-capable missions own playable integration. Physical device verification is pending.
+
+## C11 · Merged in PR #29
 
 [Multi-aircraft combat session](COMBAT_SESSION.md) on [codex/c11-multi-aircraft-combat](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c11-multi-aircraft-combat) starts from develop 7367035. C11 wraps C10 for one human and three AI aircraft. Seed 91 replayed 7,200 ticks twice with identical states, 346 shots, 15 hits and one loss. [PR #29](https://github.com/Viking-Maker/Sopwith-Camel/pull/29) implementation 0b09e97 passed typecheck, lint, 207 unit tests with benchmarks enabled, production build and 52 Chromium checks. No deployment or physical device verification. A14 owns playable integration and device profiling after merge.
 

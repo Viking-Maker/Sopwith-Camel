@@ -69,4 +69,4 @@ Captured via `e2e/cockpit-view.spec.ts` against the production Vite build:
 - **Known limitations:**
   - Automated Playwright and Vitest checks run in headless Chromium with simulated gamepad input; physical Xbox Series X Edge, Android Chrome, and iPad mini 4 Safari 15 verification remain required before promotion.
   - Xbox **Y** currently toggles cockpit/chase view; as noted in [CONTROLS.md](CONTROLS.md), target cycling and wingman order bindings will be reconciled before A14.
-  - The lead pip stays available in cockpit view. HUD display presets are scheduled for A12 / Sol02.
+  - The lead pip stays available in cockpit view. HUD display presets are scheduled for A12 / Astra13.

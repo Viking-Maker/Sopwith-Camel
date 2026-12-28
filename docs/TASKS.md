@@ -6,15 +6,16 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 
 | ID | Owner | Starting point | Deliverable |
 | --- | --- | --- | --- |
-| A11 | Antigravity | PR #28, device feedback pending | Cockpit and physical gunsight |
-| A12 / Sol01 | Codex | In review | Historical target cues and two-aircraft combat report |
-| A12 / Sol02 | Antigravity | Sol01 reviewed, cockpit feedback available | HUD presets and individual assistance choices |
-| A13 | Antigravity | A12 settings defined | Persistent preferences and controller continuity |
+| A11 | Antigravity | Merged in PR #28, refinements deferred | Cockpit and physical gunsight |
+| A12 / Sol01 | Codex | PR #31 | Historical target cues and two-aircraft combat report |
+| A12 / Astra13 | Codex | After #31 | HUD presets and individual assistance choices |
+| A13 / Astra14 | Codex | Astra13 options defined | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
-| C11 | Codex | C10 merged, in review | [Airborne 2v2 session](COMBAT_SESSION.md) |
-| A14 | Antigravity | C11 session merged | Wingmen and multiple opponents in play |
+| C11 | Codex | Merged in PR #29 | [Airborne 2v2 session](COMBAT_SESSION.md) |
+| A14 / Astra15 | Codex | C11 merged, after Astra14 | Wingmen and multiple opponents in play |
+| C12 | Codex | Merged in PR #30 | [Airfield service and inventory](AIRFIELD_SERVICE.md) |
 
-Default to one active feature. C11 can proceed alongside UI work if needed once interfaces and file ownership are agreed. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
+Default to one active feature. Use Astra for Codex tasks of any complexity, prioritizing player needs and dependencies. Sol01 is a historical assignment. Use the Astra IDs above for the next PRs. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
 
 ## A11 · Cockpit and physical sight
 
@@ -32,7 +33,7 @@ The [Quick Dogfight report](QUICK_DOGFIGHT.md) lists **Your aircraft** and **Ene
 
 **Sol01 acceptance.** Verify an undamaged player defeating a damaged enemy, a damaged winner with late damage, defeat, mutual loss and an unrelated enemy crash. Compare the report to both frozen states. Verify a clean Fly Again. Check distant, intermediate, close and off-screen contacts and report layout on desktop, landscape and portrait phone, tablet and TV.
 
-**Sol02 · HUD presets.** Offer Arcade, Standard (default) and Immersive displays with individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable and preserve projectile trajectories and AI.
+**Astra13 · HUD presets.** Offer Arcade, Standard (default) and Immersive displays with individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable and preserve projectile trajectories and AI.
 
 ## A13 · Settings and controller continuity
 
@@ -52,7 +53,7 @@ Use a dedicated simulation branch. Generalize the current one-opponent encounter
 
 ## C11 · Multi-aircraft combat integration
 
-**In review on codex/c11-multi-aircraft-combat.** Build a [2v2 session](COMBAT_SESSION.md) over C10 with one manual pilot. Own contact selection, order routing, individual statistics, attribution, team results and restart. Keep the existing 1v1 modes and presentation independent.
+**Merged in PR #29.** Build a [2v2 session](COMBAT_SESSION.md) over C10 with one manual pilot. Own contact selection, order routing, individual statistics, attribution, team results and restart. Keep the existing 1v1 modes and presentation independent.
 
 **Acceptance.** Replay a seeded fight, test target changes and occlusion, friendly fire, pilot loss, late rounds, team outcomes and restart. Measure simulation cost and publish the A14 integration example.
 
@@ -62,11 +63,17 @@ Consume the [C11 session](COMBAT_SESSION.md) as the single simulation owner. Ren
 
 **Acceptance.** Lead a two-versus-two fight, issue orders, lose a wingman, switch targets, finish and replay. Verify team distinctions without relying on color alone. Check frame times, memory where measurable and cleanup on every required device before increasing group size.
 
+## C12 · Airfield servicing and aircraft inventory
+
+**Merged in PR #30.** [Simulation contract](AIRFIELD_SERVICE.md) for friendly landings, timed service, facilities and atomic aircraft changes.
+
+**Acceptance.** Reject flyovers, rolling touchdowns, hostile fields, unavailable spares and duplicate claims. Continue combat and recheck hits, loss and facility state before completion. Preserve standalone modes and pilot injury across switches.
+
 ## Deferred details to carry forward
 
 - Enemy-hit audio sounds artificial. During the audio pass distinguish canvas, wood and engine metal. Attenuate distant hits relative to the player's own engine and guns. Preserve the Xbox mix. Keep this separate from the cockpit task.
 - Preserve the approved balance unless playtests identify a reproducible issue. Record shots, hits, difficulty and scenario. A quiet Recruit encounter alone is insufficient reason to change the AI.
-- Service eligibility exists. A complete ground service menu, finite aircraft inventory, timed repairs and pilot treatment still belong to phase 4. Do not mark them complete from a boolean flag.
+- After C12 and ground-capable missions, Antigravity can connect approach aids, parked aircraft, timers and loadout UI. Campaign save and supply integration follow separately.
 
 ## Short agent prompt
 

@@ -56,7 +56,7 @@ Actions: **Fly Again**, **Change Difficulty**, and **Main Menu**.
 
 ## Sol01 targeting cues
 
-A visible enemy has a small Dr.I identification label above its silhouette. The label and accompanying range fade from full opacity at 350 m to hidden at 125 m. The red off-screen directional arrow and range stay active when the enemy leaves the view. During observation, the report countdown banner announces the loss. HUD presets and individual assistance choices are scheduled for Sol02.
+A visible enemy has a small Dr.I identification label above its silhouette. The label and accompanying range fade from full opacity at 350 m to hidden at 125 m. The red off-screen directional arrow and range stay active when the enemy leaves the view. During observation, the report countdown banner announces the loss. HUD presets and individual assistance choices are scheduled for Astra13.
 
 ## A10 verification
 
