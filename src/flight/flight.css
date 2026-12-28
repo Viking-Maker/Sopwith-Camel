@@ -168,3 +168,9 @@ a { text-align: center }
 #pilotHealthBar { display: block; height: 100%; width: 100%; background: #d6c89d; border-radius: 99px; transition: width .16s ease, background-color .16s ease }
 #pilotHealthBar[data-state="damaged"] { background: #e5a33e }
 #pilotHealthBar[data-state="critical"] { background: #d64432 }
+
+.hide-instruments #compass,
+.hide-instruments #sector,
+.hide-instruments footer,
+.hide-instruments #encounterHud,
+.hide-instruments #practiceHud { display: none }

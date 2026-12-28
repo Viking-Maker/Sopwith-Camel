@@ -1,3 +1,4 @@
+import { createHudControls } from '../settings/hud-controls'
 import type { ScreenMusicController, ScreenMusicState } from '../audio/tracks.ts'
 import type { GraphicsQuality, PreferencesStore } from '../settings/preferences.ts'
 import {
@@ -357,6 +358,8 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     })
     stickRow.appendChild(stickToggle)
     list.appendChild(stickRow)
+    const hud = createHudControls(preferences)
+    list.append(hud.group)
 
     panel.appendChild(list)
 
@@ -368,6 +371,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     resetBtn.textContent = 'Reset Defaults'
     resetBtn.addEventListener('click', () => {
       preferences.reset()
+      hud.sync()
       updateMusicToggle()
       syncVolumeUi()
       syncQualityUi()

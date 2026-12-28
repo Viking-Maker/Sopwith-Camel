@@ -1,3 +1,5 @@
+import { hudPresets, sanitizeHud, type HudOptions } from './hud'
+
 /** Graphics quality tiers shared by menu, airfield, and future flight settings. */
 export type GraphicsQuality = 'high' | 'medium' | 'low'
 
@@ -6,7 +8,7 @@ export type GraphicsQuality = 'high' | 'medium' | 'low'
  * Kept independent of campaign saves per docs/ARCHITECTURE.md so Codex
  * can integrate these values directly into flight settings later.
  */
-export interface GamePreferences {
+export interface GamePreferences extends HudOptions {
   readonly version: 1
   /** Whether background music playback is allowed when activated by the player. */
   musicEnabled: boolean
@@ -38,6 +40,7 @@ export const PREFERENCES_STORAGE_KEY = 'sopwith-camel.preferences.v1'
 export function createDefaultPreferences(prefersReducedMotion = false): GamePreferences {
   return {
     version: 1,
+    ...hudPresets.Standard,
     musicEnabled: true,
     musicVolume: 0.35,
     graphicsQuality: 'high',
@@ -64,6 +67,7 @@ export function sanitizePreferences(
   const data = raw as Record<string, unknown>
   return {
     version: 1,
+    ...sanitizeHud(data, fallback),
     musicEnabled: typeof data.musicEnabled === 'boolean' ? data.musicEnabled : fallback.musicEnabled,
     musicVolume: typeof data.musicVolume === 'number' ? clampVolume(data.musicVolume) : fallback.musicVolume,
     graphicsQuality: isGraphicsQuality(data.graphicsQuality) ? data.graphicsQuality : fallback.graphicsQuality,

@@ -1,0 +1,46 @@
+.hud-options {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: .65em;
+  color: #fff9e9;
+  background: #10161066;
+  border: 1px solid #dfc38c80;
+  border-radius: 4px;
+}
+.hud-options legend {
+  padding: 0 .5em;
+  color: #ffdb8c;
+  font: bold 1.15em Georgia, serif;
+}
+.hud-presets { display: flex; gap: .4em; margin-bottom: .5em }
+.hud-options button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  padding: .4em;
+  background: transparent;
+  border: 1px solid #dfc38c66;
+  border-radius: 4px;
+  flex: 1;
+}
+.hud-options button[aria-pressed=true] { color: #192924; background: #ffdb8c }
+.hud-options > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6em;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-top: 1px solid #dfc38c33;
+  border-radius: 0;
+}
+.hud-options strong { color: #ffdb8c }
+.hud-options button:not([aria-pressed=true]):hover { background-color: #dfc38c33; color: white }
+.hud-options button:focus { outline: 2px solid white; outline-offset: 1px }
+@media (max-width: 480px) {
+  .hud-presets { flex-wrap: wrap }
+  .hud-options { font-size: 14px }
+}

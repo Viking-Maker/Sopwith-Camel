@@ -1,3 +1,4 @@
+import { hudPresets } from './hud'
 import { describe, expect, test, vi } from 'vitest'
 import {
   PREFERENCES_STORAGE_KEY,
@@ -43,7 +44,7 @@ describe('preferences store', () => {
     })
 
     expect(updated).toEqual({
-      version: 1,
+      ...createDefaultPreferences(),
       musicEnabled: false,
       musicVolume: 0.72,
       graphicsQuality: 'medium',
@@ -91,4 +92,18 @@ describe('preferences store', () => {
     expect(store.update({ musicVolume: 0.5 }).musicVolume).toBe(0.5)
     expect(store.get().musicVolume).toBe(0.5)
   })
+})
+
+test('HUD defaults migrate v1 saves, validate overrides and reset without storing a stale preset', () => {
+  const storage = createMemoryStorage({
+    [PREFERENCES_STORAGE_KEY]: JSON.stringify({ version: 1, musicEnabled: false }),
+  })
+  const store = createPreferencesStore(storage)
+  expect(store.get()).toMatchObject(hudPresets.Standard)
+  store.update(hudPresets.Immersive)
+  store.update({ leadIndicator: true })
+  const saved = createPreferencesStore(storage)
+  expect(saved.get()).toMatchObject({ ...hudPresets.Immersive, leadIndicator: true, musicEnabled: false })
+  expect(saved.reset()).toMatchObject(hudPresets.Standard)
+  expect(sanitizePreferences({ enemyIdentification: 'yes', directionalArrows: 0 })).toMatchObject(hudPresets.Standard)
 })

@@ -8,7 +8,7 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 | --- | --- | --- | --- |
 | A11 | Antigravity | Merged in PR #28, refinements deferred | Cockpit and physical gunsight |
 | A12 / Sol01 | Codex | PR #31 | Historical target cues and two-aircraft combat report |
-| A12 / Astra13 | Codex | After #31 | HUD presets and individual assistance choices |
+| A12 / Astra13 | Codex | In review | HUD presets and individual assistance choices |
 | A13 / Astra14 | Codex | Astra13 options defined | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
 | C11 | Codex | Merged in PR #29 | [Airborne 2v2 session](COMBAT_SESSION.md) |
@@ -34,6 +34,8 @@ The [Quick Dogfight report](QUICK_DOGFIGHT.md) lists **Your aircraft** and **Ene
 **Sol01 acceptance.** Verify an undamaged player defeating a damaged enemy, a damaged winner with late damage, defeat, mutual loss and an unrelated enemy crash. Compare the report to both frozen states. Verify a clean Fly Again. Check distant, intermediate, close and off-screen contacts and report layout on desktop, landscape and portrait phone, tablet and TV.
 
 **Astra13 · HUD presets.** Offer Arcade, Standard (default) and Immersive displays with individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable and preserve projectile trajectories and AI.
+
+[Implementation and screenshots](HUD.md) in review. Check close identification, independent lead and arrow controls, cockpit sight and device navigation before release.
 
 ## A13 · Settings and controller continuity
 
