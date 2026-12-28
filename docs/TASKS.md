@@ -9,10 +9,10 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 | A11 | Antigravity | Merged in PR #28, refinements deferred | Cockpit and physical gunsight |
 | A12 / Sol01 | Codex | PR #31 | Historical target cues and two-aircraft combat report |
 | A12 / Astra13 | Codex | Merged in PR #32 | HUD presets and individual assistance choices |
-| A13 / Astra14 | Codex | In review | Persistent preferences and controller continuity |
+| A13 / Astra14 | Codex | Merged in PR #33 | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
 | C11 | Codex | Merged in PR #29 | [Airborne 2v2 session](COMBAT_SESSION.md) |
-| A14 / Astra15 | Codex | C11 merged, after Astra14 | Wingmen and multiple opponents in play |
+| A14 / Astra15 | Codex | In review | [Playable 2v2 and wingman orders](PATROL.md) |
 | C12 | Codex | Merged in PR #30 | [Airfield service and inventory](AIRFIELD_SERVICE.md) |
 
 Default to one active feature. Use Astra for Codex tasks of any complexity, prioritizing player needs and dependencies. Sol01 is a historical assignment. Use the Astra IDs above for the next PRs. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
@@ -62,6 +62,8 @@ Use a dedicated simulation branch. Generalize the current one-opponent encounter
 **Acceptance.** Replay a seeded fight, test target changes and occlusion, friendly fire, pilot loss, late rounds, team outcomes and restart. Measure simulation cost and publish the A14 integration example.
 
 ## A14 · Wingmen and larger fights
+
+**Astra15 in review.** [Patrol controls, screenshots and measurements](PATROL.md). Keep the cap at two per side pending device checks.
 
 Consume the [C11 session](COMBAT_SESSION.md) as the single simulation owner. Render independent aircraft, effects and audio. Add friendly identification, target switching, formation selection and controller/touch orders with period-appropriate acknowledgements. Start with cover, attack and regroup, then complete the [order set](CONTROLS.md). Keep Quick Dogfight one-versus-one available. Confirm target and order bindings before changing A11's Y toggle. Display the frozen C11 team outcome and individual contributions without recounting hits.
 

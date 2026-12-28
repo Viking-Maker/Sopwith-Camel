@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A14 / Astra15 adds [2v2 patrols](docs/PATROL.md) alongside the 1v1 duel in Quick Dogfight. Switch targets, signal a wingman, spectate after a loss and replay from the four-pilot combat report.
+
 - A13 / Astra14 shares [device settings](docs/SETTINGS.md) across screens, adds pause reset and requires controller release after transitions to prevent unwanted actions.
 
 - A12 / Astra13 adds [flight HUD presets](docs/HUD.md) and five independent controls to Settings and pause. Standard preserves the existing display.

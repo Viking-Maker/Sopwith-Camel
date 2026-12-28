@@ -2,7 +2,7 @@
 
 See [device settings and Xbox Edge recovery](SETTINGS.md) for saved controls, defaults and reconnect behavior.
 
-## Playable Free Flight controls
+## Playable flight controls
 
 | Action | Standard Xbox mapping | Keyboard |
 | --- | --- | --- |
@@ -12,13 +12,15 @@ See [device settings and Xbox Edge recovery](SETTINGS.md) for saved controls, de
 | Free look | Right stick | WASD |
 | Less / more throttle | LB / RB | Q / E |
 | Wheel brakes (on ground) | LT | Shift |
-| Focus enemy camera (airborne, First Contact) | Hold LT | Hold Shift or T |
+| Focus enemy camera (airborne, First Contact and Quick Dogfight) | Hold LT | Hold Shift or T |
 | Fire machine guns | Hold RT (button 7) | Hold F |
 | Boost while held, up to 3 seconds | A after release | Space |
 | Toggle leveling | Left stick click | L |
 | Hold rear view | Right stick click | R |
 | Cycle chase distance | D-pad up | C |
 | Toggle cockpit / chase view | Y (button 3) | V |
+| Cycle visible enemy in 2v2 | Tap X (button 2) | Tap X |
+| Wingman signals in 2v2 | Hold X (380 ms) | Hold X |
 | Toggle landing aid | D-pad down | G |
 | Restart Target Practice (when complete) | X (button 2) | Enter |
 | Pause | Menu, View or B | Escape or P |
@@ -26,9 +28,11 @@ See [device settings and Xbox Edge recovery](SETTINGS.md) for saved controls, de
 
 Tap to start, drag to steer, hold the right-thumb **FIRE** button while steering on touch screens, tap **Cockpit** / **Chase** to toggle views, and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. See [Free Flight](FREE_FLIGHT.md), [First Shots](FIRST_SHOTS.md) and [Cockpit View](COCKPIT_VIEW.md) for quality settings, gunnery integration, cockpit camera and screenshots.
 
+In 2v2, tap **Target** or **Orders** on touch screens. Select a signal with the D-pad or arrows and A or Enter. B or Escape cancels an order. A hold consumes the tap. Choosing a formation also recalls No. 2. After losing your aircraft choose **Spectate No. 2**, **Restart patrol** or **Main menu**.
+
 ## Planned game controls
 
-**Binding conflicts to resolve before formations.** A11 proposes Y for cockpit toggle, V on keyboard and a touch button. The earlier Y target/order proposal below conflicts. Keep the camera accessible and agree a distinct mapping before A14. B currently pauses in flight and D-pad up changes chase distance. Resolve these overlaps before adding aerobatics or more camera controls. Never bind two simultaneous actions to one gesture.
+[Patrol](PATROL.md) reserves X for target and orders, Y for camera. Future secondary weapons and evasive maneuvers need separate mappings that keep the existing pause and camera controls available.
 
 Use a shared action map. Support every screen from startup through restart with an Xbox controller. Detect reserved buttons and provide an alternate pause binding. Pause on disconnect and require deliberate resume.
 
@@ -42,8 +46,8 @@ Use a shared action map. Support every screen from startup through restart with 
 | B | Evasive break |
 | B + left / right | Barrel roll in that direction |
 | B + up / down | Split-S / Immelmann |
-| X tap / hold | Release secondary / weapon wheel |
-| Y tap / hold | Cycle target / wingman wheel |
+| X tap / hold | Cycle target / wingman signals in 2v2 |
+| Y | Toggle cockpit / chase |
 | Left / right stick click | Toggle leveling / rear view |
 | D-pad up / down | Cycle camera / landing aid |
 | D-pad left / right | Tactical map / cycle secondary |

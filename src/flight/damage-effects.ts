@@ -317,8 +317,16 @@ export class DamageEffects {
   }
 
   /** Spawn crisp one-shot canvas/wood debris when a component hit or structural failure occurs. */
+  breakup({ x, y, z }: T.Vector3) {
+    for (let i = 0; i < 9; i++) {
+      const vx = this.rand() * 10 - 5, vz = this.rand() * 10 - 5
+      this.emitSmoke(x, y, z, vx, this.rand() * 4, vz, 2.4, 1.2, 6, this.colorHeavySmoke)
+      this.emitPart(x, y, z, vx * 2, this.rand() * 6, vz * 2, 2.2, 1, 2.5, this.colorWood)
+    }
+  }
+
   ingestDamageEvent(event: DamageAppliedEvent): void {
-    const isEnemy = event.aircraftId === 'dr1-1'
+    const isEnemy = event.aircraftId.startsWith('dr1-')
     const baseColor = isEnemy ? this.colorFokkerRed : this.colorCamelCanvas
     // Small wood/fabric splinters (skip oversized parts on player camera)
     const count = event.newlyDestroyed && isEnemy ? 6 : (isEnemy ? 2 : 1)

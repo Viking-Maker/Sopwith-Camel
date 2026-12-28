@@ -1,8 +1,12 @@
 # Project status
 
-## A13 / Astra14 · In review
+## A14 / Astra15 · In review
 
-Codex started [persistent settings and controller continuity](SETTINGS.md) from develop ad5ed46. Simulated Xbox and touch loops passed in Chromium. Physical Xbox Edge input mode, Android and iPad verification remain open. Astra15 follows after integration. No deployment.
+[Quick Dogfight patrols](PATROL.md) integrate C11 from develop 391d5f3. Lead a second Camel, watch the survivor or replay the team result. Verify controller timing, touch targets and performance on the three required devices before any expansion.
+
+## A13 / Astra14 · Merged in PR #33
+
+Codex started [persistent settings and controller continuity](SETTINGS.md) from develop ad5ed46. Simulated Xbox and touch loops passed in Chromium. Physical Xbox Edge input mode, Android and iPad verification remain open.
 
 ## A12 / Astra13 · Merged in PR #32
 

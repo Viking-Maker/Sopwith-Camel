@@ -1,6 +1,6 @@
 # C11 · Airborne 2v2 session for A14
 
-Use [CombatSession](../src/simulation/combat-session.ts) for the two-Camel versus two-Dr.I encounter. It owns one [C10 Sortie](FORMATION_AI.md), which advances all four aircraft, pilots, guns, rounds and damage models. The existing First Contact and Quick Dogfight paths remain separate.
+Use [CombatSession](../src/simulation/combat-session.ts) for the two-Camel versus two-Dr.I encounter. It owns one [C10 Sortie](FORMATION_AI.md), which advances all four aircraft, pilots, guns, rounds and damage models. The [playable patrol](PATROL.md) uses this session. First Contact and the duel keep their original path.
 
 ## Integration example
 
@@ -36,7 +36,7 @@ function readFrame() {
 }
 ```
 
-- Call fixedTick once per STEP_SECONDS (1/60 s). Controls contains `flight: { throttle, roll, pitch }` and `trigger: boolean`. Supply the human controls every tick, including a released trigger. Never tick Flight, FirstContactEncounter, GunnerySession or a second Sortie for these aircraft. Keep the presentation accumulator and interpolation separate.
+- Call fixedTick once per STEP_SECONDS (1/60 s). Controls contains `flight: { throttle, roll, pitch }` and `trigger: boolean`. Patrol also supplies optional boost, leveling and sectorAid flags for manual flight. They default to the original C11 behavior when omitted. Supply the human controls every tick, including a released trigger. Never tick Flight, FirstContactEncounter, GunnerySession or a second Sortie for these aircraft. Keep the presentation accumulator and interpolation separate.
 - Use `combat.paused = true` and discard paused time. Paused or finished steps return null without replaying events. Keep stepping after player loss with neutral input while the team fight continues.
 - `restart()` recreates the opening from copied poses, layout, bases and seeds. It clears pause, commands, assignments, projectile buffers, scores and results, then scans the initial contacts again. Drop old views and clear effects, held inputs and the frame accumulator. IDs and projectile sequences repeat across restarts. Create another session to change the scenario.
 

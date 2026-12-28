@@ -1,4 +1,6 @@
-# A10 — Quick Dogfight and Combat Report
+# Quick Dogfight and Combat Report
+
+Choose **1v1 · Duel** (default) or **2v2 · Patrol** on the assignment sheet. See [Astra15](PATROL.md) for patrol controls, session ownership and team results. The following describes the original duel.
 
 Task A10 turns the existing A08/A09 **First Contact** encounter into a complete, repeatable one-on-one **Quick Dogfight** game mode over Vert Galant with a WWI Royal Flying Corps preflight order screen, authoritative Victory/Defeat/Draw outcome resolution, a 4-second post-destruction observation window, and an aged-paper **Combat Report (Form A.F. W.3338)**.
 

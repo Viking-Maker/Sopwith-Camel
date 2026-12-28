@@ -29,6 +29,8 @@
       <div id="compass"><div id="tape"></div><b id="heading">N 000°</b></div>
       <button id="pause" aria-label="Pause and settings"><span aria-hidden="true"></span></button>
     </header>
+    <div id="wingCue" hidden><i>↑</i><span></span></div>
+    <div id="wingStatus" role="status" hidden></div>
     <div id="enemyIdentification" aria-hidden="true" hidden>Dr.I <span id="enemyTagDist"></span></div>
     <div id="enemyOffscreen" aria-hidden="true" hidden>
       <i class="arrow"></i>
@@ -74,7 +76,7 @@
         <button id="focusBtn" data-key="KeyT" aria-label="Focus enemy" hidden>FOCUS</button>
         <button id="fire" data-key="KeyF" aria-label="Fire machine guns">FIRE</button>
       </div>
-      <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button><button id="cameraBtn" type="button" aria-label="Toggle cockpit view" aria-pressed="false">Cockpit</button></div>
+      <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button id="cycle" hidden>Target</button><button id="orders" hidden>Orders</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button><button id="cameraBtn" type="button" aria-label="Toggle cockpit view" aria-pressed="false">Cockpit</button></div>
     </div>
     <div id="dogfightObserve" role="status" aria-live="polite" hidden>
       <span id="dogfightObserveTitle">Fokker Dr.I Down</span>
@@ -97,13 +99,15 @@
       <div class="preflight-grid">
         <div class="preflight-orders">
           <span class="preflight-label">Assignment</span>
-          <span class="preflight-value">Airborne 1-on-1 Intercept</span>
-          <span class="preflight-sub">Sopwith Camel F.1 · 300 m altitude</span>
+          <div class="sortie-choice">
+            <button class="rfc-chip" id="duel" aria-pressed="true">1v1 · Duel</button>
+            <button class="rfc-chip" id="pair" aria-pressed="false">2v2 · Patrol</button>
+          </div>
         </div>
         <div class="preflight-orders">
-          <span class="preflight-label">Hostile Contact</span>
-          <span class="preflight-value">Fokker Dr.I (425/17)</span>
-          <span class="preflight-sub">Approaching 485 m ahead, crossing right</span>
+          <span class="preflight-label">Airborne intercept · 300 m</span>
+          <span class="preflight-value" id="roster">Sopwith Camel vs Fokker Dr.I</span>
+          <span class="preflight-sub" id="briefing">Approaching 485 m ahead, crossing right</span>
         </div>
       </div>
       <div class="difficulty-section">
@@ -123,6 +127,19 @@
     </div>
   </section>
 
+  <section id="signals" class="dogfight-overlay" role="dialog" aria-modal="true" aria-labelledby="signalTitle" hidden>
+    <div class="rfc-sheet">
+      <span class="rfc-kicker">Royal Flying Corps · No. 2</span>
+      <h1 id="signalTitle" class="rfc-title"></h1>
+      <p id="signalBrief"></p>
+      <div id="signalOrders" class="signal-grid"></div>
+      <div id="signalLayout">
+        <h2 class="preflight-label">Formation · recall to station</h2>
+        <div id="shapes" class="signal-grid"></div>
+      </div>
+      <div class="rfc-actions"><button class="rfc-btn" id="closeSignals">Cancel</button></div>
+    </div>
+  </section>
   <section id="combatReport" class="dogfight-overlay" role="dialog" aria-modal="true" aria-labelledby="reportTitle" hidden>
     <div class="rfc-sheet">
       <div class="rfc-letterhead">
@@ -143,6 +160,7 @@
         </div>
         <span id="reportStamp" class="rfc-stamp" data-outcome="victory">Confirmed Victory</span>
       </div>
+      <div id="teamLedger" hidden></div>
       <div class="report-ledger">
         <div class="ledger-row"><span class="ledger-key">Duration</span><span id="reportDuration" class="ledger-val">00:00</span></div>
         <div class="ledger-row"><span class="ledger-key">Difficulty</span><span id="reportDifficulty" class="ledger-val">Regular</span></div>

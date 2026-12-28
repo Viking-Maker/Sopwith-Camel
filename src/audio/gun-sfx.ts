@@ -8,7 +8,7 @@ export interface GunAudioController {
   setVolume(volume: number): void
   setMuted(muted: boolean): void
   playShot(gun: 'left' | 'right', tracer: boolean): void
-  playEnemyShot(gun: 'left' | 'right', tracer: boolean, distanceMeters: number): void
+  playEnemyShot(gun: 'left' | 'right', tracer: boolean, distanceMeters: number, pan?: number, id?: string): void
   playTargetHit(destroyed: boolean): void
   playIncomingHit(): void
   playNearMiss(distanceMeters: number): void
@@ -18,7 +18,8 @@ export interface GunAudioController {
   playStructuralFailure(): void
   playGroundImpact(): void
   playOverheat(): void
-  updateEnemyEngine(distanceMeters: number, speedMps: number, active: boolean): void
+  updateEnemyEngine(distanceMeters: number, speedMps: number, active: boolean, pan?: number, id?: string): void
+  resetEngines(): void
   suspend(): void
   resume(): void
   dispose(): void
@@ -28,14 +29,12 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
   let ctx: AudioContext | null = null
   let masterGain: GainNode | null = null
   let noiseBuffer: AudioBuffer | null = null
-  let engineOsc: OscillatorNode | null = null
-  let engineGain: GainNode | null = null
-  let engineFilter: BiquadFilterNode | null = null
+  const engines = new Map<string, ReturnType<typeof createEngine>>()
   let volume = Math.max(0, Math.min(1, initialVolume))
   let muted = false
   let disposed = false
   let lastShotAudioTime = -1
-  let lastEnemyShotAudioTime = -1
+  const lastEnemyShot = new Map<string, number>()
   let lastNearMissTime = -1
 
   function ensureContext(): AudioContext | null {
@@ -72,21 +71,23 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
     return ctx
   }
 
-  function ensureEnemyEngine(audio: AudioContext, destination: GainNode): void {
-    if (engineOsc) return
-    engineOsc = audio.createOscillator()
+  function createEngine(audio: AudioContext, destination: GainNode) {
+    const engineOsc = audio.createOscillator()
     engineOsc.type = 'sawtooth'
     engineOsc.frequency.value = 82
-    engineFilter = audio.createBiquadFilter()
+    const engineFilter = audio.createBiquadFilter()
     engineFilter.type = 'lowpass'
     engineFilter.frequency.value = 260
     engineFilter.Q.value = 2.2
-    engineGain = audio.createGain()
+    const engineGain = audio.createGain()
     engineGain.gain.value = 0
     engineOsc.connect(engineFilter)
     engineFilter.connect(engineGain)
-    engineGain.connect(destination)
+    const stereo = audio.createStereoPanner?.()
+    engineGain.connect(stereo ?? destination)
+    stereo?.connect(destination)
     engineOsc.start()
+    return { engineOsc, engineGain, engineFilter, stereo }
   }
 
   function syncGain(): void {
@@ -153,7 +154,7 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
       osc.start(start)
       osc.stop(start + 0.05)
     },
-    playEnemyShot(gun: 'left' | 'right', tracer: boolean, distanceMeters: number) {
+    playEnemyShot(gun: 'left' | 'right', tracer: boolean, distanceMeters: number, pan = 0, id = 'dr1-1') {
       if (muted || volume <= 0.001) return
       if (distanceMeters > 700) return
       const audio = ensureContext()
@@ -164,8 +165,8 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
       if (gainScale < 0.008) return
 
       const now = audio.currentTime
-      const start = Math.max(now, lastEnemyShotAudioTime + 0.018)
-      lastEnemyShotAudioTime = start
+      const start = Math.max(now, (lastEnemyShot.get(id) ?? -1) + 0.018)
+      lastEnemyShot.set(id, start)
 
       // Distinct deeper/harsher LMG 08/15 "Spandau" report attenuated by distance
       const src = audio.createBufferSource()
@@ -182,7 +183,12 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
 
       src.connect(filter)
       filter.connect(env)
-      env.connect(masterGain)
+      const stereo = audio.createStereoPanner?.()
+      if (stereo) {
+        stereo.pan.value = pan
+        stereo.connect(masterGain)
+      }
+      env.connect(stereo ?? masterGain)
       src.start(start, gun === 'left' ? 0.22 : 0.34, 0.08)
     },
     playTargetHit(destroyed: boolean) {
@@ -412,22 +418,38 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
       env.connect(masterGain)
       src.start(now, 0.1, 0.38)
     },
-    updateEnemyEngine(distanceMeters: number, speedMps: number, active: boolean) {
+    updateEnemyEngine(distanceMeters: number, speedMps: number, active: boolean, pan = 0, id = 'dr1-1') {
       if (!ctx || !masterGain || ctx.state !== 'running') return
+      let engine = engines.get(id)
       if (!active || muted || volume <= 0.001 || distanceMeters > 450) {
-        if (engineGain) engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
+        engine?.engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
         return
       }
-      ensureEnemyEngine(ctx, masterGain)
-      if (!engineOsc || !engineGain || !engineFilter) return
+      if (!engine) {
+        engine = createEngine(ctx, masterGain)
+        engines.set(id, engine)
+      }
+      const { engineGain, engineOsc, engineFilter, stereo } = engine
+      stereo?.pan.setTargetAtTime(pan, ctx.currentTime, 0.04)
       const prox = Math.max(0, 1 - distanceMeters / 450)
       const level = prox * prox * 0.085
       engineGain.gain.setTargetAtTime(level, ctx.currentTime, 0.06)
       engineOsc.frequency.setTargetAtTime(68 + Math.min(52, speedMps * 0.9), ctx.currentTime, 0.08)
       engineFilter.frequency.setTargetAtTime(180 + prox * 280, ctx.currentTime, 0.08)
     },
+    resetEngines() {
+      for (const { engineOsc, stereo, engineGain } of engines.values()) {
+        engineOsc.stop()
+        engineOsc.disconnect()
+        stereo?.disconnect()
+        engineGain.disconnect()
+      }
+      engines.clear()
+      lastEnemyShot.clear()
+      lastShotAudioTime = -1
+    },
     suspend() {
-      if (engineGain && ctx) engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03)
+      if (ctx) for (const { engineGain } of engines.values()) engineGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03)
       if (ctx && ctx.state === 'running') {
         void ctx.suspend().catch(() => {})
       }
@@ -440,13 +462,7 @@ export function createGunAudio(initialVolume = 0.5): GunAudioController {
     dispose() {
       if (disposed) return
       disposed = true
-      if (engineOsc) {
-        try { engineOsc.stop() } catch { /* already stopped */ }
-        engineOsc.disconnect()
-        engineOsc = null
-      }
-      engineGain = null
-      engineFilter = null
+      this.resetEngines()
       if (ctx) {
         void ctx.close().catch(() => {})
         ctx = null
