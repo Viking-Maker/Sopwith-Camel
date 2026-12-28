@@ -2,7 +2,7 @@
 
 ## C11 · Codex review handoff
 
-[Multi-aircraft combat session](COMBAT_SESSION.md) on [codex/c11-multi-aircraft-combat](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c11-multi-aircraft-combat) starts from develop 7367035. C11 wraps C10 for one human and three AI aircraft. Seed 91 replayed 7,200 ticks twice with identical states, 346 shots, 15 hits and one loss. See the PR for repository checks. No deployment or physical device verification. A14 owns playable integration and device profiling after merge.
+[Multi-aircraft combat session](COMBAT_SESSION.md) on [codex/c11-multi-aircraft-combat](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c11-multi-aircraft-combat) starts from develop 7367035. C11 wraps C10 for one human and three AI aircraft. Seed 91 replayed 7,200 ticks twice with identical states, 346 shots, 15 hits and one loss. [PR #29](https://github.com/Viking-Maker/Sopwith-Camel/pull/29) implementation 0b09e97 passed typecheck, lint, 207 unit tests with benchmarks enabled, production build and 52 Chromium checks. No deployment or physical device verification. A14 owns playable integration and device profiling after merge.
 
 ## Current handoff · December 27, 2026
 
