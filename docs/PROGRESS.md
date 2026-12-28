@@ -1,8 +1,12 @@
 # Project status
 
+## A12 / Astra13 · In review
+
+[HUD presets and overrides](HUD.md) share device preferences in Settings and pause. Standard retains the Sol01 cues. Physical Xbox, Android and iPad verification remains pending. Astra14 can use the HUD fields for settings and controller continuity.
+
 ## A12 / Sol01 · [PR #31](https://github.com/Viking-Maker/Sopwith-Camel/pull/31)
 
-Historical targeting and [two-aircraft combat reports](QUICK_DOGFIGHT.md) replace the visible diamond and show both aircraft's final condition. The off-screen arrow remains. Physical Xbox Series X, Android and iPad verification is pending. The owner accepts the current cockpit for now. Defer refinements. Astra13 handles HUD options next.
+Historical targeting and [two-aircraft combat reports](QUICK_DOGFIGHT.md) replace the visible diamond and show both aircraft's final condition. The off-screen arrow remains. Physical Xbox Series X, Android and iPad verification is pending. The owner accepts the current cockpit for now. Defer refinements.
 
 ## C12 · Merged in [PR #30](https://github.com/Viking-Maker/Sopwith-Camel/pull/30)
 

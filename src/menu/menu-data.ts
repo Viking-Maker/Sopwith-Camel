@@ -54,7 +54,7 @@ export const MAIN_MENU_PRIMARY_ITEMS: readonly MenuItemSpec[] = [
   {
     id: 'settings',
     label: 'Settings',
-    subtitle: 'Music, graphics & controller options',
+    subtitle: 'HUD, music, graphics & controls',
     tier: 'primary',
     action: { kind: 'panel', panel: 'settings' },
   },

@@ -1,3 +1,5 @@
+import { createHudControls } from '../settings/hud-controls'
+import { createPreferencesStore } from '../settings/preferences'
 import { attitude, guidance, tuning as groundTuning } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
@@ -247,6 +249,16 @@ function start() {
   }
   const distance = element('distance') as HTMLSelectElement
   const quality = element('quality') as HTMLSelectElement
+  const preferences = createPreferencesStore()
+  element('abandonDogfight').before(createHudControls(preferences).group)
+  let display = preferences.get()
+  function applyHud(settings: typeof display) {
+    display = settings
+    document.body.classList.toggle('hide-instruments', !display.flightInstruments)
+  }
+  applyHud(display)
+  preferences.subscribe(applyHud)
+
   const getDialogItems = () =>
     Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a')).filter(
       el => !el.hidden && !el.closest('[hidden]') && el.offsetParent !== null,
@@ -693,7 +705,7 @@ function start() {
   function updateReticle() {
     const sight = view.gunsight
     const reticle = element('reticle')
-    reticle.hidden = !sight.visible || game.mode === 'crashed'
+    reticle.hidden = !display.targetingAssistance || !sight.visible || game.mode === 'crashed'
     if (!reticle.hidden) {
       reticle.style.left = `${sight.x.toFixed(2)}%`
       reticle.style.top = `${sight.y.toFixed(2)}%`
@@ -711,18 +723,19 @@ function start() {
     if (eHud && game.mode !== 'crashed') {
       const proj = view.combatProjection
       const distText = `${Math.round(eHud.distanceMeters)}m`
-      const identificationOpacity = Math.min(1, Math.max(0,
+      const identificationOpacity = display.enemyIdentification === 'Full' ? 1 : Math.min(1, Math.max(0,
         (eHud.distanceMeters - ENEMY_IDENTIFICATION_HIDDEN_METERS)
         / (ENEMY_IDENTIFICATION_FULL_METERS - ENEMY_IDENTIFICATION_HIDDEN_METERS),
       ))
-      identification.hidden = !proj.enemy.visible || !proj.enemy.onScreen || identificationOpacity === 0
+      identification.hidden = display.enemyIdentification === 'Off' || identificationOpacity === 0
+        || !proj.enemy.visible || !proj.enemy.onScreen
       if (!identification.hidden) {
         identification.style.setProperty('--contact-x', `${proj.enemy.x.toFixed(2)}%`)
         identification.style.setProperty('--contact-y', `${proj.enemy.y.toFixed(2)}%`)
         identification.style.opacity = String(identificationOpacity)
         element('enemyTagDist').textContent = distText
       }
-      offscreen.hidden = !proj.enemy.visible || proj.enemy.onScreen
+      offscreen.hidden = !display.directionalArrows || !proj.enemy.visible || proj.enemy.onScreen
       if (!offscreen.hidden) {
         offscreen.style.left = `${proj.enemy.x.toFixed(2)}%`
         offscreen.style.top = `${proj.enemy.y.toFixed(2)}%`
@@ -731,7 +744,7 @@ function start() {
         element('enemyOffscreenDist').textContent = distText
       }
 
-      if (proj.lead.visible && proj.lead.onScreen) {
+      if (display.leadIndicator && proj.lead.visible && proj.lead.onScreen) {
         leadPip.hidden = false
         leadPip.style.left = `${proj.lead.x.toFixed(2)}%`
         leadPip.style.top = `${proj.lead.y.toFixed(2)}%`
@@ -742,7 +755,7 @@ function start() {
       hitVignette.style.opacity = eHud.incomingHitFlash > 0.01
         ? (eHud.incomingHitFlash * 0.85).toFixed(2)
         : '0'
-      if (proj.incomingAngleDeg !== null && eHud.incomingHitFlash > 0.04) {
+      if (display.directionalArrows && proj.incomingAngleDeg !== null && eHud.incomingHitFlash > 0.04) {
         incomingDir.hidden = false
         incomingDir.style.transform = `translate(-50%, -50%) rotate(${proj.incomingAngleDeg.toFixed(1)}deg)`
       } else {

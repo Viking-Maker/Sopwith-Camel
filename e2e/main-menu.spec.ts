@@ -157,6 +157,18 @@ test('Xbox controller D-pad moves focus, A opens Free Flight submenu, B returns'
   await setPad(1)
   await expect(page.getByRole('region', { name: 'Free Flight Launch Options' })).toBeHidden()
   await expect(page.getByRole('button', { name: /Free Flight/i })).toBeFocused()
+  await setPad(-1)
+
+  // Exercise the shared HUD buttons with a standard Xbox mapping.
+  await page.getByRole('button', { name: /Settings/i }).click()
+  await page.getByRole('button', { name: 'Standard' }).focus()
+  await setPad(13)
+  const immersive = page.getByRole('button', { name: 'Immersive' })
+  await expect(immersive).toBeFocused()
+  await setPad(-1)
+  await setPad(0)
+  await expect(immersive).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /Flight instruments/ })).toContainText('Off')
 })
 
 test('main menu falls back cleanly to illustrated painting when WebGL is unavailable', async ({ page }) => {
