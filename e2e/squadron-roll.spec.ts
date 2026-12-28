@@ -1,0 +1,543 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { build } from 'vite'
+import type { SquadronRollPilot } from '../src/campaign/presentation/squadron-roll'
+
+declare global {
+  interface Window {
+    squadronRollApi: {
+      createSquadronRoll: (pilots: readonly SquadronRollPilot[], playerId: string) => HTMLElement
+    }
+    __squadronRollXss?: boolean
+  }
+}
+
+const rollCss = readFileSync(
+  fileURLToPath(new URL('../src/campaign/presentation/squadron-roll.css', import.meta.url)),
+  'utf8',
+)
+
+const fixtureCss = `
+  html, body { margin: 0; padding: 0; }
+  body {
+    box-sizing: border-box;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 16px;
+    background: radial-gradient(circle at center, #1b2826, #0b1211);
+  }
+  #squadron-roll-stage {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+  }
+`
+
+const fixtureHtml = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Squadron roll fixture</title>
+  </head>
+  <body>
+    <main id="squadron-roll-stage"></main>
+  </body>
+</html>`
+
+function pilot(overrides: Partial<SquadronRollPilot> & Pick<SquadronRollPilot, 'id' | 'name'>): SquadronRollPilot {
+  return {
+    role: 'wingman',
+    rank: 'Second Lieutenant',
+    origin: 'Yorkshire, England',
+    status: 'active',
+    victories: 0,
+    sorties: 0,
+    medals: [],
+    ...overrides,
+  }
+}
+
+const PLAYER = pilot({
+  id: 'p1',
+  name: 'Arthur William Bigglesworth',
+  role: 'player',
+  origin: 'Yorkshire, England',
+  victories: 4,
+  sorties: 9,
+  medals: ['Military Cross'],
+})
+
+const SAME_NAME_WINGMAN = pilot({
+  id: 'p2',
+  name: 'Arthur William Bigglesworth',
+  rank: 'Lieutenant',
+  origin: 'Edinburgh, Scotland',
+  victories: 1,
+  sorties: 3,
+  medals: ['Distinguished Flying Cross'],
+})
+
+const FRENCH_WINGMAN = pilot({
+  id: 'p3',
+  name: 'René Paul Fonck',
+  rank: 'Sous-Lieutenant',
+  origin: 'Saulcy-sur-Meurthe, France',
+  victories: 2,
+  sorties: 5,
+  medals: ['Croix de Guerre'],
+})
+
+const REPLACEMENT = pilot({
+  id: 'p4',
+  name: 'Edward George Pearce',
+  rank: 'Second Lieutenant',
+  origin: 'Melbourne, Australia',
+  victories: 0,
+  sorties: 0,
+  medals: [],
+})
+
+const KILLED_ONE = pilot({
+  id: 'k1',
+  name: 'James Albert Stewart',
+  role: 'wingman',
+  rank: 'Lieutenant',
+  origin: 'Toronto, Canada',
+  status: 'killed',
+  victories: 7,
+  sorties: 14,
+  medals: ['Military Cross', 'Distinguished Flying Cross'],
+})
+
+const KILLED_TWO = pilot({
+  id: 'k2',
+  name: 'Pieter Jacobus Botha',
+  rank: 'Second Lieutenant',
+  origin: 'Bloemfontein, South Africa',
+  status: 'killed',
+  victories: 1,
+  sorties: 4,
+  medals: [],
+})
+
+const CAPTURED_ONE = pilot({
+  id: 'c1',
+  name: 'Hugh Fraser Campbell',
+  rank: 'Captain',
+  origin: 'Glasgow, Scotland',
+  status: 'captured',
+  victories: 5,
+  sorties: 11,
+  medals: ['Military Cross'],
+})
+
+const CAPTURED_TWO = pilot({
+  id: 'c2',
+  name: 'Arjan Singh Chand',
+  rank: 'Lieutenant',
+  origin: 'Amritsar, India',
+  status: 'captured',
+  victories: 2,
+  sorties: 6,
+  medals: [],
+})
+
+let bundleScript = ''
+
+test.beforeAll(async () => {
+  const result = await build({
+    configFile: false,
+    logLevel: 'error',
+    build: {
+      write: false,
+      lib: {
+        entry: 'src/campaign/presentation/squadron-roll.ts',
+        name: 'squadronRollApi',
+        formats: ['iife'],
+      },
+    },
+  })
+  const bundle = Array.isArray(result) ? result[0] : result
+  if (!bundle || !('output' in bundle)) throw new Error('Missing squadron roll bundle')
+  const chunk = bundle.output.find(item => item.type === 'chunk')
+  if (!chunk || chunk.type !== 'chunk') throw new Error('Missing squadron roll chunk')
+  bundleScript = chunk.code
+})
+
+async function openRoll(
+  page: Page,
+  pilots: readonly SquadronRollPilot[],
+  playerId: string,
+): Promise<Locator> {
+  await page.setContent(fixtureHtml)
+  await page.addStyleTag({ content: rollCss })
+  await page.addStyleTag({ content: fixtureCss })
+  await page.addScriptTag({ content: bundleScript })
+  await page.evaluate(
+    ({ entries, currentId }) => {
+      const stage = document.getElementById('squadron-roll-stage')
+      if (!stage) throw new Error('Squadron roll fixture stage is missing')
+      stage.replaceChildren(window.squadronRollApi.createSquadronRoll(entries, currentId))
+    },
+    { entries: pilots, currentId: playerId },
+  )
+  return page.locator('.squadron-roll')
+}
+
+function record(roll: Locator, id: string): Locator {
+  return roll.locator(`.squadron-roll__record[data-pilot-id="${id}"]`)
+}
+
+async function expectReadOnly(roll: Locator): Promise<void> {
+  await expect(
+    roll.locator('button, input, select, textarea, a, [contenteditable], [tabindex], [role="button"]'),
+  ).toHaveCount(0)
+}
+
+async function groupIds(roll: Locator, group: string): Promise<string[]> {
+  return roll.locator(`[data-group="${group}"] .squadron-roll__record`).evaluateAll(elements =>
+    elements.map(element => element.getAttribute('data-pilot-id') ?? ''),
+  )
+}
+
+test('active player is first by ID, wingmen keep input order, and only the matching ID is labelled current', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const input = [FRENCH_WINGMAN, KILLED_ONE, SAME_NAME_WINGMAN, CAPTURED_ONE, PLAYER, REPLACEMENT, CAPTURED_TWO, KILLED_TWO]
+  const roll = await openRoll(page, input, PLAYER.id)
+
+  await expect(roll.getByRole('heading', { level: 2, name: 'Squadron roll' })).toBeVisible()
+  await expect(roll.getByRole('heading', { level: 3, name: 'Serving pilots' })).toBeVisible()
+  await expect(roll.getByRole('heading', { level: 3, name: 'Killed in action' })).toBeVisible()
+  await expect(roll.getByRole('heading', { level: 3, name: 'Captured' })).toBeVisible()
+
+  expect(await groupIds(roll, 'serving')).toEqual(['p1', 'p3', 'p2', 'p4'])
+  expect(await groupIds(roll, 'killed')).toEqual(['k1', 'k2'])
+  expect(await groupIds(roll, 'captured')).toEqual(['c1', 'c2'])
+
+  await expect(roll.locator('[data-field="current"]')).toHaveCount(1)
+  await expect(record(roll, 'p1').locator('[data-field="current"]')).toHaveText('Current pilot')
+  await expect(record(roll, 'p2').locator('[data-field="current"]')).toHaveCount(0)
+  await expect(record(roll, 'p3').locator('[data-field="current"]')).toHaveCount(0)
+  await expect(record(roll, 'p1').getByRole('heading', { level: 4 })).toHaveText(PLAYER.name)
+  await expect(record(roll, 'p2').getByRole('heading', { level: 4 })).toHaveText(SAME_NAME_WINGMAN.name)
+
+  await expect(record(roll, 'p1').locator('[data-field="role"]')).toHaveText('Player')
+  await expect(record(roll, 'p1').locator('[data-field="status"]')).toHaveText('Active')
+  await expect(record(roll, 'p2').locator('[data-field="role"]')).toHaveText('Wingman')
+  await expect(record(roll, 'p2').locator('[data-field="origin"]')).toHaveText(SAME_NAME_WINGMAN.origin)
+  await expect(record(roll, 'p1').locator('[data-field="sorties"]')).toHaveText('9')
+  await expect(record(roll, 'p1').locator('[data-field="victories"]')).toHaveText('4')
+  await expect(roll.locator('[data-field="serving-count"]')).toHaveText('4 pilots')
+  await expect(roll.locator('[data-field="killed-count"]')).toHaveText('2 pilots')
+  await expect(roll.locator('[data-field="captured-count"]')).toHaveText('2 pilots')
+  await expectReadOnly(roll)
+})
+
+test('killed and captured members have separate sections, order and text status labels', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const roll = await openRoll(page, [CAPTURED_TWO, KILLED_TWO, PLAYER, CAPTURED_ONE, KILLED_ONE], 'p1')
+
+  expect(await groupIds(roll, 'serving')).toEqual(['p1'])
+  expect(await groupIds(roll, 'killed')).toEqual(['k2', 'k1'])
+  expect(await groupIds(roll, 'captured')).toEqual(['c2', 'c1'])
+
+  await expect(record(roll, 'k1').locator('[data-field="status"]')).toHaveText('Killed in action')
+  await expect(record(roll, 'k2').locator('[data-field="status"]')).toHaveText('Killed in action')
+  await expect(record(roll, 'c1').locator('[data-field="status"]')).toHaveText('Captured')
+  await expect(record(roll, 'c2').locator('[data-field="status"]')).toHaveText('Captured')
+  await expect(record(roll, 'k1')).toContainText('Killed in action')
+  await expect(record(roll, 'c1')).toContainText('Captured')
+  await expect(roll.locator('[data-group="killed"] .squadron-roll__record')).toHaveCount(2)
+  await expect(roll.locator('[data-group="captured"] .squadron-roll__record')).toHaveCount(2)
+  await expect(roll.locator('[data-group="serving"] .squadron-roll__record')).toHaveCount(1)
+})
+
+test('a replacement with zero victories beside the previous pilot inherits no medals or victories', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const roll = await openRoll(page, [PLAYER, REPLACEMENT], PLAYER.id)
+
+  const previous = record(roll, 'p1')
+  const replacement = record(roll, 'p4')
+
+  await expect(previous.locator('[data-field="victories"]')).toHaveText('4')
+  await expect(previous.locator('[data-field="medals"] li')).toHaveText(['Military Cross'])
+  await expect(replacement.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(replacement.locator('[data-field="sorties"]')).toHaveText('0')
+  await expect(replacement.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+  await expect(replacement).not.toContainText('Military Cross')
+  await expect(replacement.locator('[data-field="medals"] li')).toHaveCount(0)
+
+  await expect(previous.locator('[data-field="victories"]')).not.toHaveText('0')
+  await expect(previous.locator('[data-field="medals"]')).toContainText('Military Cross')
+})
+
+test('empty data shows a clear empty state and no groups or controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const roll = await openRoll(page, [], 'missing-player')
+
+  await expect(roll.getByRole('heading', { level: 2, name: 'Squadron roll' })).toBeVisible()
+  await expect(roll.locator('.squadron-roll__empty')).toHaveText('No pilots on the squadron roll.')
+  await expect(roll.locator('.squadron-roll__group')).toHaveCount(0)
+  await expect(roll.locator('.squadron-roll__record')).toHaveCount(0)
+  await expectReadOnly(roll)
+
+  const metrics = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }))
+  expect(metrics.document).toBeLessThanOrEqual(metrics.viewport)
+  expect(metrics.body).toBeLessThanOrEqual(metrics.viewport)
+})
+
+test('rendering does not mutate a deeply frozen input array and preserves source order', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.setContent(fixtureHtml)
+  await page.addStyleTag({ content: rollCss })
+  await page.addStyleTag({ content: fixtureCss })
+  await page.addScriptTag({ content: bundleScript })
+
+  const result = await page.evaluate(
+    ({ entries, currentId }) => {
+      const freeze = (value: unknown): void => {
+        if (value && typeof value === 'object') {
+          for (const child of Object.values(value as Record<string, unknown>)) freeze(child)
+          Object.freeze(value)
+        }
+      }
+      freeze(entries)
+      const before = JSON.stringify(entries)
+      const stage = document.getElementById('squadron-roll-stage')
+      if (!stage) throw new Error('Squadron roll fixture stage is missing')
+      stage.replaceChildren(window.squadronRollApi.createSquadronRoll(entries, currentId))
+      const records = Array.from(stage.querySelectorAll<HTMLElement>('.squadron-roll__record'))
+      return {
+        before,
+        after: JSON.stringify(entries),
+        order: records.map(item => item.dataset.pilotId ?? ''),
+      }
+    },
+    { entries: [FRENCH_WINGMAN, KILLED_ONE, PLAYER, CAPTURED_ONE], currentId: 'p1' },
+  )
+
+  expect(result.after).toBe(result.before)
+  expect(result.order).toEqual(['p1', 'p3', 'k1', 'c1'])
+})
+
+const LONG_PLAYER = pilot({
+  ...PLAYER,
+  id: 'p-long',
+  name: `Maximilian-Constantine von-Habsburg-Lothringen-Wittelsbach-Farnese-Bourbon-Orléans-Montmorency-Laval ${'W'.repeat(96)}`,
+  rank: 'Second Lieutenant of the Special Reserve',
+  origin: 'A small village with an exceptionally long parish name near the Western Front',
+  medals: ['Distinguished Flying Cross with Bar and a very long official citation clasp'],
+})
+
+const LONG_WINGMAN = pilot({
+  ...FRENCH_WINGMAN,
+  name: '山本五十六・アレクサンドル・コンスタンチノヴィッチ・フォン・ホーエンツォレルン＝ジグマリンゲン',
+  origin: 'サン＝マルタン＝デュ＝ヴィヴィエ＝シュル＝ラ＝メール＝エ＝ド＝ボーモン＝レ＝ゾルム',
+})
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 1280, height: 720 },
+]) {
+  test(`long international names wrap without horizontal overflow and stay readable at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    const roll = await openRoll(page, [PLAYER, LONG_PLAYER, LONG_WINGMAN, KILLED_ONE, CAPTURED_ONE], PLAYER.id)
+
+    await expect(record(roll, 'p1').locator('[data-field="origin"]')).toHaveText(PLAYER.origin)
+    await expect(record(roll, 'p3').getByRole('heading', { level: 4 })).toHaveText(LONG_WINGMAN.name)
+    await expect(record(roll, 'k1').getByRole('heading', { level: 4 })).toHaveText(KILLED_ONE.name)
+
+    const metrics = await page.evaluate(() => {
+      const root = document.documentElement
+      const element = document.querySelector<HTMLElement>('.squadron-roll')
+      if (!element) throw new Error('Squadron roll is missing')
+      const describe = (node: HTMLElement) => {
+        const nodeRect = node.getBoundingClientRect()
+        return {
+          scrollWidth: node.scrollWidth,
+          clientWidth: node.clientWidth,
+          left: nodeRect.left,
+          right: nodeRect.right,
+        }
+      }
+      const title = element.querySelector<HTMLElement>('.squadron-roll__title')
+      const name = element.querySelector<HTMLElement>('.squadron-roll__name')
+      const value = element.querySelector<HTMLElement>('.squadron-roll__value')
+      const label = element.querySelector<HTMLElement>('.squadron-roll__rank')
+      if (!title || !name || !value || !label) throw new Error('Squadron roll text is missing')
+      return {
+        viewportWidth: root.clientWidth,
+        documentScrollWidth: root.scrollWidth,
+        bodyScrollWidth: document.body.scrollWidth,
+        panel: describe(element),
+        records: Array.from(element.querySelectorAll<HTMLElement>('.squadron-roll__record')).map(describe),
+        names: Array.from(element.querySelectorAll<HTMLElement>('.squadron-roll__name')).map(item => ({
+          text: item.textContent ?? '',
+          ...describe(item),
+        })),
+        values: Array.from(element.querySelectorAll<HTMLElement>('.squadron-roll__value')).map(item => ({
+          text: item.textContent ?? '',
+          ...describe(item),
+        })),
+        fontSizes: {
+          title: parseFloat(getComputedStyle(title).fontSize),
+          name: parseFloat(getComputedStyle(name).fontSize),
+          value: parseFloat(getComputedStyle(value).fontSize),
+          label: parseFloat(getComputedStyle(label).fontSize),
+        },
+      }
+    })
+
+    expect(metrics.viewportWidth).toBe(viewport.width)
+    expect(metrics.documentScrollWidth).toBeLessThanOrEqual(viewport.width)
+    expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(viewport.width)
+    expect(metrics.panel.scrollWidth).toBeLessThanOrEqual(metrics.panel.clientWidth)
+    expect(metrics.panel.left).toBeGreaterThanOrEqual(0)
+    expect(metrics.panel.right).toBeLessThanOrEqual(viewport.width)
+
+    for (const item of metrics.records) {
+      expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth)
+      expect(item.left).toBeGreaterThanOrEqual(0)
+      expect(item.right).toBeLessThanOrEqual(viewport.width)
+    }
+    for (const item of metrics.names) {
+      expect(item.scrollWidth, item.text.slice(0, 24)).toBeLessThanOrEqual(item.clientWidth)
+      expect(item.left).toBeGreaterThanOrEqual(0)
+      expect(item.right).toBeLessThanOrEqual(viewport.width)
+    }
+    for (const item of metrics.values) {
+      expect(item.scrollWidth, item.text.slice(0, 24)).toBeLessThanOrEqual(item.clientWidth)
+      expect(item.left).toBeGreaterThanOrEqual(0)
+      expect(item.right).toBeLessThanOrEqual(viewport.width)
+    }
+    expect(metrics.names.some(item => item.text === LONG_PLAYER.name)).toBe(true)
+    expect(metrics.names.some(item => item.text === LONG_WINGMAN.name)).toBe(true)
+    expect(metrics.fontSizes.title).toBeGreaterThanOrEqual(22)
+    expect(metrics.fontSizes.name).toBeGreaterThanOrEqual(18)
+    expect(metrics.fontSizes.value).toBeGreaterThanOrEqual(14)
+    expect(metrics.fontSizes.label).toBeGreaterThanOrEqual(12)
+
+    await testInfo.attach(`squadron-roll-${viewport.width}x${viewport.height}.png`, {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+}
+
+test('a large mixed roster keeps every pilot, order, headers and no horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  const wingmen: SquadronRollPilot[] = Array.from({ length: 17 }, (_, index) =>
+    pilot({
+      id: `w${String(index + 1).padStart(2, '0')}`,
+      name: index % 4 === 0 ? 'Arthur William Bigglesworth' : `Pilot Replacement ${index + 1}`,
+      rank: index % 3 === 0 ? 'Lieutenant' : 'Second Lieutenant',
+      origin: index % 2 === 0 ? 'Yorkshire, England' : 'Otago, New Zealand',
+      victories: index % 5,
+      sorties: index + 1,
+      medals: index % 4 === 0 ? ['Military Cross'] : [],
+    }),
+  )
+  const killed: SquadronRollPilot[] = Array.from({ length: 10 }, (_, index) =>
+    pilot({
+      id: `k${String(index + 1).padStart(2, '0')}`,
+      name: `Fallen Aviator ${index + 1}`,
+      status: 'killed',
+      victories: index,
+      sorties: index + 2,
+      medals: index % 3 === 0 ? ['Distinguished Flying Cross'] : [],
+    }),
+  )
+  const captured: SquadronRollPilot[] = Array.from({ length: 8 }, (_, index) =>
+    pilot({
+      id: `c${String(index + 1).padStart(2, '0')}`,
+      name: `Captured Aviator ${index + 1}`,
+      status: 'captured',
+      victories: index + 1,
+      sorties: index + 3,
+      medals: [],
+    }),
+  )
+  const roster = [wingmen[3]!, killed[0]!, PLAYER, ...wingmen.filter((_, index) => index !== 3), ...captured, ...killed.slice(1)]
+
+  const roll = await openRoll(page, roster, PLAYER.id)
+
+  await expect(roll.locator('.squadron-roll__record')).toHaveCount(36)
+  await expect(roll.locator('[data-field="serving-count"]')).toHaveText('18 pilots')
+  await expect(roll.locator('[data-field="killed-count"]')).toHaveText('10 pilots')
+  await expect(roll.locator('[data-field="captured-count"]')).toHaveText('8 pilots')
+  await expect(roll.locator('[data-field="current"]')).toHaveCount(1)
+  await expectReadOnly(roll)
+
+  expect(await groupIds(roll, 'serving')).toEqual([
+    'p1',
+    wingmen[3]!.id,
+    ...wingmen.filter((_, index) => index !== 3).map(item => item.id),
+  ])
+  expect(await groupIds(roll, 'killed')).toEqual(killed.map(item => item.id))
+  expect(await groupIds(roll, 'captured')).toEqual(captured.map(item => item.id))
+
+  const metrics = await page.evaluate(() => {
+    const root = document.documentElement
+    const element = document.querySelector<HTMLElement>('.squadron-roll')
+    if (!element) throw new Error('Squadron roll is missing')
+    const rect = element.getBoundingClientRect()
+    return {
+      viewportWidth: root.clientWidth,
+      documentScrollWidth: root.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      panelScrollWidth: element.scrollWidth,
+      panelClientWidth: element.clientWidth,
+      left: rect.left,
+      right: rect.right,
+    }
+  })
+  expect(metrics.viewportWidth).toBe(390)
+  expect(metrics.documentScrollWidth).toBeLessThanOrEqual(390)
+  expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(390)
+  expect(metrics.panelScrollWidth).toBeLessThanOrEqual(metrics.panelClientWidth)
+  expect(metrics.left).toBeGreaterThanOrEqual(0)
+  expect(metrics.right).toBeLessThanOrEqual(390)
+})
+
+test('supplied strings render as literal text, never as markup or controls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const hostileId = '"><img src=x onerror="window.__squadronRollXss = true">'
+  const hostile: SquadronRollPilot = {
+    id: hostileId,
+    name: '<img src=x onerror="window.__squadronRollXss = true"> Arthur',
+    role: 'player',
+    rank: '<script>window.__squadronRollXss = true</script>',
+    origin: 'A &amp; B <b>bold</b> "quoted"',
+    status: 'active',
+    victories: 2,
+    sorties: 5,
+    medals: ['<button type="button">Misclick</button>', '<em>Cross</em>'],
+  }
+  const roll = await openRoll(page, [hostile, KILLED_ONE], hostileId)
+
+  await expect(roll.locator('img, script, button, b, em, a, input, select, textarea')).toHaveCount(0)
+  await expectReadOnly(roll)
+  const card = roll.locator('.squadron-roll__record[data-role="player"]')
+  await expect(card.getByRole('heading', { level: 4 })).toHaveText(hostile.name)
+  await expect(card.locator('[data-field="origin"]')).toHaveText(hostile.origin)
+  await expect(card.locator('[data-field="medals"] li')).toHaveText([
+    '<button type="button">Misclick</button>',
+    '<em>Cross</em>',
+  ])
+  await expect(card.locator('[data-field="current"]')).toHaveText('Current pilot')
+  const text = await roll.evaluate(element => element.textContent ?? '')
+  expect(text).toContain(hostile.name)
+  expect(text).toContain(hostile.origin)
+  expect(text).toContain('<button type="button">Misclick</button>')
+  expect(await page.evaluate(() => window.__squadronRollXss)).toBeUndefined()
+})

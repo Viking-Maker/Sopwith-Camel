@@ -1,0 +1,380 @@
+/* Squadron roll — aged RFC/RAF personnel ledger matching the campaign papers. */
+
+.squadron-roll {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 72rem);
+  max-width: 100%;
+  margin: 0;
+  color: #251d13;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.34) 0%, transparent 44%, rgba(120, 94, 58, 0.09) 50%, transparent 54%, rgba(92, 68, 38, 0.14) 100%),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.028) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top left, #f6ecd4 0%, #ecdcb8 58%, #dcc392 100%);
+  border: 2px solid #594732;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.58),
+    inset 0 0 0 5px #f0e2c0,
+    inset 0 0 0 6.5px rgba(89, 71, 50, 0.55),
+    inset 0 0 48px rgba(104, 78, 42, 0.22);
+  padding: clamp(0.9rem, 2.4vw, 1.8rem) clamp(0.95rem, 2.8vw, 2rem);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(16px, calc(10px + 0.55vw), 19px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.squadron-roll *,
+.squadron-roll *::before,
+.squadron-roll *::after {
+  box-sizing: border-box;
+}
+
+.squadron-roll::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 94% 8%, rgba(130, 95, 52, 0.17), transparent 32%),
+    radial-gradient(circle at 5% 96%, rgba(110, 80, 44, 0.15), transparent 32%);
+}
+
+.squadron-roll > * {
+  position: relative;
+}
+
+.squadron-roll__masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem 1rem;
+  border-bottom: 2px solid #3c3022;
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.75rem;
+}
+
+.squadron-roll__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.squadron-roll__kicker {
+  margin: 0;
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.squadron-roll__title {
+  margin: 0;
+  font: 700 1.52em/1.06 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.squadron-roll__roundel {
+  flex: 0 0 auto;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: radial-gradient(#a62f23 0 26%, #f5ebd2 27% 50%, #1d3c5c 51% 100%);
+  border: 2px solid #3c3022;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.28);
+}
+
+.squadron-roll__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.squadron-roll__group {
+  min-width: 0;
+}
+
+.squadron-roll__group + .squadron-roll__group {
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(60, 48, 34, 0.42);
+}
+
+.squadron-roll__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 0.75rem;
+  margin-bottom: 0.48rem;
+  border-bottom: 1.5px solid #3c3022;
+  padding-bottom: 0.2rem;
+}
+
+.squadron-roll__group-title {
+  margin: 0;
+  font: 700 1.04em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #261e15;
+}
+
+.squadron-roll__group[data-group="killed"] .squadron-roll__group-title {
+  color: #74251d;
+}
+
+.squadron-roll__group[data-group="captured"] .squadron-roll__group-title {
+  color: #32455d;
+}
+
+.squadron-roll__count {
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.045em;
+  color: #5a4328;
+}
+
+.squadron-roll__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.squadron-roll__item {
+  display: flex;
+  min-width: 0;
+}
+
+.squadron-roll__record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.58rem 0.68rem 0.56rem;
+  border: 1px solid rgba(89, 71, 50, 0.68);
+  border-left: 4px solid #6c5437;
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 238, 0.46), rgba(239, 224, 190, 0.3)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+  box-shadow:
+    0 1px 0 rgba(255, 251, 238, 0.55),
+    inset 0 0 14px rgba(104, 78, 42, 0.08);
+}
+
+.squadron-roll__record[data-current="true"] {
+  border-color: #4d3b28;
+  border-left-color: #8b2e22;
+  box-shadow:
+    0 0 0 1px rgba(139, 46, 34, 0.22),
+    0 2px 8px rgba(73, 52, 29, 0.15),
+    inset 0 0 16px rgba(139, 46, 34, 0.06);
+  background:
+    linear-gradient(180deg, rgba(255, 252, 241, 0.62), rgba(240, 225, 192, 0.38)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+}
+
+.squadron-roll__record[data-status="killed"] {
+  border-left-color: #8a2b21;
+  background:
+    linear-gradient(180deg, rgba(245, 230, 210, 0.46), rgba(224, 203, 173, 0.32)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+}
+
+.squadron-roll__record[data-status="captured"] {
+  border-left-color: #3e5168;
+  background:
+    linear-gradient(180deg, rgba(240, 234, 219, 0.46), rgba(223, 214, 194, 0.32)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+}
+
+.squadron-roll__record-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem 0.55rem;
+  min-width: 0;
+  border-bottom: 1px dotted rgba(89, 71, 50, 0.58);
+  padding-bottom: 0.38rem;
+}
+
+.squadron-roll__identity {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.squadron-roll__rank {
+  margin: 0 0 0.08rem;
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.squadron-roll__name {
+  margin: 0;
+  font: 700 1.16em/1.18 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.01em;
+  color: #1f1710;
+  overflow-wrap: anywhere;
+}
+
+.squadron-roll__badges {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.24rem;
+  max-width: 45%;
+}
+
+.squadron-roll__badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.16em 0.42em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font: 700 0.72em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  text-align: right;
+  overflow-wrap: anywhere;
+  background: rgba(255, 250, 236, 0.42);
+}
+
+.squadron-roll__badge--current {
+  color: #7e281e;
+  background: rgba(139, 46, 34, 0.09);
+  border-width: 2px;
+}
+
+.squadron-roll__badge--status {
+  color: #2d4d2c;
+}
+
+.squadron-roll__record[data-status="killed"] .squadron-roll__badge--status {
+  color: #7e241b;
+}
+
+.squadron-roll__record[data-status="captured"] .squadron-roll__badge--status {
+  color: #30455d;
+}
+
+.squadron-roll__details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.34rem 0.7rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.squadron-roll__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  min-width: 0;
+  border-bottom: 1px dotted rgba(89, 71, 50, 0.42);
+  padding-bottom: 0.14rem;
+}
+
+.squadron-roll__row[data-field="origin-row"],
+.squadron-roll__row[data-field="medals-row"] {
+  grid-column: 1 / -1;
+}
+
+.squadron-roll__label {
+  font: 700 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.squadron-roll__value {
+  min-width: 0;
+  margin: 0;
+  font: 700 0.92em/1.32 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #1e160f;
+  overflow-wrap: anywhere;
+}
+
+.squadron-roll__medals-value {
+  font-weight: 700;
+}
+
+.squadron-roll__medals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.08rem 0.34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.squadron-roll__medals li {
+  min-width: 0;
+  border-left: 2px solid #7a5c39;
+  padding-left: 0.34rem;
+}
+
+.squadron-roll__medals li:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.squadron-roll__no-medals {
+  font-weight: 400;
+  font-style: italic;
+  color: #5d4a35;
+}
+
+.squadron-roll__empty {
+  margin: 0.4rem 0 0;
+  padding: 0.9rem 0.75rem;
+  border: 1px dashed rgba(89, 71, 50, 0.7);
+  background: rgba(255, 250, 236, 0.26);
+  font: 700 1em/1.4 Georgia, 'Times New Roman', serif;
+  color: #3c3022;
+  text-align: center;
+}
+
+@media (max-width: 68rem) {
+  .squadron-roll__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 44rem) {
+  .squadron-roll__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .squadron-roll__groups {
+    gap: 0.8rem;
+  }
+
+  .squadron-roll__record {
+    padding: 0.55rem 0.62rem;
+  }
+}
+
+@media (max-width: 27rem) {
+  .squadron-roll__record-head {
+    flex-direction: column;
+  }
+
+  .squadron-roll__badges {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    max-width: 100%;
+  }
+}
+
