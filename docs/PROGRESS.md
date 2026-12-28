@@ -1,6 +1,10 @@
 # Project status
 
-## A14 / Astra15 · In review
+## Astra16 · In review
+
+Started from develop d635c04 after #34 and #35. [Campaign](CAMPAIGN.md) adds local slots, pilot creation and headquarters. The outcome handler records loss and replacement in tests. Connecting a playable campaign sortie is future work. Check first posting time and navigation on the three physical devices.
+
+## A14 / Astra15 · Merged in PR #34
 
 [Quick Dogfight patrols](PATROL.md) integrate C11 from develop 391d5f3. Lead a second Camel, watch the survivor or replay the team result. Verify controller timing, touch targets and performance on the three required devices before any expansion.
 

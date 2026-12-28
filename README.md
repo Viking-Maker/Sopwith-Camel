@@ -9,7 +9,9 @@ Chase a rival through the clouds, nurse a damaged fighter home and land to take 
 
 Use [develop](https://github.com/Viking-Maker/Sopwith-Camel/tree/develop) for the current game and documentation. Cloudflare Workers Builds publishes from develop. The default branch main can lag behind.
 
-**[Quick Dogfight](docs/QUICK_DOGFIGHT.md)** includes a briefing, a duel, a combat report and replay. The persistent campaign described above is planned.
+**[Quick Dogfight](docs/QUICK_DOGFIGHT.md)** includes a briefing, a duel, a combat report and replay.
+
+**[Campaign](docs/CAMPAIGN.md)** opens the 1918 Allied personnel office. Create a pilot or continue a local save to inspect squadron headquarters. Campaign sorties are still to come.
 
 **[Free Flight](docs/FREE_FLIGHT.md)** starts airborne above Vert Galant. Choose Free Flight on the home screen and press A, Enter or tap to fly.
 

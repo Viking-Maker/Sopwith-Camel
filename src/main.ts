@@ -36,6 +36,7 @@ const menuUi = createMenuUi({
   preferences,
   music,
   buildId: __BUILD_ID__,
+  onPanelChange: open => sceneCtrl?.setPanelOpen(open),
   onPreferencesChanged: () => {
     const prefs = preferences.get()
     sceneCtrl?.setQuality(prefs.graphicsQuality === 'auto' ? 'high' : prefs.graphicsQuality)
@@ -67,6 +68,7 @@ async function initAirfieldBackdrop(): Promise<void> {
       quality: prefs.graphicsQuality === 'auto' ? 'high' : prefs.graphicsQuality,
       reducedMotion: prefs.reducedMenuAnimation,
     })
+    sceneCtrl.setPanelOpen(menuUi.getActivePanel() !== 'root')
     fallbackEl?.classList.add('is-hidden')
     if (sceneBadge) {
       sceneBadge.textContent = 'Vert Galant · Morning'
@@ -94,6 +96,8 @@ void initAirfieldBackdrop()
 // Keyboard shortcuts (Escape returns from submenus, M toggles music).
 window.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.target instanceof HTMLInputElement && event.target.type === 'text' &&
+      !['Escape', 'ArrowDown', 'ArrowUp'].includes(event.key)) return
   if (event.repeat && ['Enter', 'Space', 'KeyM'].includes(event.code)) {
     event.preventDefault()
     return

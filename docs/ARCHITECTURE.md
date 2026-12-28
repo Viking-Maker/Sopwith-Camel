@@ -29,4 +29,4 @@ Local saving lands before cloud sync. Offline saving assumes the game is loaded.
 
 ## Cloud delivery
 
-Use develop for integration and short-lived feature branches for review. Cloudflare Workers Builds publishes develop to the live game. Main is reserved for stable promotion and may lag behind. Follow [deployment and rollback](DEPLOYMENT.md). The module layout above is a guide for future work. Campaign storage and cloud reconciliation are planned.
+Use develop for integration and short-lived feature branches for review. Cloudflare Workers Builds publishes develop to the live game. Main is reserved for stable promotion and may lag behind. Follow [deployment and rollback](DEPLOYMENT.md). The module layout above is a guide for future work. Astra16 implements [versioned local campaign records](CAMPAIGN.md). Cloud reconciliation remains planned.

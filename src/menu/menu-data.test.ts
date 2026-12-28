@@ -13,6 +13,7 @@ test('main menu exposes required active items and routes without dead buttons', 
     'Aircraft Hangar',
     'Explore Battlefield',
     'Settings',
+    'Campaign',
   ])
   expect(MAIN_MENU_SECONDARY_ITEMS.map(item => item.label)).toEqual([
     'Diagnostics',
@@ -46,7 +47,6 @@ test('Free Flight submenu routes Start Airborne, Start on Runway, Target Practic
 
 test('reserved future mode slots stay documented for expansion', () => {
   expect(FUTURE_MODE_SLOTS.map(slot => slot.id)).toEqual([
-    'campaign',
     'survival',
     'flight-school',
   ])

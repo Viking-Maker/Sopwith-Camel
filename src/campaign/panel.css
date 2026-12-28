@@ -1,0 +1,130 @@
+.menu-panel-layer.campaign-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  justify-content: center;
+  padding: var(--safe-pad-y) var(--safe-pad-x);
+  background: #15110688;
+}
+
+.campaign-paper {
+  width: min(100%, 43em);
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: #392819;
+  padding: clamp(16px, 4vmin, 38px);
+  border: 1px solid #805d32;
+  outline: 1px solid #906b41;
+  outline-offset: -8px;
+  box-shadow: 0 14px 50px #130f09bb, inset 0 0 48px #915f2844;
+  background:
+    repeating-linear-gradient(1deg,#76572706 0 1px,transparent 1px 4px),
+    linear-gradient(118deg,#e2c594,#faf0d4 44%,#f3dfb7 73%,#d9bb86);
+  font: clamp(16px, 1.35vw, 24px)/1.4 Georgia, serif;
+}
+
+.campaign-paper header, .campaign-paper footer, .posting, .entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5em;
+}
+
+.campaign-paper header, .campaign-paper footer {
+  flex-wrap: wrap;
+  border-block-start: 3px double #856642;
+  padding-top: .8em;
+  margin-top: 1em;
+}
+
+.campaign-paper header {
+  margin: 0;
+  padding: 0 0 .6em;
+  border: none;
+  border-bottom: 3px double #856642;
+  font-size: .8em;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.campaign-paper h2 {
+  margin: .6em 0;
+  font-size: 1.65em;
+  font-weight: normal;
+  letter-spacing: .03em;
+}
+
+.campaign-paper button {
+  background: #493522;
+  border: 1px solid #352313;
+  color: #fff3d8;
+  font: bold 1em Georgia, serif;
+  padding: .58em .8em;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.campaign-paper footer button:last-child, .campaign-paper .dice {
+  background: #fcf1d877;
+  color: #493522;
+}
+
+.campaign-paper button:hover { box-shadow: inset 0 0 0 2px #e2bc71 }
+.campaign-paper :focus { outline: 3px solid #28547a; outline-offset: 2px }
+.paper-body > button { display: block; margin: .5em 0; width: 100% }
+.paper-body > p { border-bottom: 1px solid #83633366; padding-bottom: .4em }
+.dossier { display: grid; grid-template-columns: 26% minmax(0,1fr); gap: 5%; align-items: center }
+.photograph { position: relative }
+.portrait {
+  display: block;
+  width: 100%;
+  background: #fff5dd;
+  padding: 5px;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 5px #442c14aa;
+}
+
+.campaign-paper .dice {
+  padding: 0;
+  min-width: 44px;
+  font: 30px/1 Georgia, serif;
+}
+.photograph .dice { position: absolute; right: -6px; bottom: -8px; background: #fff5dc }
+.entry { margin: .5em 0 1em }
+.entry label, .entry > div { width: 100%; min-width: 0 }
+.campaign-paper strong, .entry input {
+  display: block;
+  color: #233b50;
+  font: bold 1.1em/1.5 'Courier New', monospace;
+  background: transparent;
+  width: 100%;
+  border: none;
+  border-bottom: 1px dotted #593d1e;
+}
+.entry input { min-height: 44px; padding: 0 }
+.posting { flex-wrap: wrap; font: .9em/1.5 'Courier New', monospace }
+.posting b {
+  padding: .3em .6em;
+  color: #9b3929;
+  border: 4px double;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
+}
+.campaign-paper [role=alert]:not(:empty) { margin-top: 1em; color: #852720 }
+
+@media (max-width: 530px) {
+  .campaign-paper h2 { font-size: 1.25em }
+  .dossier { align-items: start }
+  .posting { font-size: .8em }
+  .campaign-paper footer button { flex-grow: 1 }
+}
+@media (max-height: 480px) and (min-width: 531px) {
+  .campaign-paper { padding: 14px 22px }
+  .campaign-paper h2 { font-size: 1.2em; margin: .2em 0 }
+  .campaign-paper header, .campaign-paper footer { padding: 0; margin: .4em 0 }
+  .campaign-paper footer { padding-top: .4em }
+  .entry { margin: 0 0 .25em }
+  .dossier { grid-template-columns: 20% minmax(0,1fr) }
+}

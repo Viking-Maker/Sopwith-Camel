@@ -35,7 +35,7 @@ Copy this into a new cloud session with GitHub access.
 | [Target Practice](https://sopwith-camel.jgust74.workers.dev/flight/?start=air&practice=1) and [First Contact](https://sopwith-camel.jgust74.workers.dev/flight/?start=air&encounter=1) | Five balloons or one AI opponent, two-way fire, damage and smoke | Preserve these as fast ways to test flight and combat |
 | [Hangar](https://sopwith-camel.jgust74.workers.dev/hangar/), [world](https://sopwith-camel.jgust74.workers.dev/world/) and [diagnostics](https://sopwith-camel.jgust74.workers.dev/diagnostics/) | Aircraft inspection, Vert Galant scenery and device checks | Squadron inventory, strategic sector and release evidence |
 
-The [game design](GAME_DESIGN.md) describes five finished modes. Campaign, Survival and Flight School still need implementation. First Contact and Target Practice remain useful practice options. A Quick Dogfight replay never advances campaign time or changes campaign inventory.
+The [game design](GAME_DESIGN.md) describes five finished modes. Astra16 adds [campaign creation and headquarters](CAMPAIGN.md) for 1918. Campaign sorties, Survival and Flight School remain ahead. First Contact and Target Practice remain useful practice options. A Quick Dogfight replay never advances campaign time or changes campaign inventory.
 
 ## Rules to protect across every phase
 
