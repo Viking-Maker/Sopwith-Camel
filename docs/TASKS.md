@@ -10,9 +10,10 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 | A12 | Antigravity | A11 tested, cockpit feedback available | Period HUD, target cues and two-aircraft combat report |
 | A13 | Antigravity | A12 settings defined | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
-| A14 | Antigravity | C10 interfaces merged | Wingmen and multiple opponents in play |
+| C11 | Codex | C10 merged, in review | [Airborne 2v2 session](COMBAT_SESSION.md) |
+| A14 | Antigravity | C11 session merged | Wingmen and multiple opponents in play |
 
-Default to one active feature. C10 can proceed alongside UI work if needed once interfaces and file ownership are agreed. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
+Default to one active feature. C11 can proceed alongside UI work if needed once interfaces and file ownership are agreed. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
 
 ## A11 · Cockpit and physical sight
 
@@ -47,9 +48,15 @@ Use a dedicated simulation branch. Generalize the current one-opponent encounter
 
 **Acceptance.** Seed one-versus-one and two-versus-two tests. Include occlusion, crossfire, simultaneous loss, reassignment, ground avoidance, pause and repeatable restart. Measure frame cost and behavior. Preserve the original duel tuning. Document the API and a minimal integration example.
 
+## C11 · Multi-aircraft combat integration
+
+**In review on codex/c11-multi-aircraft-combat.** Build a [2v2 session](COMBAT_SESSION.md) over C10 with one manual pilot. Own contact selection, order routing, individual statistics, attribution, team results and restart. Keep the existing 1v1 modes and presentation independent.
+
+**Acceptance.** Replay a seeded fight, test target changes and occlusion, friendly fire, pilot loss, late rounds, team outcomes and restart. Measure simulation cost and publish the A14 integration example.
+
 ## A14 · Wingmen and larger fights
 
-Consume C10's interfaces. Render independent aircraft, effects and audio. Add friendly identification, target switching, formation selection and controller/touch orders with period-appropriate acknowledgements. Start with cover, attack and regroup, then complete the [order set](CONTROLS.md). Keep Quick Dogfight one-versus-one available. Confirm target and order bindings before changing A11's Y toggle. Resolve team outcomes and report individual contributions without double credit.
+Consume the [C11 session](COMBAT_SESSION.md) as the single simulation owner. Render independent aircraft, effects and audio. Add friendly identification, target switching, formation selection and controller/touch orders with period-appropriate acknowledgements. Start with cover, attack and regroup, then complete the [order set](CONTROLS.md). Keep Quick Dogfight one-versus-one available. Confirm target and order bindings before changing A11's Y toggle. Display the frozen C11 team outcome and individual contributions without recounting hits.
 
 **Acceptance.** Lead a two-versus-two fight, issue orders, lose a wingman, switch targets, finish and replay. Verify team distinctions without relying on color alone. Check frame times, memory where measurable and cleanup on every required device before increasing group size.
 

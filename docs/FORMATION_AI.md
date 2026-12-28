@@ -2,7 +2,11 @@
 
 C10 is an airborne simulation library. First Contact and Quick Dogfight keep their existing encounter, UI and tuning. A14 can start with two Camels and two Dr.Is. Use one simulation owner per aircraft. Do not advance the same aircraft through Flight.tick, FirstContactEncounter or GunnerySession as well.
 
-## A14 example
+## Session ownership
+
+For A14 use the [C11 CombatSession](COMBAT_SESSION.md) for the full 2v2 lifecycle. The lower-level example below demonstrates Sortie alone. Running both examples for one fight would advance the aircraft twice.
+
+## Standalone Sortie example
 
 From a sibling source folder, build initial poses once. Use the actual leader state for each side. Spawn order within a team sets succession and breaks equal scores.
 
