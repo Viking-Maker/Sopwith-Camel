@@ -1,6 +1,6 @@
 # C10 · Formation AI and the A14 integration contract
 
-C10 is an airborne simulation library. First Contact and Quick Dogfight keep their existing encounter, UI and tuning. A14 can start with two Camels and two Dr.Is. Use one simulation owner per aircraft. Do not advance the same aircraft through Flight.tick, FirstContactEncounter or GunnerySession as well.
+C10 is an airborne simulation library. First Contact and the Quick Dogfight duel retain their tuning. [A14](PATROL.md) fields two Camels and two Dr.Is through C11. Use one simulation owner per aircraft. Do not advance the same aircraft through Flight.tick, FirstContactEncounter or GunnerySession as well.
 
 ## Session ownership
 
