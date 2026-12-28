@@ -7,7 +7,8 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 | ID | Owner | Starting point | Deliverable |
 | --- | --- | --- | --- |
 | A11 | Antigravity | PR #28, device feedback pending | Cockpit and physical gunsight |
-| A12 | Antigravity | A11 tested, cockpit feedback available | Period HUD, target cues and two-aircraft combat report |
+| A12 / Sol01 | Codex | In review | Historical target cues and two-aircraft combat report |
+| A12 / Sol02 | Antigravity | Sol01 reviewed, cockpit feedback available | HUD presets and individual assistance choices |
 | A13 | Antigravity | A12 settings defined | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
 | C11 | Codex | C10 merged, in review | [Airborne 2v2 session](COMBAT_SESSION.md) |
@@ -25,12 +26,13 @@ Show the wooden instrument panel, working gauges, twin guns, propeller, struts a
 
 ## A12 · HUD, targeting and combat report
 
-- Remove the red square or diamond framing a visible enemy. Keep the red off-screen arrow. Fade distant identification as the aircraft approaches. Keep range discreet and use a small selected-target chevron if needed for larger fights. No electronic lock animation or hit X. Move or suppress ENEMY DOWN where it covers the target.
-- Offer Arcade, Standard (default) and Immersive displays. Allow individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable. Do not alter projectile trajectories or AI.
-- Verify the [Quick Dogfight report](QUICK_DOGFIGHT.md) against both final snapshots in src/flight/dogfight.ts. The current report summarizes playerCondition. A victory with 38 hits landed and zero received can correctly show a pristine Camel. The missing information is the Fokker's condition.
-- Label **Your aircraft** and **Enemy aircraft** separately. Show actual final structure, engine, wings, tail, fuel, guns and pilot condition, highlight damaged parts and state the loss cause. Preserve left/right wing differences. Capture final values before reset, including late damage during observation. Keep valid full-health readings and handle unknown values explicitly.
+**Sol01 · Historical targeting and combat report.** Visible enemy aircraft use a discreet identification label with range. It fades from 350 m and disappears at 125 m. The red off-screen arrow continues to indicate direction at any range. Dogfight uses its observation banner for a loss. First Contact shows a compact loss notice in the corner contact panel.
 
-**Acceptance.** Reproduce an undamaged player defeating a damaged enemy, a damaged winner, defeat, mutual loss and an unrelated enemy crash. Compare the report to both frozen states. Verify no stale results after Fly Again. Check the marker is gone, arrow remains, and all layouts fit with no overlap.
+The [Quick Dogfight report](QUICK_DOGFIGHT.md) lists **Your aircraft** and **Enemy aircraft** using their final damage snapshots after the observation window. Each lists structure, engine, left wing, right wing, tail, fuel, guns, pilot condition and the loss cause where applicable. A battle victory and an aerial victory claim are recorded separately when the enemy hits terrain.
+
+**Sol01 acceptance.** Verify an undamaged player defeating a damaged enemy, a damaged winner with late damage, defeat, mutual loss and an unrelated enemy crash. Compare the report to both frozen states. Verify a clean Fly Again. Check distant, intermediate, close and off-screen contacts and report layout on desktop, landscape and portrait phone, tablet and TV.
+
+**Sol02 · HUD presets.** Offer Arcade, Standard (default) and Immersive displays with individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable and preserve projectile trajectories and AI.
 
 ## A13 · Settings and controller continuity
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A12 / Sol01 replaces the on-screen enemy diamond with a fading identification label, keeps the off-screen arrow and reports final damage and pilot condition for both aircraft in [Quick Dogfight](docs/QUICK_DOGFIGHT.md).
+
 - C11 adds the [2v2 combat session](docs/COMBAT_SESSION.md) with player targeting, wingman commands, individual statistics, team outcomes and restart for A14.
 
 - A11 added the first-person Sopwith Camel cockpit view, live working analog mahogany instrument panel (ASI, Altimeter, Tachometer, Oil Pressure, Compass), ballistically aligned physical RFC ring-and-bead gunsight atop the Aldis tube, Xbox `Y` / keyboard `V` / touch / pause camera toggling with local persistence, and `docs/COCKPIT_VIEW.md`.

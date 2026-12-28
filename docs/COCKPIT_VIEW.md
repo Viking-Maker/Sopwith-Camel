@@ -45,7 +45,7 @@ All cockpit refinements build directly on the existing procedural Sopwith Camel 
   - At `100 m`: `< 0.12 m` vertical offset (verified in `src/flight/cockpit.test.ts`).
   - At `200 m`: `< 0.08 m` vertical offset (`~0.005 m` nominal convergence).
   - At `280 m`: `< 0.14 m` vertical offset.
-- **HUD reticle coordination:** The floating 2D circular `#reticle` is suppressed automatically in cockpit view while the physical 3D sight is active, and preserved unchanged in chase view. Enemy identification markers, predictive lead pip, and directional hit arrows remain unchanged pending A12.
+- **HUD reticle coordination:** The floating 2D circular `#reticle` is suppressed automatically in cockpit view while the physical 3D sight is active, and preserved unchanged in chase view. The predictive lead pip and directional hit arrows stay active. Sol01 applies the same distance-based enemy identification in chase and cockpit views.
 
 ## Verification screenshots (Chromium emulation)
 
@@ -69,4 +69,4 @@ Captured via `e2e/cockpit-view.spec.ts` against the production Vite build:
 - **Known limitations:**
   - Automated Playwright and Vitest checks run in headless Chromium with simulated gamepad input; physical Xbox Series X Edge, Android Chrome, and iPad mini 4 Safari 15 verification remain required before promotion.
   - Xbox **Y** currently toggles cockpit/chase view; as noted in [CONTROLS.md](CONTROLS.md), target cycling and wingman order bindings will be reconciled before A14.
-  - Enemy diamond marker and lead pip remain visible in cockpit view by design until A12 introduces HUD display tiers and target-cue refinements.
+  - The lead pip stays available in cockpit view. HUD display presets are scheduled for A12 / Sol02.

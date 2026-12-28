@@ -1,5 +1,9 @@
 # Project status
 
+## A12 / Sol01 · Review handoff
+
+Historical targeting and [two-aircraft combat reports](QUICK_DOGFIGHT.md) are in review on `codex/sol01-targeting-combat-report`, based on develop `5932a86`. Sol02 owns HUD presets and individual assistance choices. Physical Xbox Series X, Android and iPad verification is pending.
+
 ## C11 · Codex review handoff
 
 [Multi-aircraft combat session](COMBAT_SESSION.md) on [codex/c11-multi-aircraft-combat](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c11-multi-aircraft-combat) starts from develop 7367035. C11 wraps C10 for one human and three AI aircraft. Seed 91 replayed 7,200 ticks twice with identical states, 346 shots, 15 hits and one loss. [PR #29](https://github.com/Viking-Maker/Sopwith-Camel/pull/29) implementation 0b09e97 passed typecheck, lint, 207 unit tests with benchmarks enabled, production build and 52 Chromium checks. No deployment or physical device verification. A14 owns playable integration and device profiling after merge.
@@ -19,7 +23,7 @@ A11 [#28](https://github.com/Viking-Maker/Sopwith-Camel/pull/28) adds cockpit vi
 | Safari 15 startup fix, A08 First Contact, Xbox sound and sight, A09 damage | [#19](https://github.com/Viking-Maker/Sopwith-Camel/pull/19) [#20](https://github.com/Viking-Maker/Sopwith-Camel/pull/20) [#21](https://github.com/Viking-Maker/Sopwith-Camel/pull/21) [#22](https://github.com/Viking-Maker/Sopwith-Camel/pull/22) |
 | A10 Quick Dogfight including post-crash timing fix, T01 three-device scope | [#23](https://github.com/Viking-Maker/Sopwith-Camel/pull/23) [#24](https://github.com/Viking-Maker/Sopwith-Camel/pull/24) |
 
-**Current evidence.** [Quick Dogfight](QUICK_DOGFIGHT.md) adds briefing, difficulty, combat observation, one-shot result and replay. Preserve the post-crash timing fix in ec9f056. The [T01 integration run](https://github.com/Viking-Maker/Sopwith-Camel/actions/runs/52181124868) passed. See [device notes](TESTING.md#physical-device-matrix) for the owner's separate playtests. Remaining feedback includes missing enemy condition in reports, the visible enemy diamond, Xbox browser control transitions and unrealistic distant impact audio. See [Tasks](TASKS.md) for when to address each.
+**Current evidence.** [Quick Dogfight](QUICK_DOGFIGHT.md) adds briefing, difficulty, combat observation, one-shot result and replay. Preserve the post-crash timing fix in ec9f056. The [T01 integration run](https://github.com/Viking-Maker/Sopwith-Camel/actions/runs/52181124868) passed. See [device notes](TESTING.md#physical-device-matrix) for the owner's separate playtests. Sol01 addresses the missing enemy condition and visible diamond. The remaining feedback covers Xbox browser control transitions and distant impact audio. See [Tasks](TASKS.md) for when to address each.
 
 ## Historical implementation notes
 

@@ -305,32 +305,71 @@
   color: #7d1d16;
 }
 
-.report-parts-grid {
+#combatReport .rfc-sheet {
+  width: min(92vw, 52rem);
+}
+
+.report-aircraft {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 0.32rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
   margin-bottom: 0.85rem;
+}
+
+.aircraft-card {
+  border: 1px solid rgba(89, 71, 50, 0.55);
+  background: rgba(255, 249, 232, 0.2);
+  padding: 0.55rem;
+}
+
+.aircraft-card h2 {
+  margin: 0;
+  font-size: 1.05em;
+}
+
+.aircraft-model,
+.aircraft-status {
+  margin: 0.15em 0 0;
+  font: 600 0.76em/1.35 'Courier New', Courier, ui-monospace, monospace;
+}
+
+.aircraft-model { color: #5c4831; }
+
+.report-parts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0.45rem 0 0;
 }
 
 .part-cell {
   border: 1px solid rgba(89, 71, 50, 0.45);
   background: rgba(255, 249, 232, 0.45);
-  padding: 0.24rem 0.28rem;
+  padding: 0.22rem 0.2rem;
   text-align: center;
-  font: 700 0.68em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  font: 700 0.7em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  overflow-wrap: anywhere;
 }
 
-.part-cell span {
-  display: block;
-  color: #6b5336;
-  font-size: 0.86em;
-  letter-spacing: 0.04em;
+.part-cell dt { color: #5c4831; }
+.part-cell dd { margin: 0; }
+
+.part-cell[data-part="pilot"] {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35em;
 }
 
-.part-cell b {
-  color: #1e160f;
-  font-size: 1.08em;
+.part-cell[data-condition="damaged"] {
+  border-color: #965247;
+  background: rgba(143, 35, 27, 0.12);
+  color: #7d1d16;
+}
+
+.part-cell[data-condition="unknown"] {
+  border-style: dashed;
 }
 
 /* Action buttons on aged paper */
@@ -542,9 +581,12 @@
     padding: 0.26rem 0.55rem;
   }
 
-  .report-parts-grid {
+  .report-aircraft {
     margin-bottom: 0.44rem;
-    gap: 0.24rem;
+  }
+
+  .aircraft-card {
+    padding: 0.38rem;
   }
 
   .rfc-actions {
@@ -569,8 +611,8 @@
     grid-template-columns: 1fr;
   }
 
-  .report-parts-grid {
-    grid-template-columns: repeat(3, 1fr);
+  .report-aircraft {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .rfc-hint {

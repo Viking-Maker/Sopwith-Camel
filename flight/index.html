@@ -22,17 +22,14 @@
         </div>
         <div id="encounterHud" class="plate" hidden>
           <span class="enemy-cross" aria-hidden="true"></span>
-          <div><small>Fokker Dr.I</small><b id="enemyRange">485 m</b></div>
+          <div><small>Contact</small><b id="enemyRange">485 m</b><span id="enemyDown" role="status" hidden>Enemy down</span></div>
           <div><small>Hits</small><b id="combatHits">0</b></div>
         </div>
       </div>
       <div id="compass"><div id="tape"></div><b id="heading">N 000°</b></div>
       <button id="pause" aria-label="Pause and settings"><span aria-hidden="true"></span></button>
     </header>
-    <div id="enemyMarker" aria-hidden="true" hidden>
-      <i class="diamond"></i>
-      <span class="enemy-tag">Dr.I <b id="enemyTagDist">485m</b></span>
-    </div>
+    <div id="enemyIdentification" aria-hidden="true" hidden>Dr.I <span id="enemyTagDist"></span></div>
     <div id="enemyOffscreen" aria-hidden="true" hidden>
       <i class="arrow"></i>
       <span id="enemyOffscreenDist">485m</span>
@@ -153,20 +150,24 @@
         <div class="ledger-row"><span class="ledger-key">Hits Landed</span><span id="reportHits" class="ledger-val">0</span></div>
         <div class="ledger-row"><span class="ledger-key">Accuracy</span><span id="reportAccuracy" class="ledger-val">0.0%</span></div>
         <div class="ledger-row"><span class="ledger-key">Hits Received</span><span id="reportReceived" class="ledger-val">0</span></div>
-        <div class="ledger-row"><span class="ledger-key">Aircraft</span><span id="reportAircraftStatus" class="ledger-val">Serviceable</span></div>
-        <div class="ledger-row"><span class="ledger-key">Pilot</span><span id="reportPilotStatus" class="ledger-val">Uninjured</span></div>
       </div>
       <div id="reportVictoryLine" class="report-victory-line" data-confirmed="false">
         <span>Aerial Victory Claim</span>
         <span id="reportVictoryText">None</span>
       </div>
-      <div class="report-parts-grid" aria-label="Aircraft component condition">
-        <div class="part-cell"><span>Struct</span><b id="repPartStructure">100%</b></div>
-        <div class="part-cell"><span>Engine</span><b id="repPartEngine">100%</b></div>
-        <div class="part-cell"><span>Wings</span><b id="repPartWings">100%</b></div>
-        <div class="part-cell"><span>Tail</span><b id="repPartTail">100%</b></div>
-        <div class="part-cell"><span>Fuel</span><b id="repPartFuel">100%</b></div>
-        <div class="part-cell"><span>Guns</span><b id="repPartGuns">100%</b></div>
+      <div class="report-aircraft">
+        <section id="reportPlayerAircraft" class="aircraft-card" aria-labelledby="reportPlayerTitle">
+          <h2 id="reportPlayerTitle">Your aircraft</h2>
+          <p class="aircraft-model">Sopwith Camel F.1</p>
+          <p class="aircraft-status"></p>
+          <dl class="report-parts-grid"></dl>
+        </section>
+        <section id="reportEnemyAircraft" class="aircraft-card" aria-labelledby="reportEnemyTitle">
+          <h2 id="reportEnemyTitle">Enemy aircraft</h2>
+          <p class="aircraft-model">Fokker Dr.I (425/17)</p>
+          <p class="aircraft-status"></p>
+          <dl class="report-parts-grid"></dl>
+        </section>
       </div>
       <div class="rfc-actions">
         <span id="reportHint" class="rfc-hint">A / Enter to fly again · B for menu</span>

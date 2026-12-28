@@ -119,11 +119,21 @@ a { text-align: center }
 .enemy-cross::before { left: 50%; top: 18%; bottom: 18%; width: 2.5px; transform: translateX(-50%) }
 .enemy-cross::after { top: 50%; left: 18%; right: 18%; height: 2.5px; transform: translateY(-50%) }
 
-#enemyMarker { position: absolute; pointer-events: none; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 1 }
-#enemyMarker[hidden] { display: none }
-#enemyMarker .diamond { width: 22px; height: 22px; border: 1.8px solid #d94c38e0; transform: rotate(45deg); box-shadow: 0 0 0 1px #101614aa }
-#enemyMarker .enemy-tag { font: 700 11px system-ui,sans-serif; letter-spacing: .06em; color: #fff6df; text-shadow: 0 1px 3px #000, 0 0 5px #000; white-space: nowrap; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%) }
-#enemyMarker .enemy-tag b { color: #ffcf96; font-weight: 700 }
+#enemyIdentification {
+  position: absolute;
+  left: clamp(2.25rem, var(--contact-x), calc(100% - 2.25rem));
+  top: max(2rem, var(--contact-y));
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+  font: 600 11px system-ui,sans-serif;
+  color: #fff2dc;
+  text-shadow: 0 1px 3px #000, 0 0 5px #000;
+  white-space: nowrap;
+  z-index: 1;
+}
+#enemyIdentification span { margin-left: .18em; color: #ead4b5 }
+#encounterHud #enemyRange, #enemyDown { font-size: .95em }
+#enemyDown { color: var(--gold) }
 
 #enemyOffscreen { position: absolute; pointer-events: none; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 1 }
 #enemyOffscreen[hidden] { display: none }

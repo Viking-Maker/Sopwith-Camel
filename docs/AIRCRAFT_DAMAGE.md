@@ -53,7 +53,7 @@ Destroyed aircraft immediately stop firing (`shouldAllowFire()` returns `false`)
 
 - Small color-coded WWI aircraft condition silhouette (`#damagePlate`) beside Airspeed/Altitude showing wings, engine, guns, fuel tank, fuselage structure, and tail (`intact` parchment → `damaged` amber → `critical` crimson → `lost` dashed dark).
 - Separate **Pilot** health bar and concise status label (`Intact`, `Damaged`, `Critical`, `On fire`, `Engine out`, `Down`).
-- Restrained text warnings in `#warnings` (`FIRE`, `FUEL LEAK`, `ENGINE FAILED · GLIDE`, `PILOT INJURED`, `ENEMY DOWN · ...`).
+- The First Contact panel shows enemy losses. Quick Dogfight announces losses in the observation banner. Player damage uses restrained text warnings in `#warnings` (`FIRE`, `FUEL LEAK`, `ENGINE FAILED · GLIDE`, `PILOT INJURED`).
 
 ## Visual Verification (`docs/screenshots/a09/`)
 

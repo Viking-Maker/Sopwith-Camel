@@ -6,6 +6,7 @@ import {
   DOGFIGHT_DIFFICULTY_STORAGE_KEY,
   DOGFIGHT_OBSERVATION_SECONDS,
   DogfightController,
+  buildDogfightReport,
   HeldInputGuard,
   formatDuration,
   loadSavedDogfightDifficulty,
@@ -197,7 +198,7 @@ describe('DogfightController outcomes and observation window', () => {
     expect(report.hitsReceived).toBe(5)
     expect(report.confirmedAerialVictory).toBe(true)
     expect(report.stampText).toBe('CONFIRMED VICTORY')
-    expect(report.playerPilotStatus).toBe('Lightly Injured')
+    expect(report.playerAircraft.pilotStatus).toBe('Lightly Injured')
 
     // Duplicate evaluation never mutates or re-fires the finalized report
     expect(ctrl.evaluate({
@@ -351,6 +352,46 @@ describe('DogfightController outcomes and observation window', () => {
   })
 })
 
+describe('Final combat report condition', () => {
+  test('preserves full and empty readings, distinct wings and unknown condition', () => {
+    const player = makeDamageSnap()
+    const enemy = makeDamageSnap({ destroyed: true, outcome: 'ground-impact' })
+    const enemyCondition = {
+      ...enemy.condition,
+      structure: 0,
+      leftWing: 0.44,
+      rightWing: 1,
+      fuel: Number.NaN,
+      pilot: Number.NaN,
+    }
+    const report = buildDogfightReport({
+      outcome: 'victory',
+      difficulty: 'Regular',
+      durationSeconds: 75,
+      roundsFired: 0,
+      hitsLanded: 0,
+      hitsReceived: 0,
+      playerDamage: player,
+      enemyDamage: { ...enemy, condition: enemyCondition },
+      playerCrashed: false,
+      enemyCrashed: true,
+      sortieIndex: 1,
+    })
+
+    enemyCondition.leftWing = 0
+    expect(report.playerAircraft.condition).toEqual(player.condition)
+    expect(report.playerAircraft.lossCause).toBeNull()
+    expect(report.playerAircraft.pilotStatus).toBe('Uninjured')
+    expect(report.enemyAircraft.condition).toMatchObject({
+      structure: 0, leftWing: 0.44, rightWing: 1, fuel: null, pilot: null,
+    })
+    expect(report.enemyAircraft.pilotStatus).toBe('Unknown')
+    expect(report.enemyAircraft.lossCause).toBe('Terrain impact')
+    expect(report.confirmedAerialVictory).toBe(false)
+    expect(report.aerialVictoryText).toBe('None')
+  })
+})
+
 describe('HeldInputGuard and formatting', () => {
   test('blocks held confirm until released and guard delay passes', () => {
     const guard = new HeldInputGuard(600)
@@ -432,7 +473,7 @@ describe('Fixed 60 Hz post-crash observation consistency', () => {
     expect(ctrl.phase).toBe('report')
     expect(ctrl.report?.outcome).toBe('draw')
     expect(ctrl.report?.confirmedAerialVictory).toBe(false)
-    expect(ctrl.report?.enemyOutcome).toBe('burning')
+    expect(ctrl.report?.enemyAircraft.outcome).toBe('burning')
   })
 
   test('clamps large frame spikes to 0.2s and clears accumulator outside observation', () => {

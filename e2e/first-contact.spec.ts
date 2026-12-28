@@ -151,6 +151,27 @@ test('First Contact loads from menu, runs two-way combat, focus camera, pause/re
   await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.stepTicks(90, false))
   await page.screenshot({ path: `${SHOT_DIR}/06-incoming-hit-feedback.png` })
 
+  const identification = page.locator('#enemyIdentification')
+  const poseEnemyAhead = (distance: number) => page.evaluate(z => {
+    (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.poseEncounter({
+      enemyOffset: { x: 0, y: 0, z },
+      playerHeading: 0,
+    })
+  }, -distance)
+  await poseEnemyAhead(400)
+  await expect(identification).toBeVisible()
+  await expect(identification).toHaveCSS('opacity', '1')
+  await expect(page.locator('#enemyMarker, .diamond')).toHaveCount(0)
+  await expect(page.locator('#enemyOffscreen')).toBeHidden()
+
+  await poseEnemyAhead(220)
+  const midOpacity = Number(await identification.evaluate(node => getComputedStyle(node).opacity))
+  expect(midOpacity).toBeGreaterThan(0)
+  expect(midOpacity).toBeLessThan(1)
+
+  await poseEnemyAhead(75)
+  await expect(identification).toBeHidden()
+  await expect(page.locator('#enemyOffscreen')).toBeHidden()
   // Screenshot 7: Off-screen enemy directional indicator
   await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.poseEncounter({
     enemyOffset: { x: 340, y: 40, z: 120 },
@@ -159,7 +180,8 @@ test('First Contact loads from menu, runs two-way combat, focus camera, pause/re
   }))
   const offscreenState = await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.getState())
   expect(offscreenState.combatProjection.enemy.onScreen).toBe(false)
-  await expect(page.locator('#enemyOffscreen')).toBeVisible()
+  await expect(page.locator('#enemyOffscreen .arrow')).toBeVisible()
+  await expect(identification).toBeHidden()
   await page.screenshot({ path: `${SHOT_DIR}/07-offscreen-indicator.png` })
 
   // Screenshot 8: Enemy focus camera smoothly tracking enemy off-axis

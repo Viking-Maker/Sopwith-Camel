@@ -194,7 +194,7 @@ test('A11 · Cockpit view, physical gunsight alignment, controls, persistence an
   })
   await page.screenshot({ path: `${SHOT_DIR}/05-cockpit-landing.png` })
 
-  // 5. First Contact: enemy tracking (LT / T), preserved enemy marker & lead pip, plus engine smoke visibility
+  // 5. First Contact: enemy tracking (LT / T), close-range identification fade, plus engine smoke visibility
   await page.goto('/flight/?start=air&encounter=1&camera=cockpit')
   await expect(page.locator('#launch')).toBeVisible()
   await page.keyboard.press('Enter')
@@ -211,7 +211,8 @@ test('A11 · Cockpit view, physical gunsight alignment, controls, persistence an
     api.applyTestDamage('player', 'engine', 5)
     api.stepTicks(18, false, true)
   })
-  await expect(page.locator('#enemyMarker')).toBeVisible()
+  await expect(page.locator('#enemyIdentification')).toBeHidden()
+  await expect(page.locator('#enemyMarker, .diamond')).toHaveCount(0)
   await expect(page.locator('#reticle')).toBeHidden()
   await page.screenshot({ path: `${SHOT_DIR}/06-cockpit-enemy-tracking.png` })
 
