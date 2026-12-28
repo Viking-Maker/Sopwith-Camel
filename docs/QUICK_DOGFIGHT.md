@@ -28,13 +28,13 @@ Task A10 turns the existing A08/A09 **First Contact** encounter into a complete,
 
 Every value is populated from actual simulation state:
 
-- **Outcome & Cause** (e.g., `Victory — Fokker Dr.I suffered structural breakup`, `Defeat — Forced landing following engine failure`, `Draw — Mutual destruction during engagement`)
+- **Outcome and cause**. The sortie summary records victory, defeat or draw. Each lost aircraft has its own cause.
 - **Mission Duration** (`MM:SS`) and **Difficulty** (`Recruit`, `Regular`, `Veteran`)
 - **Rounds Fired**, **Hits Landed**, and **Accuracy** (`XX.X%`)
 - **Hits Received**
-- **Aircraft Condition** (status label plus Structure, Engine, Wings, Tail, Fuel, and Guns percentages)
-- **Pilot Condition** (status label plus independent pilot health percentage)
-- **Aerial Victory Claim** (`1 Confirmed — Fokker Dr.I (425/17)` on Victory, `Unconfirmed — Both Aircraft Lost` on Draw, `None` on Defeat)
+- **Your aircraft** and **Enemy aircraft**. Each card shows the condition of the structure, engine, left wing, right wing, tail, fuel and guns, plus pilot health and injury status. Damaged parts are highlighted. A valid full reading displays as 100%. An unavailable or invalid reading displays as Unknown.
+- **Final condition**. Both snapshots are captured at the end of the four-second observation window, including any damage sustained after the first loss. Fly Again starts a fresh sortie.
+- **Aerial victory claim**. A qualifying victory displays `1 Confirmed — Fokker Dr.I (425/17)`. Draw displays `Unconfirmed — Both Aircraft Lost`. Defeat and an enemy terrain impact carry no confirmed claim. Terrain impact still counts toward the sortie outcome.
 
 Actions: **Fly Again**, **Change Difficulty**, and **Main Menu**.
 
@@ -54,7 +54,11 @@ Actions: **Fly Again**, **Change Difficulty**, and **Main Menu**.
 - Safari 15 build target (`target: ['es2021', 'safari15']`) preserved.
 - Center-bead gunsight (`#reticle`) and off-screen directional arrow (`#enemyOffscreen`) preserved unchanged.
 
-## Verification
+## Sol01 targeting cues
+
+A visible enemy has a small Dr.I identification label above its silhouette. The label and accompanying range fade from full opacity at 350 m to hidden at 125 m. The red off-screen directional arrow and range stay active when the enemy leaves the view. During observation, the report countdown banner announces the loss. HUD presets and individual assistance choices are scheduled for Astra13.
+
+## A10 verification
 
 - `npm run typecheck` — passed
 - `npm run lint` — passed

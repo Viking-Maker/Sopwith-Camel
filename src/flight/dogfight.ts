@@ -97,91 +97,73 @@ export function formatDuration(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-export function formatPercent(ratio: number): number {
-  if (!Number.isFinite(ratio)) return 0
-  return Math.max(0, Math.min(100, Math.round(ratio * 100)))
+type ReportCondition = Readonly<Record<keyof AircraftCondition, number | null>>
+
+export interface DogfightAircraftReport {
+  readonly condition: ReportCondition
+  readonly status: string
+  readonly pilotStatus: string
+  readonly outcome: DestructionOutcome
+  readonly lossCause: string | null
 }
 
-export function describePilotCondition(pilotRatio: number, outcome: DestructionOutcome): string {
-  if (outcome === 'uncontrolled-descent' || pilotRatio <= 0) return 'Incapacitated'
+const lossCauses = {
+  'burning': 'Fuel fire',
+  'structural-failure': 'Structural breakup',
+  'uncontrolled-descent': 'Uncontrolled descent after pilot incapacitation',
+  'forced-landing': 'Forced landing',
+  'ground-impact': 'Terrain impact',
+  'engine-failure': 'Engine failure',
+} satisfies Record<Exclude<DestructionOutcome, 'none'>, string>
+
+function describePilotCondition(pilotRatio: number | null, outcome: DestructionOutcome): string {
+  if (outcome === 'uncontrolled-descent' || pilotRatio === 0) return 'Incapacitated'
+  if (pilotRatio === null) return 'Unknown'
   if (pilotRatio < 0.35) return 'Severely Wounded'
   if (pilotRatio < 0.72) return 'Wounded'
   if (pilotRatio < 1) return 'Lightly Injured'
   return 'Uninjured'
 }
 
-export function describeAircraftCondition(snap: AircraftDamageSnapshot): string {
-  if (snap.outcome === 'forced-landing') return 'Forced Landing (Damaged)'
-  if (snap.outcome === 'burning') return 'Lost in Flames'
-  if (snap.outcome === 'structural-failure') return 'Structural Breakup'
-  if (snap.outcome === 'ground-impact') return 'Destroyed on Impact'
-  if (snap.outcome === 'uncontrolled-descent') return 'Lost (Pilot Down)'
-  if (snap.onFire) return 'On Fire'
-  if (snap.engineFailed) return 'Engine Failed (Gliding)'
-  if (snap.smokeLevel === 'heavy') return 'Heavily Damaged'
-  const c = snap.condition
-  const minPart = Math.min(c.structure, c.engine, c.leftWing, c.rightWing, c.tail, c.fuel, c.guns)
-  if (minPart < 0.72) return 'Battle Damaged'
-  if (minPart < 1) return 'Lightly Scratched'
-  return 'Serviceable'
+function summarizeAircraft(snapshot: AircraftDamageSnapshot, crashed: boolean): DogfightAircraftReport {
+  const { condition: final, destroyed, engineFailed, onFire, smokeLevel } = snapshot
+  const condition = Object.freeze({
+    structure: knownCondition(final.structure),
+    engine: knownCondition(final.engine),
+    leftWing: knownCondition(final.leftWing),
+    rightWing: knownCondition(final.rightWing),
+    tail: knownCondition(final.tail),
+    fuel: knownCondition(final.fuel),
+    guns: knownCondition(final.guns),
+    pilot: knownCondition(final.pilot),
+  })
+  const outcome = crashed && (snapshot.outcome === 'none' || snapshot.outcome === 'engine-failure')
+    ? 'ground-impact'
+    : snapshot.outcome
+  const lost = destroyed || crashed
+  const recordedCause = outcome === 'none' ? undefined : lossCauses[outcome]
+  const lossCause = lost ? (recordedCause ?? 'Unknown') : null
+  const { pilot, ...components } = condition
+  const componentValues = Object.values(components)
+  const status = lost ? 'Lost'
+    : onFire ? 'On Fire'
+    : engineFailed ? 'Engine Failed (Gliding)'
+    : smokeLevel === 'heavy' ? 'Heavily Damaged'
+    : componentValues.some(value => value !== null && value < 0.72) ? 'Battle Damaged'
+    : componentValues.some(value => value !== null && value < 1) ? 'Lightly Scratched'
+    : componentValues.includes(null) ? 'Unknown'
+    : 'Serviceable'
+  return Object.freeze({
+    condition,
+    status,
+    pilotStatus: describePilotCondition(pilot, outcome),
+    outcome,
+    lossCause,
+  })
 }
 
-export function describeOutcomeCause(
-  outcome: DogfightOutcome,
-  playerOutcome: DestructionOutcome,
-  enemyOutcome: DestructionOutcome,
-): string {
-  if (outcome === 'draw') {
-    if (enemyOutcome === 'ground-impact' && playerOutcome === 'ground-impact') {
-      return 'Both aircraft lost in terrain impact'
-    }
-    if (enemyOutcome === 'burning' && playerOutcome === 'burning') {
-      return 'Both aircraft lost to fuel fires'
-    }
-    return 'Mutual destruction during engagement'
-  }
-
-  if (outcome === 'victory') {
-    switch (enemyOutcome) {
-      case 'burning':
-        return 'Fokker Dr.I destroyed in flames'
-      case 'structural-failure':
-        return 'Fokker Dr.I suffered structural breakup'
-      case 'uncontrolled-descent':
-        return 'Enemy pilot incapacitated — uncontrolled descent'
-      case 'forced-landing':
-        return 'Fokker Dr.I forced down behind lines'
-      case 'ground-impact':
-      case 'engine-failure':
-      case 'none':
-        return 'Fokker Dr.I driven down to terrain impact'
-    }
-  }
-
-  switch (playerOutcome) {
-    case 'forced-landing':
-      return 'Forced landing following engine failure'
-    case 'burning':
-      return 'Camel lost to fuel fire'
-    case 'structural-failure':
-      return 'Camel suffered structural breakup'
-    case 'uncontrolled-descent':
-      return 'Pilot incapacitated — aircraft lost control'
-    case 'ground-impact':
-    case 'engine-failure':
-    case 'none':
-      return 'Camel crashed on terrain impact'
-  }
-}
-
-export interface DogfightConditionBreakdown {
-  readonly structure: number
-  readonly engine: number
-  readonly wings: number
-  readonly tail: number
-  readonly fuel: number
-  readonly guns: number
-  readonly pilot: number
+function knownCondition(value: number): number | null {
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null
 }
 
 export interface DogfightReport {
@@ -195,12 +177,8 @@ export interface DogfightReport {
   readonly hitsLanded: number
   readonly accuracyPercent: number
   readonly hitsReceived: number
-  readonly playerAircraftStatus: string
-  readonly playerPilotStatus: string
-  readonly enemyAircraftStatus: string
-  readonly playerOutcome: DestructionOutcome
-  readonly enemyOutcome: DestructionOutcome
-  readonly playerCondition: DogfightConditionBreakdown
+  readonly playerAircraft: DogfightAircraftReport
+  readonly enemyAircraft: DogfightAircraftReport
   readonly confirmedAerialVictory: boolean
   readonly aerialVictoryText: string
   readonly stampText: string
@@ -217,18 +195,6 @@ export interface DogfightEvaluationInput {
   readonly roundsFired: number
   readonly hitsLanded: number
   readonly hitsReceived: number
-}
-
-function summarizeCondition(condition: Readonly<AircraftCondition>): DogfightConditionBreakdown {
-  return {
-    structure: formatPercent(condition.structure),
-    engine: formatPercent(condition.engine),
-    wings: formatPercent((condition.leftWing + condition.rightWing) * 0.5),
-    tail: formatPercent(condition.tail),
-    fuel: formatPercent(condition.fuel),
-    guns: formatPercent(condition.guns),
-    pilot: formatPercent(condition.pilot),
-  }
 }
 
 export function buildDogfightReport(params: {
@@ -258,10 +224,19 @@ export function buildDogfightReport(params: {
     sortieIndex,
   } = params
 
-  const effectivePlayerOutcome: DestructionOutcome =
-    playerDamage.outcome !== 'none' ? playerDamage.outcome : playerCrashed ? 'ground-impact' : 'none'
-  const effectiveEnemyOutcome: DestructionOutcome =
-    enemyDamage.outcome !== 'none' ? enemyDamage.outcome : enemyCrashed ? 'ground-impact' : 'none'
+  const playerAircraft = summarizeAircraft(playerDamage, playerCrashed)
+  const enemyAircraft = summarizeAircraft(enemyDamage, enemyCrashed)
+  const cause = outcome === 'victory'
+    ? `Fokker Dr.I lost · ${enemyAircraft.lossCause ?? 'Unknown'}`
+    : outcome === 'defeat'
+      ? `Sopwith Camel lost · ${playerAircraft.lossCause ?? 'Unknown'}`
+      : 'Both aircraft lost during the engagement'
+
+  // Terrain impact alone cannot establish an aerial victory, even if hits were scored.
+  const confirmedAerialVictory = outcome === 'victory' && (
+    enemyAircraft.outcome === 'structural-failure' || enemyAircraft.outcome === 'burning'
+    || enemyAircraft.outcome === 'uncontrolled-descent'
+  )
 
   const accuracyPercent = roundsFired > 0
     ? Math.min(100, Math.round((hitsLanded / roundsFired) * 1000) / 10)
@@ -272,14 +247,13 @@ export function buildDogfightReport(params: {
 
   const stampText =
     outcome === 'victory'
-      ? 'CONFIRMED VICTORY'
+      ? (confirmedAerialVictory ? 'CONFIRMED VICTORY' : 'SORTIE WON')
       : outcome === 'defeat'
         ? 'SORTIE LOST'
         : 'MUTUAL LOSS'
 
-  const confirmedAerialVictory = outcome === 'victory'
   const aerialVictoryText =
-    outcome === 'victory'
+    confirmedAerialVictory
       ? '1 Confirmed — Fokker Dr.I (425/17)'
       : outcome === 'draw'
         ? 'Unconfirmed — Both Aircraft Lost'
@@ -287,10 +261,10 @@ export function buildDogfightReport(params: {
 
   const serialNumber = `RFC-QD-1918-${String(sortieIndex).padStart(4, '0')}`
 
-  return {
+  return Object.freeze({
     outcome,
     outcomeLabel,
-    cause: describeOutcomeCause(outcome, effectivePlayerOutcome, effectiveEnemyOutcome),
+    cause,
     difficulty,
     durationSeconds,
     durationFormatted: formatDuration(durationSeconds),
@@ -298,25 +272,13 @@ export function buildDogfightReport(params: {
     hitsLanded,
     accuracyPercent,
     hitsReceived,
-    playerAircraftStatus: describeAircraftCondition(
-      effectivePlayerOutcome !== playerDamage.outcome
-        ? { ...playerDamage, outcome: effectivePlayerOutcome, destroyed: true }
-        : playerDamage,
-    ),
-    playerPilotStatus: describePilotCondition(playerDamage.condition.pilot, effectivePlayerOutcome),
-    enemyAircraftStatus: describeAircraftCondition(
-      effectiveEnemyOutcome !== enemyDamage.outcome
-        ? { ...enemyDamage, outcome: effectiveEnemyOutcome, destroyed: true }
-        : enemyDamage,
-    ),
-    playerOutcome: effectivePlayerOutcome,
-    enemyOutcome: effectiveEnemyOutcome,
-    playerCondition: summarizeCondition(playerDamage.condition),
+    playerAircraft,
+    enemyAircraft,
     confirmedAerialVictory,
     aerialVictoryText,
     stampText,
     serialNumber,
-  }
+  })
 }
 
 /**

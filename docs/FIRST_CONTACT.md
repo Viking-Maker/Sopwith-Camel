@@ -23,6 +23,10 @@ Task A08 introduces the first playable one-on-one aerial combat encounter betwee
 - **`src/flight/camera.ts` (`Chase`)**: Smoothly rotates toward the enemy when holding **LT** (controller), **Shift** (keyboard while airborne), **T**, or the touch **FOCUS** button, keeping all aircraft controls active and preserving LT braking on the ground, free look, rear view, and chase distance cycling.
 - **`src/audio/gun-sfx.ts` (`createGunAudio`)**: Added distance-attenuated enemy gunfire (distinct lower/sharper LMG 08/15 report), incoming hit impact sound, subtle near-miss whiz, and distance-sensitive procedural rotary engine hum respecting existing volume/mute/pause settings. Music assets are untouched.
 
+## Target identification
+
+Sol01 replaces the visible diamond with a small Dr.I and range label, which fades between 350 m and 125 m. The red off-screen arrow continues to show direction and range. The First Contact panel shows a compact enemy loss notice.
+
 ## Controls (First Contact)
 
 | Action | Xbox Controller | Keyboard | Touch (Phone / Tablet) |
@@ -48,7 +52,7 @@ Per A08 scope rules, `src/ai/` was **not** modified or artificially improved. Th
 1. **Recruit** (`reaction: 0.65`, `aimError: 0.055`, `aggression: 0.48`, `range: 320`) spent `0.00 s` in `attack` and fired `0` rounds during the 90 s encounter because its delayed lead/pursuit never remained tightly inside `attackCos: 0.92` and `cone: 0.045` within `320 m`.
 2. **Regular** (`40.17%`) and **Veteran** (`62.00%`) achieve very high accuracy against a gently weaving target; loosening dispersion or burst alignment for casual play may be worth validating once A09 damage is live.
 
-## Visual Verification (`docs/screenshots/a08/`)
+## A08 Visual Verification (`docs/screenshots/a08/`)
 
 - `01-initial-encounter.png` — Opening spawn ~444 m ahead with Fokker marker and lead indicator.
 - `02-fokker-ahead.png` — Fokker Dr.I `425/17` clearly visible ahead with uncluttered diamond marker and distance.

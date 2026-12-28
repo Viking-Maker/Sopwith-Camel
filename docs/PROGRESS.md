@@ -1,8 +1,12 @@
 # Project status
 
-## C12 · Codex review handoff
+## A12 / Sol01 · [PR #31](https://github.com/Viking-Maker/Sopwith-Camel/pull/31)
 
-[Airfield servicing and inventory](AIRFIELD_SERVICE.md) on [codex/c12-airfield-service](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c12-airfield-service) starts from develop 5932a86 after C11 merged. The simulation supports timed service, facility damage and exclusive swaps. Seed 91 sends two rounds into the parked aircraft on the final refuel tick and interrupts the job without granting fuel. Standalone modes stay independent. Future ground-capable missions own playable integration. No physical device verification or deployment.
+Historical targeting and [two-aircraft combat reports](QUICK_DOGFIGHT.md) replace the visible diamond and show both aircraft's final condition. The off-screen arrow remains. Physical Xbox Series X, Android and iPad verification is pending. The owner accepts the current cockpit for now. Defer refinements. Astra13 handles HUD options next.
+
+## C12 · Merged in [PR #30](https://github.com/Viking-Maker/Sopwith-Camel/pull/30)
+
+[Airfield servicing and inventory](AIRFIELD_SERVICE.md) on [codex/c12-airfield-service](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c12-airfield-service) starts from develop 5932a86 after C11 merged. The simulation supports timed service, facility damage and exclusive swaps. Seed 91 sends two rounds into the parked aircraft on the final refuel tick and interrupts the job without granting fuel. Standalone modes stay independent. Future ground-capable missions own playable integration. Physical device verification is pending.
 
 ## C11 · Merged in PR #29
 
@@ -23,7 +27,7 @@ A11 [#28](https://github.com/Viking-Maker/Sopwith-Camel/pull/28) adds cockpit vi
 | Safari 15 startup fix, A08 First Contact, Xbox sound and sight, A09 damage | [#19](https://github.com/Viking-Maker/Sopwith-Camel/pull/19) [#20](https://github.com/Viking-Maker/Sopwith-Camel/pull/20) [#21](https://github.com/Viking-Maker/Sopwith-Camel/pull/21) [#22](https://github.com/Viking-Maker/Sopwith-Camel/pull/22) |
 | A10 Quick Dogfight including post-crash timing fix, T01 three-device scope | [#23](https://github.com/Viking-Maker/Sopwith-Camel/pull/23) [#24](https://github.com/Viking-Maker/Sopwith-Camel/pull/24) |
 
-**Current evidence.** [Quick Dogfight](QUICK_DOGFIGHT.md) adds briefing, difficulty, combat observation, one-shot result and replay. Preserve the post-crash timing fix in ec9f056. The [T01 integration run](https://github.com/Viking-Maker/Sopwith-Camel/actions/runs/52181124868) passed. See [device notes](TESTING.md#physical-device-matrix) for the owner's separate playtests. Remaining feedback includes missing enemy condition in reports, the visible enemy diamond, Xbox browser control transitions and unrealistic distant impact audio. See [Tasks](TASKS.md) for when to address each.
+**Current evidence.** [Quick Dogfight](QUICK_DOGFIGHT.md) adds briefing, difficulty, combat observation, one-shot result and replay. Preserve the post-crash timing fix in ec9f056. The [T01 integration run](https://github.com/Viking-Maker/Sopwith-Camel/actions/runs/52181124868) passed. See [device notes](TESTING.md#physical-device-matrix) for the owner's separate playtests. Sol01 addresses the missing enemy condition and visible diamond. The remaining feedback covers Xbox browser control transitions and distant impact audio. See [Tasks](TASKS.md) for when to address each.
 
 ## Historical implementation notes
 

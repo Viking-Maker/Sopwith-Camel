@@ -6,15 +6,16 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 
 | ID | Owner | Starting point | Deliverable |
 | --- | --- | --- | --- |
-| A11 | Antigravity | PR #28, device feedback pending | Cockpit and physical gunsight |
-| A12 | Antigravity | A11 tested, cockpit feedback available | Period HUD, target cues and two-aircraft combat report |
-| A13 | Antigravity | A12 settings defined | Persistent preferences and controller continuity |
+| A11 | Antigravity | Merged in PR #28, refinements deferred | Cockpit and physical gunsight |
+| A12 / Sol01 | Codex | PR #31 | Historical target cues and two-aircraft combat report |
+| A12 / Astra13 | Codex | After #31 | HUD presets and individual assistance choices |
+| A13 / Astra14 | Codex | Astra13 options defined | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
 | C11 | Codex | Merged in PR #29 | [Airborne 2v2 session](COMBAT_SESSION.md) |
-| A14 | Antigravity | C11 session merged | Wingmen and multiple opponents in play |
-| C12 | Codex | In review from develop 5932a86 | [Airfield service and inventory](AIRFIELD_SERVICE.md) |
+| A14 / Astra15 | Codex | C11 merged, after Astra14 | Wingmen and multiple opponents in play |
+| C12 | Codex | Merged in PR #30 | [Airfield service and inventory](AIRFIELD_SERVICE.md) |
 
-Default to one active feature. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
+Default to one active feature. Use Astra for Codex tasks of any complexity, prioritizing player needs and dependencies. Sol01 is a historical assignment. Use the Astra IDs above for the next PRs. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
 
 ## A11 · Cockpit and physical sight
 
@@ -26,12 +27,13 @@ Show the wooden instrument panel, working gauges, twin guns, propeller, struts a
 
 ## A12 · HUD, targeting and combat report
 
-- Remove the red square or diamond framing a visible enemy. Keep the red off-screen arrow. Fade distant identification as the aircraft approaches. Keep range discreet and use a small selected-target chevron if needed for larger fights. No electronic lock animation or hit X. Move or suppress ENEMY DOWN where it covers the target.
-- Offer Arcade, Standard (default) and Immersive displays. Allow individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable. Do not alter projectile trajectories or AI.
-- Verify the [Quick Dogfight report](QUICK_DOGFIGHT.md) against both final snapshots in src/flight/dogfight.ts. The current report summarizes playerCondition. A victory with 38 hits landed and zero received can correctly show a pristine Camel. The missing information is the Fokker's condition.
-- Label **Your aircraft** and **Enemy aircraft** separately. Show actual final structure, engine, wings, tail, fuel, guns and pilot condition, highlight damaged parts and state the loss cause. Preserve left/right wing differences. Capture final values before reset, including late damage during observation. Keep valid full-health readings and handle unknown values explicitly.
+**Sol01 · Historical targeting and combat report.** Visible enemy aircraft use a discreet identification label with range. It fades from 350 m and disappears at 125 m. The red off-screen arrow continues to indicate direction at any range. Dogfight uses its observation banner for a loss. First Contact shows a compact loss notice in the corner contact panel.
 
-**Acceptance.** Reproduce an undamaged player defeating a damaged enemy, a damaged winner, defeat, mutual loss and an unrelated enemy crash. Compare the report to both frozen states. Verify no stale results after Fly Again. Check the marker is gone, arrow remains, and all layouts fit with no overlap.
+The [Quick Dogfight report](QUICK_DOGFIGHT.md) lists **Your aircraft** and **Enemy aircraft** using their final damage snapshots after the observation window. Each lists structure, engine, left wing, right wing, tail, fuel, guns, pilot condition and the loss cause where applicable. A battle victory and an aerial victory claim are recorded separately when the enemy hits terrain.
+
+**Sol01 acceptance.** Verify an undamaged player defeating a damaged enemy, a damaged winner with late damage, defeat, mutual loss and an unrelated enemy crash. Compare the report to both frozen states. Verify a clean Fly Again. Check distant, intermediate, close and off-screen contacts and report layout on desktop, landscape and portrait phone, tablet and TV.
+
+**Astra13 · HUD presets.** Offer Arcade, Standard (default) and Immersive displays with individual assistance choices. Review lead and sight cues with cockpit feedback. Keep the physical sight usable and preserve projectile trajectories and AI.
 
 ## A13 · Settings and controller continuity
 
@@ -63,7 +65,7 @@ Consume the [C11 session](COMBAT_SESSION.md) as the single simulation owner. Ren
 
 ## C12 · Airfield servicing and aircraft inventory
 
-**In review on codex/c12-airfield-service.** [Simulation contract](AIRFIELD_SERVICE.md) for friendly landings, timed service, facilities and atomic aircraft changes.
+**Merged in PR #30.** [Simulation contract](AIRFIELD_SERVICE.md) for friendly landings, timed service, facilities and atomic aircraft changes.
 
 **Acceptance.** Reject flyovers, rolling touchdowns, hostile fields, unavailable spares and duplicate claims. Continue combat and recheck hits, loss and facility state before completion. Preserve standalone modes and pilot injury across switches.
 

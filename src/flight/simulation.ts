@@ -114,7 +114,7 @@ export class Flight {
     this.padIndex = index
   }
 
-  advance(seconds: number, controls: Controls, onTick?: (flight: Flight, controls: Controls) => void) {
+  advance(seconds: number, controls: Controls, onTick?: (flight: Flight, controls: Controls) => void | false) {
     if (this.mode !== 'flying') return
     this.accumulator += MathUtils.clamp(seconds, 0, 0.2)
     while (this.accumulator + 1e-12 >= STEP_SECONDS) {
@@ -125,7 +125,10 @@ export class Flight {
         this.accumulator = 0
         break
       }
-      onTick?.(this, controls)
+      if (onTick?.(this, controls) === false) {
+        this.accumulator = 0
+        break
+      }
     }
   }
 

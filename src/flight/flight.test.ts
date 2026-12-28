@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from 'three'
 import { Flight, surface } from './simulation'
 import { readControls } from './input'
 import { Chase } from './camera'
+import { STEP_SECONDS } from '../physics/flight'
 
 const plane = createSopwithCamel({ detailLevel: 'low' })
 const gear = readGear(plane)
@@ -33,6 +34,17 @@ test('fixed ticks match at 30 and 144 Hz and long frames are bounded', () => {
   expect(a.throttle).toBeCloseTo(0.99)
   a.advance(10, { ...cruise, power: -1 })
   expect(a.throttle).toBeCloseTo(0.92)
+})
+
+test('can stop on the report tick even when a frame has more flight ticks queued', () => {
+  const flight = new Flight(gear)
+  const singleStep = new Flight(gear)
+  flight.fly()
+  singleStep.fly()
+  flight.advance(4 * STEP_SECONDS, cruise, () => false)
+  singleStep.advance(STEP_SECONDS, cruise)
+  expect(flight.state).toEqual(singleStep.state)
+  expect(flight.alpha).toBe(0)
 })
 
 test('boost expires even while held', () => {

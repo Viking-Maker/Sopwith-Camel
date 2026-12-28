@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A12 / Sol01 replaces the on-screen enemy diamond with a fading identification label, keeps the off-screen arrow and reports final damage and pilot condition for both aircraft in [Quick Dogfight](docs/QUICK_DOGFIGHT.md).
+
 - C12 adds [friendly airfield service and finite inventory](docs/AIRFIELD_SERVICE.md) to the simulation. Existing modes and controls are unchanged.
 
 - C11 adds the [2v2 combat session](docs/COMBAT_SESSION.md) with player targeting, wingman commands, individual statistics, team outcomes and restart for A14.
