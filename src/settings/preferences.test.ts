@@ -77,7 +77,7 @@ describe('preferences store', () => {
     })
     expect(sanitized.musicEnabled).toBe(true)
     expect(sanitized.musicVolume).toBe(1)
-    expect(sanitized.graphicsQuality).toBe('high')
+    expect(sanitized.graphicsQuality).toBe('auto')
     expect(sanitized.reducedMenuAnimation).toBe(false)
     expect(sanitized.controllerStickNavigation).toBe(false)
   })
@@ -106,4 +106,45 @@ test('HUD defaults migrate v1 saves, validate overrides and reset without storin
   expect(saved.get()).toMatchObject({ ...hudPresets.Immersive, leadIndicator: true, musicEnabled: false })
   expect(saved.reset()).toMatchObject(hudPresets.Standard)
   expect(sanitizePreferences({ enemyIdentification: 'yes', directionalArrows: 0 })).toMatchObject(hudPresets.Standard)
+})
+
+test('legacy camera and pilot survive malformed shared data, then reset across stores', () => {
+  const storage = createMemoryStorage({
+    [PREFERENCES_STORAGE_KEY]: '{bad',
+    'sopwith-camel.camera.v1': 'cockpit',
+    'sopwith-camel.dogfight-difficulty.v1': 'Veteran',
+    campaign: 'untouched',
+  })
+  const store = createPreferencesStore(storage)
+  expect(store.get()).toMatchObject({ cameraMode: 'cockpit', difficulty: 'Veteran', contactDifficulty: 'Recruit' })
+  const custom = {
+    ...hudPresets.Arcade, deadZone: 0.2, sensitivity: 1.5, chaseDistance: 2,
+    effectsVolume: 0, leveling: false, landingAid: true, showFps: true, musicRequested: true,
+  }
+  store.update(custom)
+  expect(store.storageAvailable).toBe(true)
+  const other = createPreferencesStore(storage)
+  expect(other.get()).toMatchObject(custom)
+  other.update({ graphicsQuality: 'low' })
+  store.update({ musicVolume: 0.7 })
+  expect(store.get().graphicsQuality).toBe('low')
+  other.refresh()
+  expect(other.get().musicVolume).toBe(0.7)
+  other.reset()
+  expect(createPreferencesStore(storage).get()).toEqual(createDefaultPreferences())
+  expect(storage.getItem('campaign')).toBe('untouched')
+})
+
+test('rejects invalid controller settings and retains changes when writes fail', () => {
+  expect(sanitizePreferences({
+    deadZone: 1, sensitivity: Number.NaN, chaseDistance: -1, difficulty: 'Ace', effectsVolume: 'loud',
+  })).toEqual(createDefaultPreferences())
+  const storage = createMemoryStorage()
+  storage.setItem = () => { throw new Error('quota') }
+  const store = createPreferencesStore(storage)
+  store.update({ cameraMode: 'cockpit' })
+  store.update({ difficulty: 'Veteran' })
+  store.refresh()
+  expect(store.get()).toMatchObject({ cameraMode: 'cockpit', difficulty: 'Veteran' })
+  expect(store.storageAvailable).toBe(false)
 })

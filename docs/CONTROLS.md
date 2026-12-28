@@ -1,5 +1,7 @@
 # Controller and HUD
 
+See [device settings and Xbox Edge recovery](SETTINGS.md) for saved controls, defaults and reconnect behavior.
+
 ## Playable Free Flight controls
 
 | Action | Standard Xbox mapping | Keyboard |

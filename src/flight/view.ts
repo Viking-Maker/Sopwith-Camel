@@ -49,7 +49,7 @@ export interface CombatHudProjection {
   readonly incomingAngleDeg: number | null
 }
 
-export function createView(canvas: HTMLCanvasElement) {
+export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQualityPreset = 'medium') {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.1
@@ -202,7 +202,7 @@ export function createView(canvas: HTMLCanvasElement) {
     if (enemyEnabled) ensureEnemyPlane()
     resize()
   }
-  quality('medium')
+  quality(initialQuality)
 
   function attachPracticeRange(targets: readonly PracticeTargetState[]) {
     if (practiceRangeView) {

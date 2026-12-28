@@ -1,9 +1,9 @@
+import { createControllerSession } from './ui/controller-session'
 import { createScreenMusicController } from './audio/tracks.ts'
 import { createPadNavigation } from './diagnostics/gamepad-nav.ts'
-import { pollController } from './diagnostics/live/devices.ts'
 import type { MenuAirfieldController } from './menu/airfield-scene.ts'
 import { createMenuUi } from './menu/menu-ui.ts'
-import { createPreferencesStore } from './settings/preferences.ts'
+import { createDevicePreferences } from './settings/preferences.ts'
 
 declare const __BUILD_ID__: string
 
@@ -21,7 +21,7 @@ if (!statusEl || !backdropEl || !primaryNav || !secondaryNav || !panelLayer || !
   throw new Error('Missing main menu DOM mount elements')
 }
 
-const preferences = createPreferencesStore()
+const preferences = createDevicePreferences()
 const music = createScreenMusicController('menu', preferences, { fadeInMs: 650 })
 
 let sceneCtrl: MenuAirfieldController | undefined
@@ -38,7 +38,7 @@ const menuUi = createMenuUi({
   buildId: __BUILD_ID__,
   onPreferencesChanged: () => {
     const prefs = preferences.get()
-    sceneCtrl?.setQuality(prefs.graphicsQuality)
+    sceneCtrl?.setQuality(prefs.graphicsQuality === 'auto' ? 'high' : prefs.graphicsQuality)
     sceneCtrl?.setReducedMotion(prefs.reducedMenuAnimation)
   },
 })
@@ -64,7 +64,7 @@ async function initAirfieldBackdrop(): Promise<void> {
 
     const prefs = preferences.get()
     sceneCtrl = sceneMod.createMenuAirfieldScene(backdropEl!, {
-      quality: prefs.graphicsQuality,
+      quality: prefs.graphicsQuality === 'auto' ? 'high' : prefs.graphicsQuality,
       reducedMotion: prefs.reducedMenuAnimation,
     })
     fallbackEl?.classList.add('is-hidden')
@@ -94,6 +94,10 @@ void initAirfieldBackdrop()
 // Keyboard shortcuts (Escape returns from submenus, M toggles music).
 window.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.repeat && ['Enter', 'Space', 'KeyM'].includes(event.code)) {
+    event.preventDefault()
+    return
+  }
   const key = event.key.toLowerCase()
   if (key === 'escape') {
     if (menuUi.goBack()) event.preventDefault()
@@ -116,6 +120,7 @@ window.addEventListener('keydown', event => {
 // so jumping straight into Free Flight avoids downloading the menu MP3 unnecessarily.
 
 // Xbox controller navigation (D-pad / optional left stick, A confirm, B back).
+const padSession = createControllerSession()
 const padNav = createPadNavigation()
 let rafId = 0
 
@@ -127,7 +132,7 @@ function focusedIndex(items: HTMLElement[]): number {
 
 function pollGamepad(): void {
   if (disposed) return
-  const { controller } = pollController(navigator)
+  const controller = padSession.sample()
   const items = menuUi.getFocusableElements()
 
   if (controller.status === 'connected' && document.activeElement === document.body && items[0]) {
@@ -139,6 +144,9 @@ function pollGamepad(): void {
     : { ...controller, axes: [0, 0, 0, 0] }
 
   const action = padNav.sample(effectivePad, performance.now())
+  if (action && music.state === 'idle' && preferences.get().musicRequested && document.activeElement !== musicButton) {
+    music.activate()
+  }
   if (items.length > 0) {
     if (action === 'left' || action === 'up') {
       const next = (focusedIndex(items) - 1 + items.length) % items.length

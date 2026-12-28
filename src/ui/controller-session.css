@@ -1,0 +1,17 @@
+.controller-recovery:not([hidden]) {
+  position: fixed;
+  z-index: 1000;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: .6em 1em;
+  border: 1px solid #dfc38c;
+  border-radius: .4em;
+  background: #192924f5;
+  color: #fff9e9;
+  font: 600 clamp(14px, 1.25vw, 22px) system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
