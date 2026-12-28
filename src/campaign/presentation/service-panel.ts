@@ -135,7 +135,8 @@ function idleView(): PanelView {
 function workingView(job: Job, facility: Facility): PanelView {
   const action = actionLabel(job)
   const target = targetId(job)
-  const percent = Math.round(progressPercent(job))
+  const rawPercent = progressPercent(job)
+  const percent = rawPercent < 100 ? Math.min(99, Math.round(rawPercent)) : 100
   const destroyed = facility === 'destroyed'
   const damaged = facility === 'damaged'
   const remaining = remainingSeconds(job, facility)
@@ -174,7 +175,7 @@ function workingView(job: Job, facility: Facility): PanelView {
     slowdown,
     meterLabel: `${action} progress for aircraft ${job.aircraftId}`,
     meterValueText: valueText,
-    announcement: `${action} in progress for aircraft ${job.aircraftId}.${targetLine}`,
+    announcement: destroyed ? status : `${action} in progress for aircraft ${job.aircraftId}.${targetLine}`,
     identity: ['working', job.pilotId, job.aircraftId, job.fieldId, job.action.kind, target ?? ''].join('|'),
   }
 }
@@ -411,7 +412,7 @@ export function createServicePanel(): ServicePanel {
     slowdown.hidden = !view.showSlowdown
     slowdown.textContent = view.slowdown
 
-    announcement.textContent = view.announcement
+    if (announcement.textContent !== view.announcement) announcement.textContent = view.announcement
   }
 
   return {

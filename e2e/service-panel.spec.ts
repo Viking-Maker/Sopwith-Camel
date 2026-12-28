@@ -231,6 +231,12 @@ test('normal to damaged mid-job to interrupted final tick follows the supplied s
   await expect(value(panel, 'slowdown')).toBeHidden()
   const firstAnnouncement = await panel.locator('[data-field="announcement"]').textContent()
 
+  const liveText = await panel.locator('[data-field="announcement"]').evaluateHandle(el => el.firstChild)
+  await updatePanel(page, stateWorking({ ...REFUEL, work: 179.5, required: 180 }, 'operational'))
+  await expect(value(panel, 'percent')).toHaveText('99%')
+  await expect(value(panel, 'remaining')).toHaveText('1 second remaining')
+  expect(await liveText.evaluate(node => node?.isConnected)).toBe(true)
+
   const damaged = stateWorking({ ...REFUEL, work: 90, required: 180 }, 'damaged')
   await updatePanel(page, damaged)
 
@@ -383,6 +389,7 @@ test('destroyed facility never shows a running countdown and a terminal event is
   await expect(panel).toHaveAttribute('data-state', 'working')
   await expect(panel).toHaveAttribute('data-facility', 'destroyed')
   await expect(value(panel, 'status')).toHaveText('Airfield destroyed — service halted.')
+  await expect(panel.locator('[data-field="announcement"]')).toHaveText('Airfield destroyed — service halted.')
   await expect(value(panel, 'message')).toBeVisible()
   await expect(value(panel, 'message')).toHaveText('The airfield is destroyed; no further work can proceed.')
   await expect(value(panel, 'percent')).toHaveText('50%')
