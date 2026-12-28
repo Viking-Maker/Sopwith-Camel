@@ -10,10 +10,11 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 | A12 | Antigravity | A11 tested, cockpit feedback available | Period HUD, target cues and two-aircraft combat report |
 | A13 | Antigravity | A12 settings defined | Persistent preferences and controller continuity |
 | C10 | Codex | Merged in PR #27 | Multi-aircraft simulation and formation AI |
-| C11 | Codex | C10 merged, in review | [Airborne 2v2 session](COMBAT_SESSION.md) |
+| C11 | Codex | Merged in PR #29 | [Airborne 2v2 session](COMBAT_SESSION.md) |
 | A14 | Antigravity | C11 session merged | Wingmen and multiple opponents in play |
+| C12 | Codex | In review from develop 5932a86 | [Airfield service and inventory](AIRFIELD_SERVICE.md) |
 
-Default to one active feature. C11 can proceed alongside UI work if needed once interfaces and file ownership are agreed. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
+Default to one active feature. Reserve Codex time for complex work. After A14 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.
 
 ## A11 · Cockpit and physical sight
 
@@ -50,7 +51,7 @@ Use a dedicated simulation branch. Generalize the current one-opponent encounter
 
 ## C11 · Multi-aircraft combat integration
 
-**In review on codex/c11-multi-aircraft-combat.** Build a [2v2 session](COMBAT_SESSION.md) over C10 with one manual pilot. Own contact selection, order routing, individual statistics, attribution, team results and restart. Keep the existing 1v1 modes and presentation independent.
+**Merged in PR #29.** Build a [2v2 session](COMBAT_SESSION.md) over C10 with one manual pilot. Own contact selection, order routing, individual statistics, attribution, team results and restart. Keep the existing 1v1 modes and presentation independent.
 
 **Acceptance.** Replay a seeded fight, test target changes and occlusion, friendly fire, pilot loss, late rounds, team outcomes and restart. Measure simulation cost and publish the A14 integration example.
 
@@ -60,11 +61,17 @@ Consume the [C11 session](COMBAT_SESSION.md) as the single simulation owner. Ren
 
 **Acceptance.** Lead a two-versus-two fight, issue orders, lose a wingman, switch targets, finish and replay. Verify team distinctions without relying on color alone. Check frame times, memory where measurable and cleanup on every required device before increasing group size.
 
+## C12 · Airfield servicing and aircraft inventory
+
+**In review on codex/c12-airfield-service.** [Simulation contract](AIRFIELD_SERVICE.md) for friendly landings, timed service, facilities and atomic aircraft changes.
+
+**Acceptance.** Reject flyovers, rolling touchdowns, hostile fields, unavailable spares and duplicate claims. Continue combat and recheck hits, loss and facility state before completion. Preserve standalone modes and pilot injury across switches.
+
 ## Deferred details to carry forward
 
 - Enemy-hit audio sounds artificial. During the audio pass distinguish canvas, wood and engine metal. Attenuate distant hits relative to the player's own engine and guns. Preserve the Xbox mix. Keep this separate from the cockpit task.
 - Preserve the approved balance unless playtests identify a reproducible issue. Record shots, hits, difficulty and scenario. A quiet Recruit encounter alone is insufficient reason to change the AI.
-- Service eligibility exists. A complete ground service menu, finite aircraft inventory, timed repairs and pilot treatment still belong to phase 4. Do not mark them complete from a boolean flag.
+- After C12 and ground-capable missions, Antigravity can connect approach aids, parked aircraft, timers and loadout UI. Campaign save and supply integration follow separately.
 
 ## Short agent prompt
 

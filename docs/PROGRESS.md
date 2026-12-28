@@ -1,6 +1,10 @@
 # Project status
 
-## C11 · Codex review handoff
+## C12 · Codex review handoff
+
+[Airfield servicing and inventory](AIRFIELD_SERVICE.md) on [codex/c12-airfield-service](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c12-airfield-service) starts from develop 5932a86 after C11 merged. The simulation supports timed service, facility damage and exclusive swaps. Seed 91 sends two rounds into the parked aircraft on the final refuel tick and interrupts the job without granting fuel. Standalone modes stay independent. Future ground-capable missions own playable integration. No physical device verification or deployment.
+
+## C11 · Merged in PR #29
 
 [Multi-aircraft combat session](COMBAT_SESSION.md) on [codex/c11-multi-aircraft-combat](https://github.com/Viking-Maker/Sopwith-Camel/compare/develop...codex/c11-multi-aircraft-combat) starts from develop 7367035. C11 wraps C10 for one human and three AI aircraft. Seed 91 replayed 7,200 ticks twice with identical states, 346 shots, 15 hits and one loss. [PR #29](https://github.com/Viking-Maker/Sopwith-Camel/pull/29) implementation 0b09e97 passed typecheck, lint, 207 unit tests with benchmarks enabled, production build and 52 Chromium checks. No deployment or physical device verification. A14 owns playable integration and device profiling after merge.
 
