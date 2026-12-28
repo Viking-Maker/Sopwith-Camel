@@ -128,6 +128,10 @@ export function createScreenMusicController(
     if (!prefs.musicEnabled) {
       if (music.isPlaying()) music.pause()
       setState('muted')
+    } else if (!prefs.musicRequested) {
+      if (music.isPlaying()) music.pause()
+      userActivated = false
+      setState('idle')
     } else if (userActivated && !documentHidden()) {
       if (!music.isPlaying()) music.play(fadeInMs)
       setState('playing')
@@ -168,7 +172,18 @@ export function createScreenMusicController(
   }
 
   const bindLifecycle = options.bindLifecycle !== false && typeof window !== 'undefined'
+  function resumeRequested(event: Event) {
+    // The music button handles its own gesture, including retries.
+    if (event.target instanceof Element && event.target.closest('#music-toggle-btn, [data-control="hangar-music"], [data-setting="music-enabled"]')) return
+    const prefs = preferences.get()
+    if (!disposed && prefs.musicRequested && prefs.musicEnabled && !music.isPlaying()) {
+      userActivated = true
+      applyPreferences()
+    }
+  }
   if (bindLifecycle) {
+    window.addEventListener('pointerup', resumeRequested)
+    window.addEventListener('keydown', resumeRequested)
     document.addEventListener('visibilitychange', handleVisibility)
     window.addEventListener('pagehide', handlePageHide)
   }
@@ -180,6 +195,7 @@ export function createScreenMusicController(
     },
     activate(customFadeInMs = fadeInMs) {
       if (disposed) return
+      if (preferences.get().musicEnabled && !preferences.get().musicRequested) preferences.update({ musicRequested: true })
       userActivated = true
       const prefs = preferences.get()
       music.setVolume(prefs.musicVolume)
@@ -204,7 +220,7 @@ export function createScreenMusicController(
     },
     toggleMute() {
       const nextEnabled = !preferences.get().musicEnabled
-      preferences.update({ musicEnabled: nextEnabled })
+      preferences.update({ musicEnabled: nextEnabled, musicRequested: nextEnabled })
       if (nextEnabled) {
         userActivated = true
         music.setMuted(false)
@@ -217,7 +233,7 @@ export function createScreenMusicController(
       preferences.update({ musicVolume: volume })
     },
     setEnabled(enabled: boolean) {
-      preferences.update({ musicEnabled: enabled })
+      preferences.update({ musicEnabled: enabled, musicRequested: enabled })
       if (enabled && userActivated) {
         music.setMuted(false)
         music.play(fadeInMs)
@@ -233,6 +249,8 @@ export function createScreenMusicController(
       disposed = true
       unsubscribePrefs()
       if (bindLifecycle) {
+        window.removeEventListener('pointerup', resumeRequested)
+        window.removeEventListener('keydown', resumeRequested)
         document.removeEventListener('visibilitychange', handleVisibility)
         window.removeEventListener('pagehide', handlePageHide)
       }

@@ -1,5 +1,6 @@
+import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
-import { createPreferencesStore } from '../settings/preferences'
+import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
 import { attitude, guidance, tuning as groundTuning } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
@@ -8,21 +9,19 @@ import { createGunAudio } from '../audio/gun-sfx'
 import { Flight } from './simulation'
 import { readControls } from './input'
 import { createView } from './view'
-import { resolveInitialCameraMode, saveCameraMode, type CameraMode } from './camera'
+import { isCameraMode, type CameraMode } from './camera'
 import { GunnerySession } from './gunnery'
 import { FirstContactEncounter } from './encounter'
 import {
   DIFFICULTY_BRIEFS,
   DogfightController,
   HeldInputGuard,
-  resolveInitialDogfightDifficulty,
-  saveDogfightDifficulty,
+  isValidDifficulty,
   type DogfightAircraftReport,
   type DogfightReport,
 } from './dogfight'
 import type { Difficulty } from '../ai'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
-import type { WorldQualityPreset } from '../world'
 import { Quaternion, Vector3 } from 'three'
 
 const element = (id: string) => document.getElementById(id)!
@@ -32,11 +31,6 @@ const canvas = document.querySelector('canvas')!
 const keys = new Set<string>()
 const nav = createPadNavigation()
 const tuning = { deadZone: 0.14, sensitivity: 1 }
-const music = new Music(new URL('../../Wings Over France.mp3', import.meta.url).href, () => {
-  input('music').checked = false
-  element('message').textContent = 'Music unavailable. Enable it again in pause settings.'
-})
-
 const aircraftReportParts = {
   structure: 'Structure',
   engine: 'Engine',
@@ -83,14 +77,20 @@ function parseDifficulty(raw: string | null): Difficulty {
 }
 
 function start() {
+  const padSession = createControllerSession()
   const params = new URLSearchParams(location.search)
   const isDogfightMode = params.get('mode') === 'dogfight'
   const startMode = isDogfightMode ? 'air' : params.get('start') === 'ground' ? 'ground' : 'air'
   const initialEncounter = isDogfightMode || params.get('encounter') === '1' || params.get('encounter') === 'true'
   const initialPractice = !initialEncounter && (params.get('practice') === '1' || params.get('practice') === 'true')
-  const initialDifficulty = isDogfightMode
-    ? resolveInitialDogfightDifficulty(params.get('difficulty'))
-    : parseDifficulty(params.get('difficulty'))
+  const preferences = createDevicePreferences()
+  const difficultyKey = isDogfightMode ? 'difficulty' : 'contactDifficulty'
+  const requestedDifficulty = params.get('difficulty')
+  if (isValidDifficulty(requestedDifficulty)) preferences.update({ [difficultyKey]: requestedDifficulty })
+  let display = preferences.get()
+  const initialDifficulty = display[difficultyKey]
+  const flightQuality = (prefs: GamePreferences) =>
+    prefs.graphicsQuality === 'auto' ? 'medium' : prefs.graphicsQuality
 
   if (isDogfightMode) {
     document.title = 'Quick Dogfight · Sopwith Camel'
@@ -102,7 +102,7 @@ function start() {
     element('abandonDogfight').hidden = false
   }
 
-  const view = createView(canvas)
+  const view = createView(canvas, flightQuality(display))
   const game = new Flight(view.gear, startMode)
   const gunnery = new GunnerySession({
     muzzles: view.muzzles,
@@ -123,13 +123,14 @@ function start() {
   const reportGuard = new HeldInputGuard()
   let reportShown = false
 
-  // Keep the flight soundtrack behind the guns at every master volume.
+  // Retain the quieter flight soundtrack at the default mix.
   const musicLevel = 0.4
-  const gunAudio = createGunAudio(input('volume').valueAsNumber)
+  const gunAudio = createGunAudio(display.effectsVolume)
+  const retryMusic = 'Tap or press a key to retry music.'
   const onMusicFail = () => {
-    input('music').checked = false
-    element('message').textContent = 'Music unavailable. Enable it again in pause settings.'
+    element('message').textContent = retryMusic
   }
+  const music = new Music(new URL('../../Wings Over France.mp3', import.meta.url).href, onMusicFail)
   const briefingMusic = isDogfightMode
     ? new Music(new URL('../../Morning Briefing.mp3', import.meta.url).href, onMusicFail)
     : null
@@ -146,15 +147,15 @@ function start() {
     combatMusic?.setVolume(vol * musicLevel)
     reportMusic?.setVolume(vol * 0.45)
   }
-  syncAllMusicVolume(input('volume').valueAsNumber)
+  let audioActivated = false
 
   const syncDogfightMusic = () => {
+    const enabled = audioActivated && !document.hidden && display.musicEnabled && display.musicRequested
     if (!isDogfightMode || !dogfight) {
-      if (game.mode === 'flying' && input('music').checked) music.play()
+      if (game.mode === 'flying' && enabled) music.play()
       else music.pause()
       return
     }
-    const enabled = input('music').checked
     const stopOthers = (keep?: Music) => {
       for (const track of [briefingMusic, combatMusic, reportMusic]) {
         if (track && track !== keep) track.pause()
@@ -179,6 +180,15 @@ function start() {
       combatMusic?.play(350)
     }
   }
+
+  function activateAudio() {
+    audioActivated = true
+    if (element('message').textContent === retryMusic) element('message').textContent = ''
+    if (game.mode === 'flying') gunAudio.unlock()
+    syncDogfightMusic()
+  }
+  window.addEventListener('pointerup', activateAudio)
+  window.addEventListener('keydown', event => { if (!event.repeat) activateAudio() })
 
   input('encounter').checked = initialEncounter
   input('practice').checked = initialPractice
@@ -223,17 +233,18 @@ function start() {
     button.onpointercancel = releaseKey
     button.onlostpointercapture = releaseKey
   }
-  element('aid').onclick = () => { game.assist = !game.assist }
+  element('aid').onclick = () => { preferences.update({ landingAid: !game.assist }) }
   const cameraSelect = element('cameraMode') as HTMLSelectElement
   const cameraBtn = element('cameraBtn') as HTMLButtonElement
-  let cameraMode: CameraMode = resolveInitialCameraMode(params.get('camera'))
+  const requestedCamera = params.get('camera')
+  let cameraMode: CameraMode = isCameraMode(requestedCamera) ? requestedCamera : display.cameraMode
   const setCameraMode = (next: CameraMode, persist = true) => {
     cameraMode = next
     view.setCameraMode(next)
     cameraSelect.value = next
     cameraBtn.setAttribute('aria-pressed', String(next === 'cockpit'))
     cameraBtn.textContent = next === 'cockpit' ? 'Chase' : 'Cockpit'
-    if (persist) saveCameraMode(next)
+    if (persist) preferences.update({ cameraMode: next })
     lastHud = -Infinity
   }
   const toggleCameraMode = () => setCameraMode(cameraMode === 'cockpit' ? 'chase' : 'cockpit', true)
@@ -249,16 +260,8 @@ function start() {
   }
   const distance = element('distance') as HTMLSelectElement
   const quality = element('quality') as HTMLSelectElement
-  const preferences = createPreferencesStore()
-  element('abandonDogfight').before(createHudControls(preferences).group)
-  let display = preferences.get()
-  function applyHud(settings: typeof display) {
-    display = settings
-    document.body.classList.toggle('hide-instruments', !display.flightInstruments)
-  }
-  applyHud(display)
-  preferences.subscribe(applyHud)
-
+  const hudControls = createHudControls(preferences)
+  element('resetSettings').before(hudControls.group)
   const getDialogItems = () =>
     Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a')).filter(
       el => !el.hidden && !el.closest('[hidden]') && el.offsetParent !== null,
@@ -279,6 +282,46 @@ function start() {
   let reason = ''
   let frozen = false
   setCameraMode(cameraMode, false)
+
+  function restoreAids() {
+    game.leveling = display.leveling
+    game.assist = display.landingAid
+  }
+
+  function applySettings(next: GamePreferences) {
+    const old = display
+    display = next
+    element('storageWarning').hidden = preferences.storageAvailable
+    hudControls.sync()
+    document.body.classList.toggle('hide-instruments', !next.flightInstruments)
+    if (next.cameraMode !== old.cameraMode) setCameraMode(next.cameraMode, false)
+    distance.selectedIndex = view.chase.distance = next.chaseDistance
+    quality.value = next.graphicsQuality
+    if (flightQuality(old) !== flightQuality(next)) {
+      view.quality(flightQuality(next))
+      gunnery.setMuzzles(view.muzzles)
+      if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
+      last = performance.now()
+    }
+    if (next[difficultyKey] !== encounter.difficulty) encounter.setDifficulty(next[difficultyKey])
+    syncDifficultyUi(next[difficultyKey])
+    restoreAids()
+    for (const key of ['leveling', 'landingAid', 'showFps', 'controllerStickNavigation'] as const) {
+      input(key).checked = next[key]
+    }
+    input('dead').valueAsNumber = tuning.deadZone = next.deadZone
+    input('sensitivity').valueAsNumber = tuning.sensitivity = next.sensitivity
+    input('volume').valueAsNumber = next.effectsVolume
+    gunAudio.setVolume(next.effectsVolume)
+    input('musicVolume').valueAsNumber = next.musicVolume
+    input('music').checked = next.musicEnabled && next.musicRequested
+    if (next.musicVolume !== old.musicVolume) syncAllMusicVolume(next.musicVolume)
+    syncDogfightMusic()
+    lastHud = -Infinity
+  }
+  syncAllMusicVolume(display.musicVolume)
+  applySettings(display)
+  preferences.subscribe(applySettings)
 
   function isConfirmHeld(): boolean {
     const { controller } = pollController(navigator)
@@ -344,6 +387,7 @@ function start() {
     clearTouchStates()
     touch = undefined
     nav.reset()
+    padSession.transition()
     last = performance.now()
 
     if (paused) {
@@ -424,6 +468,7 @@ function start() {
   function resetDogfight(toPreflight: boolean) {
     if (!dogfight) return
     game.restart()
+    restoreAids()
     gunnery.reset()
     encounter.reset(game.state)
     view.reset()
@@ -435,6 +480,7 @@ function start() {
   }
 
   function fly(restart = false) {
+    audioActivated = true
     gunAudio.unlock()
     if (isDogfightMode && dogfight) {
       if (restart || dogfight.phase === 'preflight' || dogfight.phase === 'report' || game.mode === 'crashed') {
@@ -447,6 +493,7 @@ function start() {
     }
     if (restart || game.mode === 'crashed') {
       game.restart()
+      restoreAids()
       gunnery.reset()
       encounter.reset(game.state)
       view.reset()
@@ -475,10 +522,7 @@ function start() {
   for (const chip of diffChips) {
     chip.onclick = () => {
       const diff = parseDifficulty(chip.dataset.dfDifficulty ?? null)
-      encounter.setDifficulty(diff)
-      saveDogfightDifficulty(diff)
-      syncDifficultyUi(diff)
-      lastHud = -Infinity
+      preferences.update({ difficulty: diff })
     }
   }
   element('preflightLaunch').onclick = () => {
@@ -506,13 +550,11 @@ function start() {
     location.href = '/'
   }
 
-  quality.onchange = () => {
-    view.quality(quality.value.toLowerCase() as WorldQualityPreset)
-    gunnery.setMuzzles(view.muzzles)
-    if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
-    last = performance.now()
+  quality.onchange = () => preferences.update({ graphicsQuality: quality.value as GamePreferences['graphicsQuality'] })
+  distance.onchange = () => preferences.update({ chaseDistance: distance.selectedIndex })
+  element('resetSettings').onclick = () => {
+    setCameraMode(preferences.reset().cameraMode, false)
   }
-  distance.onchange = () => { view.chase.distance = distance.selectedIndex }
   // Switching modes resets the encounter. Only an explicit restart may clear damage.
   function keepDamagedSortie() {
     if (!encounter.active || !encounter.playerDamage.isDamaged) return false
@@ -535,15 +577,7 @@ function start() {
     view.markDirty()
     lastHud = -Infinity
   }
-  difficultySelect.onchange = () => {
-    const nextDiff = parseDifficulty(difficultySelect.value)
-    encounter.setDifficulty(nextDiff)
-    if (isDogfightMode) {
-      saveDogfightDifficulty(nextDiff)
-      syncDifficultyUi(nextDiff)
-    }
-    lastHud = -Infinity
-  }
+  difficultySelect.onchange = () => preferences.update({ [difficultyKey]: parseDifficulty(difficultySelect.value) })
   input('practice').onchange = () => {
     if (isDogfightMode || keepDamagedSortie()) return
     const enabled = input('practice').checked
@@ -557,22 +591,24 @@ function start() {
     view.markDirty()
     lastHud = -Infinity
   }
-  input('volume').oninput = () => {
-    const vol = input('volume').valueAsNumber
-    syncAllMusicVolume(vol)
-    gunAudio.setVolume(vol)
-  }
-  input('music').onchange = () => {
+  input('volume').oninput = () => preferences.update({ effectsVolume: input('volume').valueAsNumber })
+  input('musicVolume').oninput = () => preferences.update({ musicVolume: input('musicVolume').valueAsNumber })
+  function chooseMusic(enabled: boolean) {
     element('message').textContent = ''
-    syncDogfightMusic()
+    audioActivated = true
+    preferences.update({ musicEnabled: enabled, musicRequested: enabled })
   }
-  input('dead').oninput = () => { tuning.deadZone = input('dead').valueAsNumber }
-  input('sensitivity').oninput = () => { tuning.sensitivity = input('sensitivity').valueAsNumber }
+  input('music').onchange = () => chooseMusic(input('music').checked)
+  input('dead').oninput = () => preferences.update({ deadZone: input('dead').valueAsNumber })
+  input('sensitivity').oninput = () => preferences.update({ sensitivity: input('sensitivity').valueAsNumber })
+  for (const key of ['showFps', 'leveling', 'landingAid', 'controllerStickNavigation'] as const) {
+    input(key).onchange = () => preferences.update({ [key]: input(key).checked })
+  }
 
   function navigateList(list: HTMLElement[], action: ReturnType<typeof nav.sample>, onBack?: () => void) {
     if (!action || list.length === 0) return
     const active = document.activeElement as HTMLElement
-    if (action === 'confirm') active.click()
+    if (action === 'confirm') (list.includes(active) ? active : list[0])?.click()
     else if (action === 'back') onBack?.()
     else if (action === 'down' || action === 'up' || action === 'right' || action === 'left') {
       const i = Math.max(0, list.indexOf(active))
@@ -584,8 +620,9 @@ function start() {
   function menu(action: ReturnType<typeof nav.sample>) {
     if (!action) return
     const active = document.activeElement as HTMLElement
-    const items = getDialogItems()
-    if (action === 'confirm') active.click()
+    const items = dogfight?.confirmAbandonOpen
+      ? [element('cancelAbandon'), element('confirmAbandon')] : getDialogItems()
+    if (action === 'confirm') (items.includes(active) ? active : items[0])?.click()
     else if (action === 'back') {
       if (isDogfightMode && dogfight?.confirmAbandonOpen) {
         element('cancelAbandon').click()
@@ -608,6 +645,10 @@ function start() {
   }
 
   window.addEventListener('keydown', event => {
+    if (event.repeat && (event.code === 'Enter' || event.code === 'Space')) {
+      event.preventDefault()
+      return
+    }
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) {
       const list = dogfight.phase === 'preflight' ? preflightItems() : reportItems()
       const active = document.activeElement as HTMLElement
@@ -661,10 +702,7 @@ function start() {
       return
     }
     if (event.code === 'KeyM' && !event.repeat && game.mode === 'flying') {
-      const enabled = input('music')
-      enabled.checked = !enabled.checked
-      element('message').textContent = ''
-      syncDogfightMusic()
+      chooseMusic(!input('music').checked)
       return
     }
     if (event.code === 'Enter' && !event.repeat) {
@@ -982,15 +1020,24 @@ function start() {
     }
     const dt = Math.max(0, Math.min(0.2, (now - last) / 1000))
     last = now
-    const { controller } = pollController(navigator)
+    const controller = padSession.sample()
     const mode = game.mode
-    game.controller(controller.status === 'connected' ? controller.index : undefined)
+    // A held press suppressed by the release guard is still a connected controller.
+    game.controller(padSession.index)
     if (game.mode !== mode && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
       pause('Controller disconnected. Reconnect or use the keyboard to resume.')
     }
     const controls = readControls(controller, keys, tuning)
     if (touch) Object.assign(controls, { pitch: touch.pitch, roll: touch.roll })
-    const action = nav.sample(controller, now)
+    const menuPad = display.controllerStickNavigation || controller.status !== 'connected'
+      ? controller : { ...controller, axes: [] }
+    const action = nav.sample(menuPad, now)
+    if (action && !audioActivated) activateAudio()
+    if (controller.status === 'connected' && document.activeElement === document.body) {
+      if (dialog.open) element('resume').focus()
+      else if (dogfight?.phase === 'preflight') element('preflightLaunch').focus()
+      else if (dogfight?.phase === 'report') element('reportFlyAgain').focus()
+    }
     const practiceRestartPad = controller.status === 'connected' && !!controller.buttons[2]?.pressed
     const confirmHeld = (controller.status === 'connected' && !!controller.buttons[0]?.pressed) ||
       keys.has('Enter') || keys.has('Space')
@@ -1032,11 +1079,11 @@ function start() {
       } else {
         if (!controls.boost) armed = true
         if (controls.fire && !previous.fire) gunAudio.unlock()
-        if (controls.assist && !previous.assist) game.assist = !game.assist
-        if (controls.level && !previous.level) game.leveling = !game.leveling
+        if (controls.assist && !previous.assist) preferences.update({ landingAid: !game.assist })
+        if (controls.level && !previous.level) preferences.update({ leveling: !game.leveling })
         if (controls.camera && !previous.camera) toggleCameraMode()
         if (controls.distance && !previous.distance) {
-          distance.selectedIndex = view.chase.distance = (view.chase.distance + 1) % 3
+          preferences.update({ chaseDistance: (view.chase.distance + 1) % 3 })
         }
         game.advance(dt, { ...controls, boost: armed && controls.boost }, (flight, tickControls) => {
           stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
@@ -1083,6 +1130,7 @@ function start() {
       return {
         mode: game.mode,
         grounded: game.grounded,
+        boosting: game.boosting,
         speed: data.airspeed,
         clearance: game.clearance,
         position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
@@ -1327,8 +1375,15 @@ function start() {
   }
 
   window.addEventListener('resize', view.resize)
+  window.addEventListener('gamepaddisconnected', event => {
+    if (event.gamepad.index === padSession.index && game.mode === 'flying') {
+      pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+    }
+  })
   window.addEventListener('blur', () => {
+    nav.reset()
     keys.clear()
+    touch = undefined
     clearTouchStates()
     gunAudio.suspend()
     if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
@@ -1337,8 +1392,11 @@ function start() {
   })
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(request)
+    syncDogfightMusic()
     if (document.hidden) {
+      nav.reset()
       keys.clear()
+      touch = undefined
       clearTouchStates()
       gunAudio.suspend()
       if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
@@ -1349,14 +1407,24 @@ function start() {
       request = requestAnimationFrame(frame)
     }
   })
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && !document.hidden) {
+      cancelAnimationFrame(request)
+      last = performance.now()
+      request = requestAnimationFrame(frame)
+    }
+  })
   window.addEventListener('pagehide', event => {
+    cancelAnimationFrame(request)
+    nav.reset()
+    if (game.mode === 'flying') pause('Flight suspended')
     music.pause()
     briefingMusic?.pause()
     combatMusic?.pause()
     reportMusic?.pause()
     gunAudio.suspend()
     if (!event.persisted) {
-      cancelAnimationFrame(request)
+      music.dispose()
       briefingMusic?.dispose()
       combatMusic?.dispose()
       reportMusic?.dispose()

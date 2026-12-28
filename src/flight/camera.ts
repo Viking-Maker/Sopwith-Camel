@@ -1,9 +1,10 @@
+import { CAMERA_STORAGE_KEY } from '../settings/preferences'
 import { MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { surface } from './simulation'
 
 export type CameraMode = 'chase' | 'cockpit'
 
-export const CAMERA_STORAGE_KEY = 'sopwith-camel.camera.v1'
+export { CAMERA_STORAGE_KEY }
 
 export interface CameraStorageLike {
   getItem(key: string): string | null

@@ -14,8 +14,8 @@ Use Xbox D-pad up/down and A, keyboard Tab/Shift+Tab and Enter, or tap a button.
 
 The screenshots show the same close First Contact pass. Full identification keeps the Dr.I label and range at close quarters. Fade starts at 350 m and hides the label at 125 m. The red arrow independently tracks off-screen contacts at any range. Lead retains the existing visibility and range limits. All assistance is visual. The physical cockpit sight and gauges, manual focus, flight controls, warnings, hit vignette and mission results remain available.
 
-## Astra14 handoff
+## Device preferences
 
-The five fields in [HudOptions](../src/settings/hud.ts) extend the existing device preferences record in place. Missing or invalid fields fall back individually to Standard on load. Only the effective choices are saved. Both menus use the same controls and store API. Blocked writes leave changes active in memory for the current page. Campaign data, camera and difficulty keys are separate.
+The five fields in [HudOptions](../src/settings/hud.ts) extend the existing device preferences record in place. Missing or invalid fields fall back individually to Standard on load. Only the effective choices are saved. Both menus use the same controls and store API. Blocked writes leave changes active in memory for the current page. See [device settings](SETTINGS.md) for camera and difficulty migration. Campaign data stays separate.
 
 Run the production [browser checks](TESTING.md) with `npm run test:e2e -- hud.spec.ts` to capture comparison images under `test-results/hud/`. Check TV readability, touch margins and controller recovery on the physical device matrix separately.

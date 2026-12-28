@@ -1,3 +1,4 @@
+import { addFlightSettings } from './flight-settings'
 import { createHudControls } from '../settings/hud-controls'
 import type { ScreenMusicController, ScreenMusicState } from '../audio/tracks.ts'
 import type { GraphicsQuality, PreferencesStore } from '../settings/preferences.ts'
@@ -91,6 +92,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
   } = options
 
   let activePanel: MenuPanelId = 'root'
+  let syncSettings: (() => void) | undefined
   let lastTriggerId: string | undefined
 
   // Audio activation stays explicit (music pill, M key, or Settings Music toggle)
@@ -114,6 +116,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
   const unsubMusic = music.onStateChange(syncMusicLabel)
   const unsubPrefs = preferences.subscribe(() => {
     syncMusicLabel()
+    syncSettings?.()
     onPreferencesChanged?.()
   })
 
@@ -190,7 +193,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     musicRow.innerHTML = `
       <div class="setting-meta">
         <span class="setting-label">Music Enabled</span>
-        <span class="setting-desc">Play original themes in menu and hangar</span>
+        <span class="setting-desc">Original themes in menus and flight</span>
       </div>
     `
     const musicToggle = document.createElement('button')
@@ -198,14 +201,14 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     musicToggle.className = 'setting-toggle'
     musicToggle.dataset.setting = 'music-enabled'
     const updateMusicToggle = () => {
-      const on = preferences.get().musicEnabled
-      musicToggle.setAttribute('aria-pressed', String(on))
-      musicToggle.textContent = on ? 'On' : 'Off'
+      const prefs = preferences.get()
+      musicToggle.setAttribute('aria-pressed', String(prefs.musicEnabled))
+      musicToggle.textContent = !prefs.musicEnabled ? 'Off' : prefs.musicRequested ? 'On' : 'Ready'
     }
     updateMusicToggle()
     musicToggle.addEventListener('click', () => {
       const next = !preferences.get().musicEnabled
-      preferences.update({ musicEnabled: next })
+      preferences.update({ musicEnabled: next, musicRequested: next })
       if (next) music.activate()
       updateMusicToggle()
     })
@@ -218,7 +221,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     volRow.innerHTML = `
       <div class="setting-meta">
         <span class="setting-label">Music Volume</span>
-        <span class="setting-desc">Independent level for menu & hangar music</span>
+        <span class="setting-desc">Music level across all screens</span>
       </div>
     `
     const volControls = document.createElement('div')
@@ -273,12 +276,13 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     qualityRow.innerHTML = `
       <div class="setting-meta">
         <span class="setting-label">Graphics Quality</span>
-        <span class="setting-desc">Scales airfield detail, shadows & distant flyovers</span>
+        <span class="setting-desc">Auto uses High on the airfield and Medium in flight</span>
       </div>
     `
     const qualityGroup = document.createElement('div')
     qualityGroup.className = 'quality-group'
-    const tiers: ReadonlyArray<{ id: GraphicsQuality; label: string }> = [
+    const tiers: ReadonlyArray<{ id: GraphicsQuality | 'auto'; label: string }> = [
+      { id: 'auto', label: 'Auto' },
       { id: 'high', label: 'High' },
       { id: 'medium', label: 'Medium' },
       { id: 'low', label: 'Low' },
@@ -360,6 +364,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     list.appendChild(stickRow)
     const hud = createHudControls(preferences)
     list.append(hud.group)
+    const syncFlight = addFlightSettings(list, preferences)
 
     panel.appendChild(list)
 
@@ -369,15 +374,18 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
     resetBtn.type = 'button'
     resetBtn.className = 'menu-item-secondary'
     resetBtn.textContent = 'Reset Defaults'
-    resetBtn.addEventListener('click', () => {
-      preferences.reset()
+    resetBtn.addEventListener('click', () => preferences.reset())
+    syncSettings = () => {
+      header.querySelector('.dispatch-kicker')!.textContent = preferences.storageAvailable ? 'Saved Locally' : 'This page only'
+      syncFlight()
       hud.sync()
       updateMusicToggle()
       syncVolumeUi()
       syncQualityUi()
       syncMotionUi()
       syncStickUi()
-    })
+    }
+    syncSettings()
     const backBtn = document.createElement('button')
     backBtn.type = 'button'
     backBtn.className = 'menu-item-secondary'
@@ -451,6 +459,7 @@ export function createMenuUi(options: MenuUiOptions): MenuUiController {
       const active = document.activeElement as HTMLElement | null
       lastTriggerId = active?.dataset.menuId
     }
+    syncSettings = undefined
     activePanel = panel
     panelLayer.innerHTML = ''
     panelLayer.parentElement?.classList.toggle('has-panel', panel !== 'root')

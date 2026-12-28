@@ -1,8 +1,12 @@
 # Project status
 
-## A12 / Astra13 · In review
+## A13 / Astra14 · In review
 
-[HUD presets and overrides](HUD.md) share device preferences in Settings and pause. Standard retains the Sol01 cues. Physical Xbox, Android and iPad verification remains pending. Astra14 can use the HUD fields for settings and controller continuity.
+Codex started [persistent settings and controller continuity](SETTINGS.md) from develop ad5ed46. Simulated Xbox and touch loops passed in Chromium. Physical Xbox Edge input mode, Android and iPad verification remain open. Astra15 follows after integration. No deployment.
+
+## A12 / Astra13 · Merged in PR #32
+
+[HUD presets and overrides](HUD.md) share device preferences in Settings and pause. Standard retains the Sol01 cues. Physical Xbox, Android and iPad verification remains pending.
 
 ## A12 / Sol01 · [PR #31](https://github.com/Viking-Maker/Sopwith-Camel/pull/31)
 

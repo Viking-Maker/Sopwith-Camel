@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A13 / Astra14 shares [device settings](docs/SETTINGS.md) across screens, adds pause reset and requires controller release after transitions to prevent unwanted actions.
+
 - A12 / Astra13 adds [flight HUD presets](docs/HUD.md) and five independent controls to Settings and pause. Standard preserves the existing display.
 
 - A12 / Sol01 replaces the on-screen enemy diamond with a fading identification label, keeps the off-screen arrow and reports final damage and pilot condition for both aircraft in [Quick Dogfight](docs/QUICK_DOGFIGHT.md).

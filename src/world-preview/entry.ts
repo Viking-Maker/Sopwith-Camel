@@ -1,5 +1,6 @@
+import { createDevicePreferences } from '../settings/preferences'
+import { createControllerSession } from '../ui/controller-session'
 import { createPadNavigation } from '../diagnostics/gamepad-nav.ts'
-import { pollController } from '../diagnostics/live/devices.ts'
 import {
   WESTERN_FRONT_WORLD_SPEC,
   type WorldQualityPreset,
@@ -78,6 +79,7 @@ function mountWorldPreview(): void {
   }
 
   const state = createInitialWorldPreviewState()
+  const preferences = createDevicePreferences()
 
   const hud = document.createElement('div')
   hud.className = 'world-hud'
@@ -275,6 +277,13 @@ function mountWorldPreview(): void {
   }
 
   function setQuality(q: WorldQualityPreset): void {
+    preferences.update({ graphicsQuality: q })
+  }
+
+  function applyQuality() {
+    const selected = preferences.get().graphicsQuality
+    const q = selected === 'auto' ? 'high' : selected
+    if (state.quality === q) return
     state.quality = q
     sceneCtrl.setQuality(q)
     syncUi()
@@ -393,7 +402,11 @@ function mountWorldPreview(): void {
     }
   })
 
+  applyQuality()
+  preferences.subscribe(applyQuality)
+
   // Xbox controller support
+  const padSession = createControllerSession()
   const padNav = createPadNavigation()
   let prevX = false
   let prevY = false
@@ -409,8 +422,8 @@ function mountWorldPreview(): void {
   }
 
   function pollGamepad(dt: number, now: number): void {
-    const { controller } = pollController(navigator)
-    if (controller.status !== 'connected') return
+    const controller = padSession.sample()
+    if (controller.status !== 'connected') { padNav.reset(); return }
 
     const lx = controller.axes[0] ?? 0
     const ly = controller.axes[1] ?? 0

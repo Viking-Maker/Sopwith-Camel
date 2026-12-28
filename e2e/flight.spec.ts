@@ -75,7 +75,9 @@ test.describe('touch ground start', () => {
     await release()
     await page.locator('#pause').tap()
     await page.locator('#restart').tap()
-    await expect(status).toHaveText('Parked', { timeout: 15000 })
+    // A restart resets motion while preserving the player's chosen landing aid.
+    await expect(status).toHaveText('Parked · Aid on', { timeout: 15000 })
+    await expect(page.locator('#landingAid')).toBeChecked()
     await expect(page.locator('#speed')).toHaveText('0')
   })
 })

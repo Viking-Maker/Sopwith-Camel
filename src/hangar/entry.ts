@@ -1,3 +1,4 @@
+import { createControllerSession } from '../ui/controller-session'
 import {
   AIRCRAFT_CATALOG,
   cycleAircraftCatalogId,
@@ -7,8 +8,7 @@ import {
 } from '../aircraft/index.ts'
 import { createScreenMusicController } from '../audio/tracks.ts'
 import { createPadNavigation } from '../diagnostics/gamepad-nav.ts'
-import { pollController } from '../diagnostics/live/devices.ts'
-import { createPreferencesStore } from '../settings/preferences.ts'
+import { createDevicePreferences } from '../settings/preferences.ts'
 import { createHangarScene, type HangarSceneController } from './hangar-scene.ts'
 import {
   CAMERA_PRESETS,
@@ -117,7 +117,7 @@ function mountHangar(): void {
   `
   topRight.appendChild(statsEl)
 
-  const preferences = createPreferencesStore()
+  const preferences = createDevicePreferences()
   const hangarMusic = createScreenMusicController('hangar', preferences, { fadeInMs: 650 })
 
   const musicToggleBtn = document.createElement('button')
@@ -376,6 +376,12 @@ function mountHangar(): void {
   }
 
   function setDetailLevel(level: AircraftDetailLevel): void {
+    preferences.update({ graphicsQuality: level })
+  }
+
+  function applyQuality() {
+    const level = preferences.get().graphicsQuality === 'low' ? 'low' : 'high'
+    if (level === state.detailLevel) return
     state.detailLevel = level
     sceneCtrl.setDetailLevel(level)
     syncUi()
@@ -502,7 +508,11 @@ function mountHangar(): void {
     }
   })
 
+  applyQuality()
+  preferences.subscribe(applyQuality)
+
   // Xbox controller support: sticks for orbit/zoom, LB/RB for views, D-pad/A for HUD, X/Y/B/View shortcuts
+  const padSession = createControllerSession()
   const padNav = createPadNavigation()
   let prevX = false
   let prevY = false
@@ -519,8 +529,8 @@ function mountHangar(): void {
   }
 
   function pollGamepad(dt: number, now: number): void {
-    const { controller } = pollController(navigator)
-    if (controller.status !== 'connected') return
+    const controller = padSession.sample()
+    if (controller.status !== 'connected') { padNav.reset(); return }
 
     // Analog left stick orbits camera; right stick Y / triggers zoom
     const lx = controller.axes[0] ?? 0

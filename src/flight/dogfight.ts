@@ -1,9 +1,10 @@
+import { DOGFIGHT_DIFFICULTY_STORAGE_KEY } from '../settings/preferences'
 import type { Difficulty } from '../ai/index.ts'
 import { STEP_SECONDS } from '../physics/flight.ts'
 import type { StorageLike } from '../settings/preferences.ts'
 import type { AircraftCondition, AircraftDamageSnapshot, DestructionOutcome } from './damage.ts'
 
-export const DOGFIGHT_DIFFICULTY_STORAGE_KEY = 'sopwith-camel.dogfight-difficulty.v1'
+export { DOGFIGHT_DIFFICULTY_STORAGE_KEY }
 export const DOGFIGHT_OBSERVATION_SECONDS = 4.0
 export const DOGFIGHT_INPUT_GUARD_MS = 650
 
