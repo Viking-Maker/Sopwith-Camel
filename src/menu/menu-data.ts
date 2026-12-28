@@ -112,6 +112,13 @@ export const FREE_FLIGHT_SUBMENU_ITEMS: readonly MenuItemSpec[] = [
     action: { kind: 'route', href: '/flight/?start=air&encounter=1' },
   },
   {
+    id: 'airfield',
+    label: 'Airfield Drill',
+    subtitle: 'Land at Vert Galant, service your Camel and scramble again',
+    tier: 'primary',
+    action: { kind: 'route', href: '/flight/?mode=airfield' },
+  },
+  {
     id: 'free-flight-back',
     label: 'Back',
     tier: 'secondary',

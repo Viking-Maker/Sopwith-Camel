@@ -1,10 +1,12 @@
+import { approach, parking } from './airfield-drill'
+import { createWorkshop, loadDrill } from './airfield-hud'
 import { CombatSession, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
-import { attitude, guidance, surface, tuning as groundTuning } from './ground'
+import { attitude, groundPose, guidance, surface, tuning as groundTuning } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
@@ -83,8 +85,9 @@ function start() {
   const padSession = createControllerSession()
   const params = new URLSearchParams(location.search)
   const isDogfightMode = params.get('mode') === 'dogfight'
+  const isDrill = params.get('mode') === 'airfield'
   const startMode = isDogfightMode ? 'air' : params.get('start') === 'ground' ? 'ground' : 'air'
-  const initialEncounter = isDogfightMode || params.get('encounter') === '1' || params.get('encounter') === 'true'
+  const initialEncounter = isDrill || isDogfightMode || params.get('encounter') === '1' || params.get('encounter') === 'true'
   const initialPractice = !initialEncounter && (params.get('practice') === '1' || params.get('practice') === 'true')
   const preferences = createDevicePreferences()
   const difficultyKey = isDogfightMode ? 'difficulty' : 'contactDifficulty'
@@ -105,9 +108,12 @@ function start() {
     element('abandonDogfight').hidden = false
   }
 
-  const view = createView(canvas, flightQuality(display))
+  const view = createView(canvas, flightQuality(display), isDrill)
   const game = new Flight(view.gear, startMode)
-  const gunnery = new GunnerySession({
+  const drill = isDrill ? loadDrill(game) : null
+  const workshop = drill && createWorkshop(drill)
+  let gunnery = new GunnerySession({
+    shooterId: drill?.aircraftId,
     muzzles: view.muzzles,
     practiceEnabled: initialPractice,
   })
@@ -118,7 +124,29 @@ function start() {
     muzzles: view.enemyMuzzles ?? undefined,
     playerSpawn: game.state,
   })
-  game.damage = encounter.playerDamage
+  // Retain projectile sequence numbers across repeat swaps to preserve hit deduplication.
+  const gunsBySerial = new Map<string, GunnerySession>()
+  function bindDrill() {
+    if (!drill || !view.spare) return
+    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear)
+    view.spare.visible = !drill.spare.isLost
+    view.spare.position.copy(pose.position)
+    view.spare.quaternion.copy(pose.orientation)
+    encounter.bindAirframes(game.damage!, drill.spare, pose)
+    gunsBySerial.set(gunnery.combat.shooterId, gunnery)
+    gunnery = gunsBySerial.get(drill.aircraftId) ?? new GunnerySession({ shooterId: drill.aircraftId })
+    gunnery.setMuzzles(view.muzzles)
+  }
+  if (drill) {
+    bindDrill()
+    document.body.classList.add('airfield-drill')
+    document.title = 'Airfield Drill · Vert Galant'
+    element('encounterLabel').hidden = element('practiceLabel').hidden = true
+    element('hint').textContent = startMode === 'ground' ? 'Take off · Return to the green apron'
+      : 'Short final · Hold LT / Shift / Brake to stop'
+    element('launch').textContent = 'Airfield Drill · A / Enter'
+    element('restart').textContent = 'Reset drill and inventory'
+  } else game.damage = encounter.playerDamage
   view.attachPracticeRange(gunnery.practiceTargets)
 
   const dogfight = isDogfightMode ? new DogfightController() : null
@@ -224,7 +252,7 @@ function start() {
   }
   syncDifficultyUi(initialDifficulty)
 
-  element('modeSubtitle').textContent = isDogfightMode
+  element('modeSubtitle').textContent = drill ? 'Airfield Drill' : isDogfightMode
     ? 'Quick Dogfight'
     : initialEncounter
       ? 'First Contact'
@@ -453,7 +481,7 @@ function start() {
       element('prompt').hidden = game.mode === 'flying' || paused
       if (game.mode === 'crashed') {
         element('pause').hidden = true
-        element('launch').textContent = 'Restart flight'
+        element('launch').textContent = drill ? 'Reset drill and inventory' : 'Restart flight'
         element('hint').textContent = 'Crashed · A or Enter to restart'
       } else if (game.mode === 'flying') {
         element('pause').hidden = false
@@ -473,7 +501,7 @@ function start() {
   }
 
   function syncModeLabels() {
-    element('modeSubtitle').textContent = isDogfightMode
+    element('modeSubtitle').textContent = drill ? 'Airfield Drill' : isDogfightMode
       ? (team ? '2v2 Patrol' : 'Quick Dogfight')
       : encounter.active
         ? 'First Contact'
@@ -538,6 +566,7 @@ function start() {
       return
     }
     if (restart || game.mode === 'crashed') {
+      if (workshop) return workshop.restart()
       game.restart()
       restoreAids()
       gunnery.reset()
@@ -639,7 +668,7 @@ function start() {
     return true
   }
   input('encounter').onchange = () => {
-    if (isDogfightMode || keepDamagedSortie()) return
+    if (drill || isDogfightMode || keepDamagedSortie()) return
     const enabled = input('encounter').checked
     if (enabled && input('practice').checked) {
       input('practice').checked = false
@@ -654,7 +683,7 @@ function start() {
   }
   difficultySelect.onchange = () => preferences.update({ [difficultyKey]: parseDifficulty(difficultySelect.value) })
   input('practice').onchange = () => {
-    if (isDogfightMode || keepDamagedSortie()) return
+    if (drill || isDogfightMode || keepDamagedSortie()) return
     const enabled = input('practice').checked
     if (enabled && input('encounter').checked) {
       input('encounter').checked = false
@@ -804,6 +833,12 @@ function start() {
         return
       }
     }
+    if (workshop && drill?.ready && ['ArrowLeft', 'ArrowRight', 'KeyX', 'Enter'].includes(event.code)) {
+      event.preventDefault()
+      if (!event.repeat) workshop.input(event.code === 'ArrowLeft' ? 'left'
+        : event.code === 'ArrowRight' ? 'right' : 'confirm')
+      return
+    }
     if (event.code === 'KeyF') gunAudio.unlock()
     if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault()
     if (!event.repeat) keys.add(event.code)
@@ -916,11 +951,14 @@ function start() {
   }
 
   function hud(now: number) {
+    workshop?.update()
     const data = game.telemetry
     const g = team ? { heat: team.observer.heat, overheated: team.observer.overheated,
       practiceEnabled: false, practiceComplete: false, targetsDestroyed: 0, targetsTotal: 0 } : gunnery.getHudSnapshot()
     element('speedLabel').textContent = game.grounded ? 'Ground' : 'Airspeed'
-    const aid = game.assist && !game.grounded ? guidance(game.state, data.climbRate) : undefined
+    const aid = (game.assist || drill) && !game.grounded ? guidance(game.state, data.climbRate) : undefined
+    const shortFinal = drill && !game.grounded && game.clearance < 6 && data.climbRate < 0 &&
+      Math.abs(game.state.position.x - approach.x) < 10 && Math.abs(game.state.position.z) < approach.z + 25
     const heading = (Math.round(-attitude(game.state).y * 180 / Math.PI) + 360) % 360
     const sector = ['N','NE','E','SE','S','SW','W','NW'][Math.round(heading / 45) % 8]
     element('heading').textContent = sector + ' ' + String(heading).padStart(3, '0') + '°'
@@ -952,7 +990,7 @@ function start() {
             : 'Ready'
 
     // Mode counters
-    element('modeSubtitle').textContent = isDogfightMode
+    element('modeSubtitle').textContent = drill ? 'Airfield Drill' : isDogfightMode
       ? (team ? '2v2 Patrol' : 'Quick Dogfight')
       : encounter.active
         ? 'First Contact'
@@ -993,7 +1031,7 @@ function start() {
     damagePlate.hidden = !encounter.active
     let pDmgSnap: ReturnType<typeof encounter.getPlayerDamageSnapshot> | null = null
     if (encounter.active) {
-      pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(game.serviceEligible)
+      pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(drill?.ready ?? game.serviceEligible)
       const c = pDmgSnap.condition
       element('dmgEngine').setAttribute('data-state', partState(c.engine))
       element('dmgGuns').setAttribute('data-state', partState(c.guns))
@@ -1021,7 +1059,9 @@ function start() {
     }
 
     element('warnings').textContent = game.mode === 'crashed' || game.mode === 'ready' ? '' : [
-      game.serviceEligible ? 'Aircraft ready for service' : game.grounded && game.phase,
+      (drill ? drill.ready : game.serviceEligible) ? 'Aircraft ready for service' : game.grounded && game.phase,
+      game.outOfFuel && 'OUT OF FUEL',
+      drill && !drill.armed && 'OUT OF AMMO',
       game.braking && 'BRAKE',
       g.overheated && 'GUNS OVERHEATED',
       pDmgSnap?.onFire && 'FIRE',
@@ -1032,7 +1072,8 @@ function start() {
       pDmgSnap?.destroyed && `AIRCRAFT ${pDmgSnap.outcome.replace('-', ' ').toUpperCase()}`,
       game.grounded && game.landing && game.landing + ' landing',
       game.phase === 'Takeoff roll' && game.state.speed >= groundTuning.rotate && 'Pull back',
-      aid?.text, game.assist && game.grounded && 'Aid on',
+      shortFinal ? 'Apron ahead · Idle throttle · Hold brake' : aid?.text,
+      game.assist && game.grounded && 'Aid on',
       game.boosting && 'BOOST',
       !game.grounded && data.stalled && 'STALL',
       !game.grounded && data.climbRate <= 0 && game.clearance < 35 && (!aid || aid.distance > 500 || data.climbRate < -4) && 'PULL UP',
@@ -1052,7 +1093,8 @@ function start() {
   function stepSimulationTick(flight: Flight, tickControls: ReturnType<typeof readControls>) {
     if (encounter.active) {
       encounter.stepFromFlight(flight)
-      const allowPlayerFire = encounter.playerDamage.shouldAllowFire(!!tickControls.fire)
+      const allowPlayerFire = encounter.playerDamage.shouldAllowFire(!!tickControls.fire &&
+        (!drill || (drill.armed && !drill.switching)))
       gunnery.stepFromFlight(
         flight,
         allowPlayerFire,
@@ -1060,6 +1102,12 @@ function start() {
         [encounter.currentEnemyTarget],
         impact => encounter.recordPlayerHitOnEnemy(impact, flight.previous.position),
       )
+      if (drill) {
+        drill.afterCombat(gunnery.combat.shots.length)
+        if (drill.aircraftId !== encounter.playerDamage.aircraftId) bindDrill()
+        if (view.spare) view.spare.visible = !drill.spare.isLost
+        if (flight.damage?.isLost) flight.mode = 'crashed'
+      }
     } else {
       gunnery.stepFromFlight(flight, !!tickControls.fire)
     }
@@ -1084,14 +1132,14 @@ function start() {
       if (eEvents.damageApplied.length > 0) {
         view.ingestDamageEvents(eEvents.damageApplied)
         for (const dmg of eEvents.damageApplied) {
-          if (dmg.aircraftId === 'camel-1') gunAudio.playWoodFabricDamage()
+          if (dmg.aircraftId === encounter.playerDamage.aircraftId) gunAudio.playWoodFabricDamage()
           if (dmg.newlyDestroyed) gunAudio.playStructuralFailure()
         }
       }
       const dist = encounter.lastSeparationMeters
       for (const shot of eEvents.shots) gunAudio.playEnemyShot(shot.gun, shot.tracer, dist)
       for (const impact of eEvents.impacts) {
-        if (impact.targetId === 'camel-1') gunAudio.playIncomingHit()
+        if (impact.targetId === encounter.playerDamage.aircraftId) gunAudio.playIncomingHit()
       }
       for (const nm of eEvents.nearMisses) {
         gunAudio.playNearMiss(nm.distanceMeters)
@@ -1116,7 +1164,7 @@ function start() {
     const nextPhase = dogfight.evaluate({
       dt,
       difficulty: encounter.difficulty,
-      playerDamage: encounter.getPlayerDamageSnapshot(game.serviceEligible),
+      playerDamage: encounter.getPlayerDamageSnapshot(drill?.ready ?? game.serviceEligible),
       enemyDamage: encounter.getEnemyDamageSnapshot(),
       playerCrashed: game.mode === 'crashed',
       enemyCrashed: encounter.enemyCrashed,
@@ -1186,6 +1234,7 @@ function start() {
       pause('Controller disconnected. Reconnect or use the keyboard to resume.')
     }
     const controls = readControls(controller, keys, tuning)
+    if (drill && controls.brake && game.clearance < 6) controls.focus = false
     if (touch) Object.assign(controls, { pitch: touch.pitch, roll: touch.roll })
     const menuPad = display.controllerStickNavigation || controller.status !== 'connected'
       ? controller : { ...controller, axes: [] }
@@ -1236,6 +1285,10 @@ function start() {
       if (controls.camera && !previous.camera) toggleCameraMode()
       if (!isDogfightMode && (action === 'confirm' || (keys.has('Space') && !previous.boost))) fly()
     } else {
+      if (drill?.ready && workshop) {
+        if (action === 'left' || action === 'right') workshop.input(action)
+        if (practiceRestartPad && !previousPracticeRestart) workshop.input('confirm')
+      }
       if (gunnery.practiceComplete && practiceRestartPad && !previousPracticeRestart) {
         fly(true)
       } else {
@@ -1253,6 +1306,7 @@ function start() {
         } else {
           game.advance(dt, { ...controls, boost: armed && controls.boost }, (flight, tickControls) => {
             stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
+            if (drill && flight.mode === 'crashed') return false
             if (dogfight) {
               evaluateDogfight(STEP_SECONDS)
               // Keep the live damage state at the same tick as the final report.
@@ -1323,6 +1377,7 @@ function start() {
       const data = game.telemetry
       const e = team ? team.hud : encounter.active ? encounter.getHudSnapshot(game.state) : null
       return {
+        airfield: drill?.snapshot,
         team: team && structuredTeamState(team),
         mode: game.mode,
         grounded: game.grounded,
@@ -1338,7 +1393,7 @@ function start() {
           : gunnery.projectiles.length + (encounter.active ? encounter.projectiles.length : 0),
         encounterActive: encounter.active,
         enemy: e,
-        playerDamage: team?.planes.player.damage ?? (encounter.active ? encounter.getPlayerDamageSnapshot(game.serviceEligible) : null),
+        playerDamage: team?.planes.player.damage ?? (encounter.active ? encounter.getPlayerDamageSnapshot(drill?.ready ?? game.serviceEligible) : null),
         enemyDamage: team ? team.target?.damage : encounter.active ? encounter.getEnemyDamageSnapshot() : null,
         combatProjection: view.combatProjection,
         targets: gunnery.practiceTargets.map(t => ({
@@ -1450,9 +1505,9 @@ function start() {
           {
             tick: i,
             timeSeconds: 0,
-            shooterId: target === 'player' ? 'dr1-1' : 'camel-1',
+            shooterId: target === 'player' ? 'dr1-1' : encounter.playerDamage.aircraftId,
             shooterTeam: target === 'player' ? 'DE' : 'RFC',
-            targetId: target === 'player' ? 'camel-1' : 'dr1-1',
+            targetId: target === 'player' ? encounter.playerDamage.aircraftId : 'dr1-1',
             targetTeam: target === 'player' ? 'RFC' : 'DE',
             projectileId: ++debugShotSeq,
             gun: 'left',
@@ -1477,7 +1532,7 @@ function start() {
       }
       view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
       hud(performance.now())
-      return tracker.getSnapshot(game.serviceEligible)
+      return tracker.getSnapshot(drill?.ready ?? game.serviceEligible)
     },
     aimAtTarget(targetId: string, distanceMeters = 120) {
       if (team) return false
@@ -1640,7 +1695,7 @@ function start() {
       view.dispose()
     }
   })
-  if (isDogfightMode) {
+  if (isDogfightMode || drill) {
     sync()
   }
   request = requestAnimationFrame(frame)

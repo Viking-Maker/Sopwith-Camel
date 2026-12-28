@@ -236,6 +236,29 @@ export class AircraftDamage {
     return this.rngState / 4294967296
   }
 
+  // Load a detached roster into a fresh battle. Projectile IDs belong to the old battle.
+  restoreCondition(snapshot: AircraftDamageSnapshot) {
+    if (snapshot.aircraftId !== this.aircraftId || !Number.isSafeInteger(snapshot.hitCount) ||
+      snapshot.hitCount < 0 || !['none', 'engine-failure', 'forced-landing', 'uncontrolled-descent',
+        'structural-failure', 'burning', 'ground-impact'].includes(snapshot.outcome) ||
+      ![null, 'left', 'right'].includes(snapshot.wingDetached) ||
+      [snapshot.leakingFuel, snapshot.onFire, snapshot.destroyed]
+        .some(value => typeof value !== 'boolean')) throw new Error('Invalid damage record')
+    for (const part of Object.keys(this.condition) as DamageComponent[]) {
+      const value = snapshot.condition[part]
+      if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid aircraft condition')
+    }
+    for (const part of Object.keys(this.condition) as DamageComponent[]) this.condition[part] = snapshot.condition[part]
+    this.leakingFuel = snapshot.leakingFuel
+    this.onFire = snapshot.onFire
+    this.fireAge = snapshot.onFire ? 2.5 : 0
+    this.destroyed = snapshot.destroyed
+    this.outcome = snapshot.outcome
+    this.wingDetached = snapshot.wingDetached
+    this.hitCount = snapshot.hitCount
+    this.lastComponentHit = snapshot.lastComponentHit
+  }
+
   get state(): Readonly<AircraftCondition> {
     return this.condition
   }

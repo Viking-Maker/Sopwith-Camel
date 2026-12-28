@@ -51,11 +51,16 @@ export interface CombatHudProjection {
   readonly incomingAngleDeg: number | null
 }
 
-export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQualityPreset = 'medium') {
+export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQualityPreset = 'medium', drill = false) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.1
   const scene = new T.Scene()
+  const spare = drill ? createSopwithCamel({ detailLevel: 'low' }) : undefined
+  if (spare) {
+    spare.components.pilot.visible = false
+    scene.add(spare.root)
+  }
   // Soft contact shadow without a second render pass on mobile.
   const shade = document.createElement('canvas')
   shade.width = shade.height = 64
@@ -252,6 +257,10 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       plane.dispose()
     }
     world = createCountrysideWorld({ quality: preset, timeOfDay: 'midday', castShadows: false })
+    if (drill) {
+      world.setZoneGuidesVisible(true)
+      world.groups.zoneGuides.scale.y = 0.08
+    }
     world.setEnvironment({ windSpeedMps: 6 })
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
     syncPilotVisibility()
@@ -347,7 +356,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       : null
 
     const bank = -wing.set(1, 0, 0).applyQuaternion(root.quaternion).y
-    const pPropFactor = playerDmg ? playerDmg.propellerFactor : 1
+    const pPropFactor = game.outOfFuel ? 0 : playerDmg?.propellerFactor ?? 1
     const propRadPerSec = (game.boosting ? 155 : 35 + 100 * game.throttle) * pPropFactor
     plane.setAnimationState({
       propellerRadPerSec: propRadPerSec,
@@ -559,6 +568,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   }
   return {
     draw,
+    spare: spare?.root,
     enableTeam,
     teamEvents,
     breakup(position: T.Vector3) { damageEffects.breakup(position) },
@@ -602,6 +612,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       gunEffects.dispose()
       damageEffects.dispose()
       practiceRangeView?.dispose()
+      spare?.dispose()
       enemyPlane?.dispose()
       world.dispose()
       plane.dispose()
