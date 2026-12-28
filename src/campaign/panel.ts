@@ -2,6 +2,9 @@ import { ageFor, currentPilot, newCampaign, posting, type Campaign } from './cam
 import { recruit, roll, type Identity } from './personnel'
 import { portrait } from './portrait'
 import { loadCampaigns, saveNew } from './storage'
+import { formatCampaignDate } from './presentation/campaign-date'
+import { formatPilotName } from './presentation/pilot-name'
+import { createSquadronRoll } from './presentation/squadron-roll'
 import './panel.css'
 
 function button(label: string, action: () => void) {
@@ -12,31 +15,30 @@ function button(label: string, action: () => void) {
   return el
 }
 
-function displayDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
-  })
-}
-
 export function campaignPanel(exit: () => void) {
   const panel = document.createElement('section')
   panel.className = 'campaign-paper'
   panel.setAttribute('aria-label', 'Squadron campaign')
   let back = exit
   let busy = false
+  let stopPaging: (() => void) | undefined
 
-  function sheet(title: string, date: string, previous: () => void) {
+  function sheet(title: string | null, date: string, previous: () => void) {
+    stopPaging?.()
+    stopPaging = undefined
+    panel.classList.remove('campaign-paper--roll')
     back = previous
     panel.innerHTML = `<header><span>Royal Air Force &nbsp; · &nbsp; Western Front</span><time></time></header>
-      <h2></h2><div class="paper-body"></div><footer></footer>`
-    panel.querySelector('time')!.textContent = displayDate(date)
-    panel.querySelector('h2')!.textContent = title
+      ${title === null ? '' : '<h2></h2>'}<div class="paper-body"></div><footer></footer>`
+    panel.querySelector('time')!.textContent = formatCampaignDate(date)
+    const heading = panel.querySelector('h2')
+    if (heading && title !== null) heading.textContent = title
     panel.scrollTop = 0
     return { body: panel.querySelector<HTMLElement>('.paper-body')!, footer: panel.querySelector('footer')! }
   }
 
   function focusFirst() {
-    panel.querySelector('button')?.focus({ preventScroll: true })
+    panel.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true })
   }
 
   function desk() {
@@ -61,7 +63,7 @@ export function campaignPanel(exit: () => void) {
       if (!campaigns.length && !unreadable) body.textContent = 'No local campaigns yet.'
       if (campaigns.length === 1 && !unreadable) return headquarters(campaigns[0]!)
       for (const c of campaigns) {
-        body.append(button(`${currentPilot(c).name} · ${displayDate(c.date)} · ${c.id.slice(0, 6)}`, () => headquarters(c)))
+        body.append(button(`${currentPilot(c).name} · ${formatCampaignDate(c.date)} · ${c.id.slice(0, 6)}`, () => headquarters(c)))
       }
       if (!campaigns.length) footer.prepend(button('New Campaign', enlist))
       focusFirst()
@@ -113,7 +115,8 @@ export function campaignPanel(exit: () => void) {
     }
     async function submit() {
       if (busy) return
-      if (!identity.name.trim()) {
+      const formattedName = formatPilotName(identity.name)
+      if (!formattedName) {
         alert.textContent = 'Enter a name or roll the name die.'
         input.focus()
         return
@@ -125,7 +128,7 @@ export function campaignPanel(exit: () => void) {
       try {
         const words = crypto.getRandomValues(new Uint32Array(5))
         const id = Array.from(words.slice(1), n => n.toString(16).padStart(8, '0')).join('')
-        const saved = await saveNew(newCampaign(id, words[0]!, identity, age))
+        const saved = await saveNew(newCampaign(id, words[0]!, { ...identity, name: formattedName }, age))
         headquarters(saved)
       } catch {
         controls.forEach(el => { el.disabled = false })
@@ -166,13 +169,70 @@ export function campaignPanel(exit: () => void) {
       page.footer.append(button('Back', back))
       focusFirst()
     }
+    function rollView() {
+      const { body: rollBody, footer: rollFooter } = sheet(null, c.date, () => headquarters(c))
+      panel.classList.add('campaign-paper--roll')
+      rollBody.append(createSquadronRoll(c.pilots, c.squadron.playerId))
+      const backButton = button('Back', () => headquarters(c))
+      rollFooter.append(backButton)
+      let previous: HTMLButtonElement | undefined
+      let next: HTMLButtonElement | undefined
+      let observer: ResizeObserver | undefined
+
+      const step = () => Math.max(120, Math.round(rollBody.clientHeight * 0.82))
+      function update() {
+        if (!previous || !next) return
+        const atTop = rollBody.scrollTop <= 1
+        const atBottom = rollBody.scrollTop + rollBody.clientHeight >= rollBody.scrollHeight - 2
+        const focused = document.activeElement
+        previous.disabled = atTop
+        next.disabled = atBottom
+        if (focused === next && atBottom) (atTop ? backButton : previous).focus({ preventScroll: true })
+        else if (focused === previous && atTop) (atBottom ? backButton : next).focus({ preventScroll: true })
+      }
+      function page(direction: number) {
+        rollBody.scrollBy({ top: direction * step() })
+        update()
+      }
+      function syncPaging() {
+        const overflows = rollBody.scrollHeight > rollBody.clientHeight + 1
+        if (overflows && !previous) {
+          previous = button('Previous', () => page(-1))
+          next = button('Next', () => page(1))
+          rollFooter.prepend(previous, next)
+          rollBody.addEventListener('scroll', update, { passive: true })
+          update()
+        } else if (!overflows && previous) {
+          const focused = document.activeElement
+          const hadPagingFocus = focused === previous || focused === next
+          rollBody.removeEventListener('scroll', update)
+          previous.remove()
+          next!.remove()
+          previous = undefined
+          next = undefined
+          if (hadPagingFocus) backButton.focus({ preventScroll: true })
+        } else if (overflows) {
+          update()
+        }
+      }
+
+      syncPaging()
+      if (typeof ResizeObserver === 'function') {
+        observer = new ResizeObserver(syncPaging)
+        observer.observe(rollBody)
+      }
+      stopPaging = () => {
+        rollBody.removeEventListener('scroll', update)
+        observer?.disconnect()
+      }
+      focusFirst()
+    }
     footer.append(
-      button('Squadron roll', () => ledger('Squadron roll', c.pilots.map(member =>
-        `${member.id} · ${member.rank} ${member.name} · ${member.id === p.id ? 'You' : member.role} · ${member.status} · ${member.victories} victories`))),
+      button('Squadron roll', rollView),
       button('Aircraft', () => ledger('Aircraft', c.aircraft.map(a =>
         `${a.id} · Sopwith Camel F.1 · ${a.status} · ${a.sorties} sorties`))),
       button('Mission log', () => ledger('Mission log', c.history.slice().reverse().map(h =>
-        `${displayDate(h.date)} · ${h.pilotId} ${h.fate} · ${h.aircraftId} ${h.condition} · ${h.victories} victories`))),
+        `${formatCampaignDate(h.date)} · ${h.pilotId} ${h.fate} · ${h.aircraftId} ${h.condition} · ${h.victories} victories`))),
       button('Back', desk),
     )
     focusFirst()
