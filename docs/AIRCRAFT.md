@@ -1,6 +1,6 @@
 # Aircraft roster
 
-Begin with **Sopwith Camel vs Fokker Dr.I**. Tune the Camel for responsive turns and make the triplane a dangerous close opponent. Give both the same physics rules and test the matchup from each side.
+Begin with **Sopwith Camel vs Fokker Dr.I**. Tune the Camel for responsive turns and make the triplane a dangerous close opponent. Use the same physics rules for both. The player flies Allied aircraft only. Central Powers entries below are AI opponents. Test AI behavior and balance without requiring a player cockpit or player controls for German aircraft.
 
 ## Candidate roster
 
