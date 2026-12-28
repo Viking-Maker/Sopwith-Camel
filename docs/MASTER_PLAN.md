@@ -57,7 +57,7 @@ Start from the merged diagnostics, First Flight and First Blood work. Complete A
 ### 2. Air superiority · phase 3
 
 1. **Codex C10** generalizes one opponent into a bounded group. **Antigravity A14** connects models, formation selection, wingman orders, cues and audio. Start with a two-versus-two fight. Measure it on the three devices before raising counts.
-2. **Antigravity** makes the Dr.I flyable and expands the [aircraft catalog](AIRCRAFT.md) in small batches. Validate era, faction, role, cockpit, mounts, damage regions and low-detail model for each. Include early reconnaissance aircraft so 1914 does not depend on a late-war fighter. Test each matchup from both sides.
+2. Expand the [aircraft catalog](AIRCRAFT.md) in small batches. Validate era, faction, role, cockpit, mounts, damage regions and low-detail model for each. Include early reconnaissance aircraft so 1914 does not depend on a late-war fighter. Only Allied aircraft need player controls and cockpits. Keep the Dr.I and other German aircraft as AI opponents. See [Decision 07](DECISIONS.md#revisions).
 3. **Antigravity** expands Quick Dogfight setup, Survival waves with aces and high scores, and Free Flight options as maps and weather become available. Add assisted maneuvers with speed, clearance and cooldown checks. **Codex** handles difficult steering, target allocation or performance issues.
 4. **Exit.** Fly with a wingman, issue and cancel an order, lose a target, reacquire another, finish a wave and replay without stale contacts, sounds, projectiles or increasing resource use.
 
@@ -79,8 +79,8 @@ Start from the merged diagnostics, First Flight and First Blood work. Complete A
 
 1. Start with one end-to-end chapter. **Antigravity** builds the operations board, mission choices, pilot identity, aircraft availability and recommended assignments. **Codex** connects mission results, off-screen activity, strategic victory and defeat to the saved turn.
 2. Add pilot injury, recovery, emergency landing, capture, replacement, promotions, medals, morale, wingman histories, recurring enemy aces and command privileges. Keep automatic assignments available. Distinguish Arcade, Campaign and Hardcore loss rules from HUD assistance and AI skill.
-3. Generate a skippable newspaper from saved facts about missions, repairs, personnel, rivals and front movement. Separate fictional outcomes from historical background. Expand to both sides and all [1914–1918 chapters](CAMPAIGN.md#time-and-place) with verified availability and meaningful start and end conditions.
-4. **Exit.** Lose a pilot and start the next sortie as a recruit with fresh personal statistics. Verify date, front, inventory, damaged sites, wingmen, squadron history and rivals persist. Complete campaigns as both sides, including a strategic defeat.
+3. Generate a skippable newspaper from saved facts about missions, repairs, personnel, rivals and front movement. Separate fictional outcomes from historical background. Expand the Allied campaign across all [1914–1918 chapters](CAMPAIGN.md#time-and-place) with verified availability and meaningful start and end conditions.
+4. **Exit.** Lose a pilot and start the next sortie as a recruit with fresh personal statistics. Verify date, front, inventory, damaged sites, wingmen, squadron history and rivals persist. Verify both strategic victory and defeat in the Allied campaign.
 
 ### 6. Headquarters, teaching and sound · phase 7
 

@@ -1,6 +1,6 @@
 # Squadron campaign
 
-The squadron owns the war. A pilot owns a career. Choose Allied or Central Powers, an entry chapter and a pilot identity. Historical availability sets the baseline. Strategic actions can change the outcome.
+The squadron owns the war. A pilot owns a career. Choose an entry chapter and a pilot identity for an Allied squadron. The Central Powers are AI-controlled. Historical availability sets the baseline. Strategic actions can change the outcome.
 
 ## Time and place
 
@@ -24,7 +24,7 @@ Start with one Western Front battlefield. Test a 20 km square for standard sorti
 
 ## Balance experiments
 
-Track sector control from 0 (Central Powers) to 100 (Allied), with 50 neutral. Clamp scores and reverse the signs for Central Powers missions. Treat 35–65 as the contested band for initial testing.
+Track sector control from 0 (Central Powers) to 100 (Allied), with 50 neutral. Clamp scores and reverse the signs for simulated Central Powers operations. Treat 35–65 as the contested band for initial testing.
 
 | Allied objective | Success | Failure | Consequence |
 | --- | ---: | ---: | --- |

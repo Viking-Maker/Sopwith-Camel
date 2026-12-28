@@ -10,7 +10,7 @@ Baseline agreed December 26, 2026. Working subtitle **Knights of the Western Fro
 | 04 | Combat | Heat-limited guns, component damage, secondary weapons and landing for service |
 | 05 | Survival | Independent pilot health, aircraft inventory and three loss rules |
 | 06 | Dynamic battlefield | Weighted objectives, rebuilding and reversible territorial control |
-| 07 | Historical hybrid | Play either side, progress through the war and influence the outcome |
+| 07 | Historical hybrid | Fly Allied aircraft, progress through the war and influence the outcome |
 | 08 | Pilot careers | A new recruit inherits the squadron campaign after loss or capture |
 | 09 | Wingmen | Persistent pilots, orders and optional management with automatic assignments |
 | 10 | Enemy AI | Shared physics, imperfect information, personalities and recurring rivals |
@@ -24,6 +24,8 @@ Baseline agreed December 26, 2026. Working subtitle **Knights of the Western Fro
 | 18 | Staged release | Device diagnostics before flight, then combat, campaign and release |
 
 ## Revisions
+
+**December 28, 2026 · Decision 07.** The owner removed the playable German aircraft assignment. Keep the Fokker Dr.I and other German aircraft as AI opponents. The player flies for the Allies in standalone modes and the campaign. Both sides still compete for supplies and territory.
 
 **December 27, 2026 · Decision 18.** The owner tested First Contact on Fire TV and found it playable but unsatisfactory. Fire TV is outside the support scope. Its performance, browser compatibility and input behavior no longer constrain features, graphics budgets, testing or release decisions. The [device matrix](TESTING.md#physical-device-matrix) defines the required platforms. Keep Xbox controller navigation and TV readability.
 
