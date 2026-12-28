@@ -306,6 +306,9 @@ test('Quick Dogfight preflight and Combat Report fit cleanly on phone, tablet, a
       cardsDoNotOverlap: true,
       actionsClearCards: true,
     })
+    if (width === 844) {
+      await expect(page.locator('#reportFlyAgain')).toBeInViewport({ ratio: 1 })
+    }
     await page.getByRole('heading', { name: 'Your aircraft' }).scrollIntoViewIfNeeded()
     await expect(page.getByRole('heading', { name: 'Your aircraft' })).toBeInViewport()
     await page.locator('#reportFlyAgain').scrollIntoViewIfNeeded()
