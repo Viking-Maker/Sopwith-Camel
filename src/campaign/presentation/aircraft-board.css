@@ -1,0 +1,451 @@
+/* Aircraft readiness board - aged squadron equipment ledger matching campaign papers. */
+
+.aircraft-board {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 68rem);
+  max-width: 100%;
+  margin: 0;
+  color: #251d13;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.34) 0%, transparent 44%, rgba(120, 94, 58, 0.09) 50%, transparent 54%, rgba(92, 68, 38, 0.14) 100%),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.028) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top left, #f6ecd4 0%, #ecdcb8 58%, #dcc392 100%);
+  border: 2px solid #594732;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.58),
+    inset 0 0 0 5px #f0e2c0,
+    inset 0 0 0 6.5px rgba(89, 71, 50, 0.55),
+    inset 0 0 48px rgba(104, 78, 42, 0.22);
+  padding: clamp(0.9rem, 2.4vw, 1.8rem) clamp(0.95rem, 2.8vw, 2rem);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(16px, calc(10px + 0.55vw), 19px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.aircraft-board *,
+.aircraft-board *::before,
+.aircraft-board *::after {
+  box-sizing: border-box;
+}
+
+.aircraft-board::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 94% 8%, rgba(130, 95, 52, 0.17), transparent 32%),
+    radial-gradient(circle at 5% 96%, rgba(110, 80, 44, 0.15), transparent 32%);
+}
+
+.aircraft-board > * {
+  position: relative;
+}
+
+.aircraft-board__masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem 1rem;
+  border-bottom: 2px solid #3c3022;
+  padding-bottom: 0.55rem;
+  margin-bottom: 0.7rem;
+}
+
+.aircraft-board__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.aircraft-board__kicker {
+  margin: 0;
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.aircraft-board__title {
+  margin: 0;
+  font: 700 1.52em/1.06 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.aircraft-board__roundel {
+  flex: 0 0 auto;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: radial-gradient(#a62f23 0 26%, #f5ebd2 27% 50%, #1d3c5c 51% 100%);
+  border: 2px solid #3c3022;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.28);
+}
+
+.aircraft-board__shape {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 0.72em;
+  height: 0.72em;
+  background: currentColor;
+}
+
+.aircraft-board__shape[data-shape="circle"] {
+  border-radius: 50%;
+}
+
+.aircraft-board__shape[data-shape="triangle"] {
+  clip-path: polygon(50% 4%, 96% 94%, 4% 94%);
+}
+
+.aircraft-board__shape[data-shape="diamond"] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.aircraft-board__totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 0.6rem;
+  border-top: 1.5px solid #3c3022;
+  border-bottom: 1.5px solid #3c3022;
+  background: rgba(255, 250, 236, 0.22);
+}
+
+.aircraft-board__total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.06rem;
+  min-width: 0;
+  padding: 0.34rem 0.35rem 0.38rem;
+  border-left: 1px dotted rgba(60, 48, 34, 0.55);
+  text-align: center;
+}
+
+.aircraft-board__total:first-child {
+  border-left: 0;
+}
+
+.aircraft-board__total-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32em;
+  margin: 0;
+  max-width: 100%;
+  font: 700 0.78em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.aircraft-board__total[data-condition="serviceable"] .aircraft-board__total-label {
+  color: #264a2d;
+}
+
+.aircraft-board__total[data-condition="damaged"] .aircraft-board__total-label {
+  color: #6d4514;
+}
+
+.aircraft-board__total[data-condition="lost"] .aircraft-board__total-label {
+  color: #74251d;
+}
+
+.aircraft-board__total-value {
+  margin: 0;
+  font: 700 1.28em/1.12 Georgia, 'Times New Roman', serif;
+  font-variant-numeric: tabular-nums;
+  color: #211911;
+}
+
+.aircraft-board__zero {
+  margin: 0 0 0.55rem;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid #7b3125;
+  border-left-width: 5px;
+  background: rgba(123, 49, 37, 0.08);
+  font: 700 1em/1.35 Georgia, 'Times New Roman', serif;
+  color: #3a1711;
+}
+
+.aircraft-board__note {
+  margin: 0 0 0.65rem;
+  padding: 0.38rem 0.55rem;
+  border-left: 3px solid #7a5c39;
+  background: rgba(122, 92, 57, 0.08);
+  font: 700 0.82em/1.4 'Courier New', Courier, ui-monospace, monospace;
+  color: #3f3021;
+}
+
+.aircraft-board__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.aircraft-board__group {
+  min-width: 0;
+}
+
+.aircraft-board__group + .aircraft-board__group {
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(60, 48, 34, 0.42);
+}
+
+.aircraft-board__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 0.75rem;
+  margin-bottom: 0.45rem;
+  border-bottom: 1.5px solid #3c3022;
+  padding-bottom: 0.2rem;
+}
+
+.aircraft-board__group-title {
+  margin: 0;
+  font: 700 1.04em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #261e15;
+}
+
+.aircraft-board__group[data-condition="serviceable"] .aircraft-board__group-title {
+  color: #264a2d;
+}
+
+.aircraft-board__group[data-condition="damaged"] .aircraft-board__group-title {
+  color: #6d4514;
+}
+
+.aircraft-board__group[data-condition="lost"] .aircraft-board__group-title {
+  color: #74251d;
+}
+
+.aircraft-board__count {
+  font: 700 0.78em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.045em;
+  color: #5a4328;
+}
+
+.aircraft-board__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.62rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aircraft-board__item {
+  display: flex;
+  min-width: 0;
+}
+
+.aircraft-board__record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.65rem 0.52rem;
+  border: 1px solid rgba(89, 71, 50, 0.68);
+  border-left: 4px solid #6c5437;
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 238, 0.46), rgba(239, 224, 190, 0.3)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+  box-shadow:
+    0 1px 0 rgba(255, 251, 238, 0.55),
+    inset 0 0 14px rgba(104, 78, 42, 0.08);
+}
+
+.aircraft-board__record[data-condition="serviceable"] {
+  border-left-color: #3d6a43;
+}
+
+.aircraft-board__record[data-condition="damaged"] {
+  border-left-color: #9a621d;
+  background:
+    linear-gradient(180deg, rgba(251, 240, 219, 0.46), rgba(231, 214, 181, 0.32)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+}
+
+.aircraft-board__record[data-condition="lost"] {
+  border-left-color: #8a2b21;
+  background:
+    linear-gradient(180deg, rgba(245, 230, 210, 0.46), rgba(224, 203, 173, 0.32)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+}
+
+.aircraft-board__record-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem 0.5rem;
+  min-width: 0;
+  border-bottom: 1px dotted rgba(89, 71, 50, 0.58);
+  padding-bottom: 0.34rem;
+}
+
+.aircraft-board__identity {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.aircraft-board__serial-label {
+  margin: 0 0 0.06rem;
+  font: 700 0.78em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.aircraft-board__serial {
+  margin: 0;
+  font: 700 1.16em/1.18 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.01em;
+  color: #1f1710;
+  overflow-wrap: anywhere;
+}
+
+.aircraft-board__condition {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.32em;
+  max-width: 48%;
+  padding: 0.18em 0.42em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.42);
+  font: 700 0.78em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.aircraft-board__condition[data-condition="serviceable"] {
+  color: #264a2d;
+}
+
+.aircraft-board__condition[data-condition="damaged"] {
+  color: #74460f;
+}
+
+.aircraft-board__condition[data-condition="lost"] {
+  color: #7e241b;
+}
+
+.aircraft-board__condition-label {
+  min-width: 0;
+}
+
+.aircraft-board__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.aircraft-board__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  min-width: 0;
+  border-bottom: 1px dotted rgba(89, 71, 50, 0.42);
+  padding-bottom: 0.14rem;
+}
+
+.aircraft-board__row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.aircraft-board__label {
+  flex: 0 0 auto;
+  font: 700 0.76em/1.3 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.aircraft-board__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  font: 700 0.94em/1.32 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #1e160f;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 44rem) {
+  .aircraft-board__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aircraft-board__groups {
+    gap: 0.75rem;
+  }
+
+  .aircraft-board__record {
+    padding: 0.52rem 0.6rem;
+  }
+}
+
+@media (max-width: 27rem) {
+  .aircraft-board__total-label {
+    flex-direction: column;
+    gap: 0.2em;
+    font-size: 0.68em;
+    letter-spacing: 0.03em;
+  }
+
+  .aircraft-board__record-head {
+    flex-direction: column;
+  }
+
+  .aircraft-board__condition {
+    max-width: 100%;
+    text-align: left;
+  }
+}
+
+@media (max-height: 30rem) and (min-width: 30rem) {
+  .aircraft-board {
+    padding-top: 0.7rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .aircraft-board__masthead {
+    padding-bottom: 0.35rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .aircraft-board__roundel {
+    width: 1.8em;
+    height: 1.8em;
+  }
+
+  .aircraft-board__totals {
+    margin-bottom: 0.42rem;
+  }
+
+  .aircraft-board__zero,
+  .aircraft-board__note {
+    margin-bottom: 0.42rem;
+  }
+}

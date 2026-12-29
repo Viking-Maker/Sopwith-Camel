@@ -10,7 +10,9 @@ Use the Xbox D-pad or enabled left stick and A, tap, or use Tab or up/down and E
 
 The scenario opens on 1 April 1918, the day the RAF formed. The posting to No. 43 Squadron at the game's Vert Galant field, four Camel serials and all personnel are fictional scenario details. Every recruit begins as a second lieutenant aged 18–25. The eight [original SVG studies](../src/campaign/portrait.ts) use shared drawing paths and independent portrait IDs. Extend the ID list and study map together and retain existing IDs for saves.
 
-**Continue Campaign** opens a single valid slot or lists several by current pilot, date and short ID. Inspect the squadron roll, aircraft and mission log. The first log is empty. Campaign flying, mission generation, dynamic front movement and newspapers are future work. Standalone modes remain separate.
+**Continue Campaign** opens a single valid slot or lists several by current pilot, date and short ID. Inspect the squadron roll, aircraft and mission log. The first log is empty. Campaign flying, mission generation and dynamic front movement are future work. Standalone modes remain separate.
+
+**Aircraft** opens the read-only readiness board from the saved inventory. It totals serviceable, damaged and lost aircraft, lists each airframe's serial number, model, recorded condition and sortie count, and orders serviceable aircraft first while preserving source order within each condition. Circles, triangles and diamonds accompany the condition text. If no aircraft is serviceable, the board says so plainly. The board records condition only: it does not reserve aircraft, clear them for takeoff or change the saved campaign. Previous and Next page long inventories; Back, Escape and the controller's B button return focus to Aircraft.
 
 ### Save contract
 

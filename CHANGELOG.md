@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- DS09 replaces the Headquarters aircraft text list with a read-only [aircraft readiness board](docs/CAMPAIGN.md#astra16--first-posting) showing condition totals, individual Camel records, a zero-ready notice and paged controller, touch and keyboard navigation without changing saves.
+
 - Astra17 adds [Airfield Drill](docs/AIRFIELD_SERVICE.md) to Free Flight. Land at Vert Galant, stop on the marked apron and service or switch Camels while combat continues.
 
 - Astra16 opens [1918 Allied headquarters](docs/CAMPAIGN.md). File a pilot record with an original sepia portrait, continue a local squadron and inspect the roll, aircraft and log.
