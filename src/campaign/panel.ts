@@ -4,6 +4,7 @@ import { portrait } from './portrait'
 import { loadCampaigns, saveNew } from './storage'
 import { formatCampaignDate } from './presentation/campaign-date'
 import { formatPilotName } from './presentation/pilot-name'
+import { buildSquadronNews, createSquadronNews } from './presentation/squadron-news'
 import { createSquadronRoll } from './presentation/squadron-roll'
 import './panel.css'
 
@@ -26,7 +27,7 @@ export function campaignPanel(exit: () => void) {
   function sheet(title: string | null, date: string, previous: () => void) {
     stopPaging?.()
     stopPaging = undefined
-    panel.classList.remove('campaign-paper--roll')
+    panel.classList.remove('campaign-paper--roll', 'campaign-paper--news')
     back = previous
     panel.innerHTML = `<header><span>Royal Air Force &nbsp; · &nbsp; Western Front</span><time></time></header>
       ${title === null ? '' : '<h2></h2>'}<div class="paper-body"></div><footer></footer>`
@@ -39,6 +40,59 @@ export function campaignPanel(exit: () => void) {
 
   function focusFirst() {
     panel.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true })
+  }
+
+  function attachPaging(body: HTMLElement, footer: HTMLElement, backButton: HTMLButtonElement) {
+    let previous: HTMLButtonElement | undefined
+    let next: HTMLButtonElement | undefined
+    let observer: ResizeObserver | undefined
+
+    const step = () => Math.max(120, Math.round(body.clientHeight * 0.82))
+    function update() {
+      if (!previous || !next) return
+      const atTop = body.scrollTop <= 1
+      const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 2
+      const focused = document.activeElement
+      previous.disabled = atTop
+      next.disabled = atBottom
+      if (focused === next && atBottom) (atTop ? backButton : previous).focus({ preventScroll: true })
+      else if (focused === previous && atTop) (atBottom ? backButton : next).focus({ preventScroll: true })
+    }
+    function page(direction: number) {
+      body.scrollBy({ top: direction * step() })
+      update()
+    }
+    function syncPaging() {
+      const overflows = body.scrollHeight > body.clientHeight + 1
+      if (overflows && !previous) {
+        previous = button('Previous', () => page(-1))
+        next = button('Next', () => page(1))
+        footer.prepend(previous, next)
+        body.addEventListener('scroll', update, { passive: true })
+        update()
+      } else if (!overflows && previous) {
+        const focused = document.activeElement
+        const hadPagingFocus = focused === previous || focused === next
+        body.removeEventListener('scroll', update)
+        previous.remove()
+        next!.remove()
+        previous = undefined
+        next = undefined
+        if (hadPagingFocus) backButton.focus({ preventScroll: true })
+      } else if (overflows) {
+        update()
+      }
+    }
+
+    syncPaging()
+    if (typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(syncPaging)
+      observer.observe(body)
+    }
+    stopPaging = () => {
+      body.removeEventListener('scroll', update)
+      observer?.disconnect()
+    }
   }
 
   function desk() {
@@ -144,7 +198,7 @@ export function campaignPanel(exit: () => void) {
     focusFirst()
   }
 
-  function headquarters(c: Campaign) {
+  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' = 'roll') {
     const { body, footer } = sheet('Squadron Headquarters', c.date, desk)
     const p = currentPilot(c)
     const field = c.battlefield
@@ -175,67 +229,38 @@ export function campaignPanel(exit: () => void) {
       rollBody.append(createSquadronRoll(c.pilots, c.squadron.playerId))
       const backButton = button('Back', () => headquarters(c))
       rollFooter.append(backButton)
-      let previous: HTMLButtonElement | undefined
-      let next: HTMLButtonElement | undefined
-      let observer: ResizeObserver | undefined
-
-      const step = () => Math.max(120, Math.round(rollBody.clientHeight * 0.82))
-      function update() {
-        if (!previous || !next) return
-        const atTop = rollBody.scrollTop <= 1
-        const atBottom = rollBody.scrollTop + rollBody.clientHeight >= rollBody.scrollHeight - 2
-        const focused = document.activeElement
-        previous.disabled = atTop
-        next.disabled = atBottom
-        if (focused === next && atBottom) (atTop ? backButton : previous).focus({ preventScroll: true })
-        else if (focused === previous && atTop) (atBottom ? backButton : next).focus({ preventScroll: true })
-      }
-      function page(direction: number) {
-        rollBody.scrollBy({ top: direction * step() })
-        update()
-      }
-      function syncPaging() {
-        const overflows = rollBody.scrollHeight > rollBody.clientHeight + 1
-        if (overflows && !previous) {
-          previous = button('Previous', () => page(-1))
-          next = button('Next', () => page(1))
-          rollFooter.prepend(previous, next)
-          rollBody.addEventListener('scroll', update, { passive: true })
-          update()
-        } else if (!overflows && previous) {
-          const focused = document.activeElement
-          const hadPagingFocus = focused === previous || focused === next
-          rollBody.removeEventListener('scroll', update)
-          previous.remove()
-          next!.remove()
-          previous = undefined
-          next = undefined
-          if (hadPagingFocus) backButton.focus({ preventScroll: true })
-        } else if (overflows) {
-          update()
-        }
-      }
-
-      syncPaging()
-      if (typeof ResizeObserver === 'function') {
-        observer = new ResizeObserver(syncPaging)
-        observer.observe(rollBody)
-      }
-      stopPaging = () => {
-        rollBody.removeEventListener('scroll', update)
-        observer?.disconnect()
-      }
+      attachPaging(rollBody, rollFooter, backButton)
       focusFirst()
     }
+    function newsView() {
+      const day = c.history.length > 0 ? c.history[c.history.length - 1]!.date : c.date
+      const issue = buildSquadronNews({
+        day,
+        displayDate: formatCampaignDate(day),
+        squadronName: c.squadron.name,
+        pilots: c.pilots.map(p => ({ id: p.id, name: p.name })),
+        history: c.history,
+      })
+      const { body: newsBody, footer: newsFooter } = sheet(null, c.date, () => headquarters(c, 'newspaper'))
+      panel.classList.add('campaign-paper--news')
+      newsBody.append(createSquadronNews(issue))
+      const backButton = button('Back', () => headquarters(c, 'newspaper'))
+      newsFooter.append(backButton)
+      attachPaging(newsBody, newsFooter, backButton)
+      focusFirst()
+    }
+    const rollButton = button('Squadron roll', rollView)
+    const newsButton = button('Latest newspaper', newsView)
     footer.append(
-      button('Squadron roll', rollView),
+      rollButton,
+      newsButton,
       button('Aircraft', () => ledger('Aircraft', c.aircraft.map(a =>
         `${a.id} · Sopwith Camel F.1 · ${a.status} · ${a.sorties} sorties`))),
       button('Mission log', () => ledger('Mission log', c.history.slice().reverse().map(h =>
         `${formatCampaignDate(h.date)} · ${h.pilotId} ${h.fate} · ${h.aircraftId} ${h.condition} · ${h.victories} victories`))),
       button('Back', desk),
     )
-    focusFirst()
+    ;(focus === 'newspaper' ? newsButton : rollButton).focus({ preventScroll: true })
   }
 
   desk()
