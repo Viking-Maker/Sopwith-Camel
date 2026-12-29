@@ -212,3 +212,58 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.patrol-briefing--with-map {
+  width: min(100%, 64rem);
+  container-type: inline-size;
+  padding: clamp(0.6rem, 1.8vw, 1.05rem) clamp(0.85rem, 2.5vw, 1.5rem);
+}
+
+.patrol-briefing--with-map .patrol-briefing__letterhead {
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.patrol-briefing--with-map .patrol-briefing__title {
+  font-size: 1.36em;
+}
+
+.patrol-briefing__body {
+  display: block;
+  min-width: 0;
+}
+
+.patrol-briefing--with-map .briefing-map {
+  margin-top: 0.45rem;
+}
+
+@container (min-width: 39rem) {
+  .patrol-briefing__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+    column-gap: clamp(0.8rem, 2.2cqi, 1.35rem);
+    align-items: start;
+  }
+
+  .patrol-briefing__body > .patrol-briefing__orders,
+  .patrol-briefing__body > .patrol-briefing__particulars,
+  .patrol-briefing__body > .patrol-briefing__threats {
+    grid-column: 1;
+  }
+
+  .patrol-briefing__body > .briefing-map {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+    align-self: start;
+  }
+
+  .patrol-briefing__body > .briefing-map .briefing-map__svg {
+    width: auto;
+    max-width: 100%;
+    max-height: clamp(240px, 40dvh, 305px);
+    margin-inline: auto;
+  }
+}
+
+

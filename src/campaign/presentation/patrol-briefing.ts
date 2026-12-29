@@ -1,3 +1,5 @@
+import type { Mission } from '../orders'
+import { createBriefingMap, type BriefingMapData } from './briefing-map'
 import { formatCampaignDate } from './campaign-date'
 import './patrol-briefing.css'
 
@@ -18,6 +20,10 @@ export interface PatrolBriefingData {
   readonly objective: string
   readonly returnInstructions: string
   readonly knownThreats?: readonly string[]
+  /** Optional campaign mission key; when supplied, renders the operational map. */
+  readonly mission?: Mission
+  /** Optional read-only map overrides (world geometry or mission parameters). */
+  readonly map?: Omit<BriefingMapData, 'mission'>
 }
 
 function isPresent(value: string | undefined): value is string {
@@ -60,8 +66,9 @@ export function createPatrolBriefing(data: PatrolBriefingData): HTMLElement {
   const paired = wingman !== undefined
 
   const briefing = document.createElement('article')
-  briefing.className = 'patrol-briefing'
+  briefing.className = data.mission ? 'patrol-briefing patrol-briefing--with-map' : 'patrol-briefing'
   briefing.dataset.patrolType = paired ? 'paired' : 'solo'
+  if (data.mission) briefing.dataset.mission = data.mission
   briefing.setAttribute('aria-labelledby', titleId)
 
   const letterhead = document.createElement('header')
@@ -138,7 +145,24 @@ export function createPatrolBriefing(data: PatrolBriefingData): HTMLElement {
     orders.append(returning)
   }
 
-  if (orders.childElementCount > 0) briefing.append(orders)
+  const contentHost = data.mission ? document.createElement('div') : briefing
+  if (contentHost !== briefing) {
+    contentHost.className = 'patrol-briefing__body'
+    briefing.append(contentHost)
+  }
+
+  if (orders.childElementCount > 0) contentHost.append(orders)
+
+  if (data.mission) {
+    contentHost.append(
+      createBriefingMap({
+        mission: data.mission,
+        sectorLabel: data.sector,
+        homeAirfieldLabel: data.homeAirfield,
+        ...data.map,
+      }),
+    )
+  }
 
   const rows: { field: string; label: string; value: string }[] = []
   if (isPresent(data.day)) {
@@ -183,7 +207,7 @@ export function createPatrolBriefing(data: PatrolBriefingData): HTMLElement {
     })
 
     particulars.append(titleText, ledger)
-    briefing.append(particulars)
+    contentHost.append(particulars)
   }
 
   const threats = (data.knownThreats ?? []).filter(isPresent)
@@ -211,7 +235,7 @@ export function createPatrolBriefing(data: PatrolBriefingData): HTMLElement {
     }
 
     section.append(titleText, list)
-    briefing.append(section)
+    contentHost.append(section)
   }
 
   return briefing

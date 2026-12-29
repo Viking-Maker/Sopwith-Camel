@@ -1,0 +1,490 @@
+/* WWI RFC / Ordnance Survey operational map for campaign mission briefings. */
+
+.briefing-map {
+  margin: 0;
+  min-width: 0;
+  border: 1.5px solid #4a3a27;
+  border-radius: 2px;
+  background: #ead9b5;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 232, 0.5),
+    0 2px 10px rgba(45, 31, 16, 0.16);
+  overflow: hidden;
+}
+
+.briefing-map__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.65rem;
+  padding: 0.32rem 0.55rem;
+  background: rgba(74, 58, 39, 0.12);
+  border-bottom: 1px solid rgba(74, 58, 39, 0.45);
+  font: 700 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3a2c1c;
+}
+
+.briefing-map__meta {
+  font-weight: 600;
+  color: #5a462f;
+}
+
+.briefing-map__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 660 / 560;
+  user-select: none;
+}
+
+/* Paper & neatline frame */
+.briefing-map__paper {
+  fill: #f0e3c3;
+}
+
+.briefing-map__outer-frame {
+  fill: none;
+  stroke: #3c2f20;
+  stroke-width: 1.8;
+}
+
+.briefing-map__inner-frame {
+  fill: none;
+  stroke: #3c2f20;
+  stroke-width: 1.3;
+}
+
+.briefing-map__neat-bar--dark {
+  fill: #3c2f20;
+  stroke: #3c2f20;
+  stroke-width: 0.6;
+}
+
+.briefing-map__neat-bar--light {
+  fill: #f5ebd2;
+  stroke: #3c2f20;
+  stroke-width: 0.6;
+}
+
+.briefing-map__grid-line {
+  stroke: rgba(45, 72, 92, 0.22);
+  stroke-width: 0.8;
+}
+
+.briefing-map__grid-coord {
+  fill: #4c3b27;
+  font: 700 11px/1 'Courier New', Courier, ui-monospace, monospace;
+  text-anchor: middle;
+}
+
+.briefing-map__fold {
+  stroke: rgba(112, 86, 52, 0.14);
+  stroke-width: 1.4;
+}
+
+/* Terrain contours */
+.briefing-map__contour {
+  fill: none;
+  stroke: rgba(145, 108, 62, 0.34);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+
+.briefing-map__contour--major {
+  stroke: rgba(132, 92, 46, 0.48);
+  stroke-width: 1.25;
+}
+
+/* Somme river */
+.briefing-map__river-fill {
+  fill: #8bb0c2;
+  stroke: #466c80;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.briefing-map__river-sheen {
+  fill: none;
+  stroke: rgba(235, 246, 250, 0.45);
+  stroke-width: 1.5;
+  stroke-dasharray: 10 8;
+}
+
+.briefing-map__river-label {
+  fill: #2d4e61;
+  font: italic 700 12px/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.14em;
+  text-anchor: middle;
+}
+
+/* Countryside landmarks */
+.briefing-map__forest-fill {
+  fill: rgba(118, 140, 88, 0.38);
+  stroke: rgba(74, 96, 54, 0.7);
+  stroke-width: 1.1;
+  stroke-dasharray: 4 2;
+}
+
+.briefing-map__forest-crown {
+  fill: none;
+  stroke: rgba(65, 86, 46, 0.65);
+  stroke-width: 1;
+}
+
+.briefing-map__village-house {
+  fill: #513e2a;
+  stroke: #2c2015;
+  stroke-width: 0.5;
+}
+
+.briefing-map__bridge-line {
+  stroke: #3c2f20;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.briefing-map__bridge-wing {
+  fill: none;
+  stroke: #3c2f20;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.briefing-map__place-label {
+  fill: #3d2f1f;
+  font: 600 12.5px/1 Georgia, 'Times New Roman', serif;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.9);
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+}
+
+.briefing-map__place-label--nature {
+  font-style: italic;
+  fill: #3c522c;
+}
+
+.briefing-map__place-label--start {
+  text-anchor: start;
+}
+
+/* Vert Galant airfield */
+.briefing-map__airfield-clearing {
+  fill: rgba(186, 178, 134, 0.38);
+  stroke: rgba(88, 76, 48, 0.32);
+  stroke-width: 0.9;
+}
+
+.briefing-map__runway {
+  fill: #c7ba8b;
+  stroke: #3c2f20;
+  stroke-width: 1.4;
+}
+
+.briefing-map__runway-center {
+  stroke: #f6efe0;
+  stroke-width: 1.2;
+  stroke-dasharray: 6 5;
+}
+
+.briefing-map__runway-threshold {
+  stroke: #f8f2e4;
+  stroke-width: 2;
+}
+
+.briefing-map__apron {
+  fill: #4f8249;
+  stroke: #264823;
+  stroke-width: 1.3;
+}
+
+.briefing-map__hangar {
+  fill: #473623;
+  stroke: #f2e5c6;
+  stroke-width: 0.6;
+}
+
+.briefing-map__rfc-circle {
+  fill: none;
+  stroke: #f8f2e4;
+  stroke-width: 1.4;
+}
+
+.briefing-map__airfield-title {
+  fill: #1f170f;
+  font: 700 13px/1 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.94);
+  stroke-width: 3.6px;
+  stroke-linejoin: round;
+}
+
+.briefing-map__airfield-sub {
+  fill: #2f542a;
+  font: 700 11.5px/1 Georgia, 'Times New Roman', serif;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.94);
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+}
+
+/* 1 km capture line */
+.briefing-map__capture-line {
+  stroke: rgba(154, 42, 34, 0.72);
+  stroke-width: 1.4;
+  stroke-dasharray: 8 5;
+}
+
+.briefing-map__capture-label {
+  fill: #8d251e;
+  font: 700 11.5px/1 'Courier New', Courier, ui-monospace, monospace;
+  text-anchor: end;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.94);
+  stroke-width: 3.2px;
+  stroke-linejoin: round;
+}
+
+/* Mission overlays */
+.briefing-map__patrol-circle {
+  fill: rgba(168, 44, 34, 0.13);
+  stroke: #9e2a22;
+  stroke-width: 2.3;
+  stroke-dasharray: 9 4;
+}
+
+.briefing-map__patrol-cross {
+  stroke: #9e2a22;
+  stroke-width: 1.6;
+}
+
+.briefing-map__patrol-dot {
+  fill: #9e2a22;
+}
+
+.briefing-map__schematic-track {
+  stroke: #9e2a22;
+  stroke-width: 1.7;
+  stroke-dasharray: 5 5;
+}
+
+.briefing-map__schematic-arrowhead {
+  fill: #9e2a22;
+}
+
+.briefing-map__intercept-fan {
+  fill: rgba(168, 44, 34, 0.12);
+  stroke: rgba(158, 42, 34, 0.55);
+  stroke-width: 1.4;
+  stroke-dasharray: 6 5;
+}
+
+.briefing-map__intercept-shaft {
+  stroke: #9e2a22;
+  stroke-width: 2.6;
+  stroke-dasharray: 10 6;
+}
+
+.briefing-map__intercept-chevron {
+  fill: none;
+  stroke: #9e2a22;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.briefing-map__intercept-chevron--mid {
+  stroke-width: 2;
+  opacity: 0.78;
+}
+
+.briefing-map__defence-ring {
+  fill: rgba(29, 60, 92, 0.08);
+  stroke: #1d3c5c;
+  stroke-width: 2.5;
+  stroke-dasharray: 11 5;
+}
+
+.briefing-map__defence-inner {
+  fill: none;
+  stroke: rgba(29, 60, 92, 0.45);
+  stroke-width: 1;
+}
+
+.briefing-map__objective-label {
+  fill: #841f18;
+  font: 700 12px/1 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.05em;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.94);
+  stroke-width: 3.8px;
+  stroke-linejoin: round;
+}
+
+.briefing-map__mission--defence .briefing-map__objective-label {
+  fill: #183451;
+}
+
+.briefing-map__bearing-note {
+  fill: #6c271f;
+  font: italic 600 11px/1 Georgia, 'Times New Roman', serif;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.92);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.briefing-map__mission--defence .briefing-map__bearing-note {
+  fill: #1f3c5a;
+}
+
+.briefing-map__bearing-note--center {
+  text-anchor: middle;
+}
+
+/* Compass rose */
+.briefing-map__compass-ring {
+  fill: rgba(245, 235, 210, 0.88);
+  stroke: #3c2f20;
+  stroke-width: 1.4;
+}
+
+.briefing-map__compass-ring-inner {
+  fill: none;
+  stroke: rgba(60, 47, 32, 0.45);
+  stroke-width: 0.7;
+}
+
+.briefing-map__compass-axis {
+  stroke: #5c4831;
+  stroke-width: 1;
+}
+
+.briefing-map__compass-north-dark {
+  fill: #2c2015;
+  stroke: #2c2015;
+  stroke-width: 0.6;
+}
+
+.briefing-map__compass-north-light {
+  fill: #f5ebd2;
+  stroke: #2c2015;
+  stroke-width: 0.6;
+}
+
+.briefing-map__compass-south {
+  fill: #7b6448;
+  stroke: #2c2015;
+  stroke-width: 0.6;
+}
+
+.briefing-map__compass-n {
+  fill: #21180f;
+  font: 700 13px/1 Georgia, 'Times New Roman', serif;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(240, 227, 195, 0.92);
+  stroke-width: 3px;
+}
+
+/* Scale bar */
+.briefing-map__scale-plate {
+  fill: rgba(244, 234, 208, 0.9);
+  stroke: rgba(60, 47, 32, 0.55);
+  stroke-width: 1;
+}
+
+.briefing-map__scale-seg--dark {
+  fill: #35281a;
+}
+
+.briefing-map__scale-seg--light {
+  fill: #f6ecd4;
+}
+
+.briefing-map__scale-outline {
+  fill: none;
+  stroke: #35281a;
+  stroke-width: 1.1;
+}
+
+.briefing-map__scale-tick {
+  fill: #2a1f14;
+  font: 700 11px/1 'Courier New', Courier, ui-monospace, monospace;
+  text-anchor: middle;
+}
+
+/* Caption & legend */
+.briefing-map__caption {
+  padding: 0.36rem 0.55rem 0.42rem;
+  background: rgba(255, 250, 236, 0.45);
+  border-top: 1px solid rgba(74, 58, 39, 0.45);
+  color: #2e2317;
+}
+
+.briefing-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 700 0.74em/1.3 'Courier New', Courier, ui-monospace, monospace;
+}
+
+.briefing-map__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.briefing-map__swatch {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: 0.95em;
+  height: 0.65em;
+  border-radius: 1px;
+}
+
+.briefing-map__swatch--runway {
+  background: #c7ba8b;
+  border: 1.5px solid #3c2f20;
+}
+
+.briefing-map__swatch--apron {
+  background: #4f8249;
+  border: 1.5px solid #264823;
+}
+
+.briefing-map__swatch--patrol {
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  background: rgba(168, 44, 34, 0.16);
+  border: 2px dashed #9e2a22;
+}
+
+.briefing-map__swatch--intercept {
+  background: repeating-linear-gradient(90deg, #9e2a22 0 4px, transparent 4px 7px);
+  height: 0.22em;
+}
+
+.briefing-map__swatch--defence {
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  background: rgba(29, 60, 92, 0.12);
+  border: 2px dashed #1d3c5c;
+}
+
+.briefing-map__schematic-note {
+  margin: 0.24rem 0 0;
+  font: italic 0.78em/1.3 Georgia, 'Times New Roman', serif;
+  color: #5a4328;
+}
