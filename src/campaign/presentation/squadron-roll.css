@@ -289,6 +289,10 @@
   grid-column: 1 / -1;
 }
 
+.squadron-roll__row[data-field="posted-row"] {
+  grid-column: span 2;
+}
+
 .squadron-roll__label {
   font: 700 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
   letter-spacing: 0.065em;
@@ -303,6 +307,24 @@
   font-variant-numeric: tabular-nums;
   color: #1e160f;
   overflow-wrap: anywhere;
+}
+
+.squadron-roll__value[data-state="unknown"] {
+  font-weight: 400;
+  font-style: italic;
+  color: #5d4a35;
+}
+
+.squadron-roll__value[data-state="uninjured"] {
+  color: #23472e;
+}
+
+.squadron-roll__value[data-state="injured"] {
+  color: #74460f;
+}
+
+.squadron-roll__value[data-state="critical"] {
+  color: #74251d;
 }
 
 .squadron-roll__medals-value {

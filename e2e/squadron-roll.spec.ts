@@ -1,8 +1,17 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { build } from 'vite'
 import type { SquadronRollPilot } from '../src/campaign/presentation/squadron-roll'
+
+test.use({
+  hasTouch: true,
+  viewport: { width: 390, height: 844 },
+  launchOptions: { executablePath: process.env.CHROMIUM_PATH, args: ['--disable-webgl'] },
+})
+
+const SHOT_DIR = 'docs/screenshots/ds14'
+mkdirSync(SHOT_DIR, { recursive: true })
 
 declare global {
   interface Window {
@@ -146,6 +155,89 @@ const CAPTURED_TWO = pilot({
   medals: [],
 })
 
+const INJURED_PLAYER = pilot({
+  id: 'p1',
+  name: 'Arthur William Bigglesworth',
+  role: 'player',
+  posted: '1918-04-01',
+  health: 0.6,
+  victories: 4,
+  sorties: 9,
+  medals: ['Military Cross'],
+})
+
+const WOUNDED_VETERAN = pilot({
+  id: 'p2',
+  name: 'Arthur William Bigglesworth',
+  rank: 'Lieutenant',
+  origin: 'Edinburgh, Scotland',
+  posted: '1918-03-15',
+  health: 0.4,
+  victories: 7,
+  sorties: 16,
+  medals: ['Distinguished Flying Cross'],
+})
+
+const FRESH_REPLACEMENT = pilot({
+  id: 'p5',
+  name: 'Edward George Pearce',
+  rank: 'Second Lieutenant',
+  origin: 'Melbourne, Australia',
+  posted: '1918-04-05',
+  victories: 0,
+  sorties: 0,
+  medals: [],
+})
+
+const ZERO_HEALTH = pilot({
+  id: 'p6',
+  name: 'Zero Health Pilot',
+  posted: '1918-04-02',
+  health: 0,
+  victories: 1,
+  sorties: 2,
+  medals: [],
+})
+
+const MISSING_HEALTH_AND_DATE = pilot({
+  id: 'p7',
+  name: 'Legacy Record',
+})
+
+const HEALTHY_WINGMAN = pilot({
+  id: 'p8',
+  name: 'Fit Wingman',
+  posted: '1918-04-01',
+  health: 1,
+  victories: 0,
+  sorties: 1,
+  medals: [],
+})
+
+const KILLED_WITH_HEALTH = pilot({
+  id: 'k1',
+  name: 'Arthur William Bigglesworth',
+  status: 'killed',
+  posted: '1918-03-20',
+  health: 1,
+  victories: 9,
+  sorties: 20,
+  medals: ['Distinguished Flying Cross', 'Military Medal'],
+})
+
+const CAPTURED_WITH_HEALTH = pilot({
+  id: 'c1',
+  name: 'Hugh Fraser Campbell',
+  rank: 'Captain',
+  origin: 'Glasgow, Scotland',
+  status: 'captured',
+  posted: '1918-04-03',
+  health: 0.8,
+  victories: 2,
+  sorties: 6,
+  medals: ['Croix de Guerre'],
+})
+
 let bundleScript = ''
 
 test.beforeAll(async () => {
@@ -202,6 +294,29 @@ async function groupIds(roll: Locator, group: string): Promise<string[]> {
   return roll.locator(`[data-group="${group}"] .squadron-roll__record`).evaluateAll(elements =>
     elements.map(element => element.getAttribute('data-pilot-id') ?? ''),
   )
+}
+
+async function expectNoHorizontalOverflow(page: Page): Promise<void> {
+  const metrics = await page.evaluate(() => {
+    const root = document.documentElement
+    const roll = document.querySelector<HTMLElement>('.squadron-roll')
+    if (!roll) throw new Error('Squadron roll is missing')
+    const rect = roll.getBoundingClientRect()
+    return {
+      viewportWidth: root.clientWidth,
+      documentScrollWidth: root.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      rollScrollWidth: roll.scrollWidth,
+      rollClientWidth: roll.clientWidth,
+      left: rect.left,
+      right: rect.right,
+    }
+  })
+  expect(metrics.documentScrollWidth).toBeLessThanOrEqual(metrics.viewportWidth)
+  expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.viewportWidth)
+  expect(metrics.rollScrollWidth).toBeLessThanOrEqual(metrics.rollClientWidth)
+  expect(metrics.left).toBeGreaterThanOrEqual(-1)
+  expect(metrics.right).toBeLessThanOrEqual(metrics.viewportWidth + 1)
 }
 
 test('active player is first by ID, wingmen keep input order, and only the matching ID is labelled current', async ({ page }) => {
@@ -328,6 +443,176 @@ test('rendering does not mutate a deeply frozen input array and preserves source
   expect(result.order).toEqual(['p1', 'p3', 'k1', 'c1'])
 })
 
+test('saved health and posting dates show for serving pilots while archived statuses stay authoritative', async ({ page }) => {
+  const roster = [
+    KILLED_WITH_HEALTH,
+    CAPTURED_WITH_HEALTH,
+    INJURED_PLAYER,
+    WOUNDED_VETERAN,
+    FRESH_REPLACEMENT,
+    ZERO_HEALTH,
+    MISSING_HEALTH_AND_DATE,
+    HEALTHY_WINGMAN,
+  ]
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const roll = await openRoll(page, roster, INJURED_PLAYER.id)
+
+  expect(await groupIds(roll, 'serving')).toEqual(['p1', 'p2', 'p5', 'p6', 'p7', 'p8'])
+  expect(await groupIds(roll, 'killed')).toEqual(['k1'])
+  expect(await groupIds(roll, 'captured')).toEqual(['c1'])
+  await expect(roll.locator('[data-field="current"]')).toHaveCount(1)
+  await expect(record(roll, 'p1').locator('[data-field="current"]')).toHaveText('Current pilot')
+  await expect(record(roll, 'p2').locator('[data-field="current"]')).toHaveCount(0)
+  await expect(record(roll, 'k1').locator('[data-field="current"]')).toHaveCount(0)
+
+  const player = record(roll, 'p1')
+  await expect(player.locator('[data-field="status"]')).toHaveText('Active')
+  await expect(player.locator('[data-field="health"]')).toHaveText('Injured (60%)')
+  await expect(player.locator('[data-field="health"]')).toHaveAttribute('data-state', 'injured')
+  await expect(player.locator('[data-field="posted"]')).toHaveText('1 April 1918')
+
+  const veteran = record(roll, 'p2')
+  await expect(veteran.getByRole('heading', { level: 4 })).toHaveText(INJURED_PLAYER.name)
+  await expect(veteran.locator('[data-field="health"]')).toHaveText('Injured (40%)')
+  await expect(veteran.locator('[data-field="health"]')).toHaveAttribute('data-state', 'critical')
+  await expect(veteran.locator('[data-field="posted"]')).toHaveText('15 March 1918')
+  await expect(veteran.locator('[data-field="victories"]')).toHaveText('7')
+  await expect(veteran.locator('[data-field="sorties"]')).toHaveText('16')
+  await expect(veteran.locator('[data-field="medals"] li')).toHaveText(['Distinguished Flying Cross'])
+
+  // A fresh replacement has no health yet: unknown stays unknown, not 100%.
+  const replacement = record(roll, 'p5')
+  await expect(replacement.locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(replacement.locator('[data-field="health"]')).toHaveAttribute('data-state', 'unknown')
+  await expect(replacement.locator('[data-field="posted"]')).toHaveText('5 April 1918')
+  await expect(replacement.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(replacement.locator('[data-field="sorties"]')).toHaveText('0')
+  await expect(replacement.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+  await expect(replacement.locator('[data-field="medals"] li')).toHaveCount(0)
+
+  // Zero health is explicit injury for a serving pilot, never inferred death.
+  const zero = record(roll, 'p6')
+  await expect(zero.locator('[data-field="status"]')).toHaveText('Active')
+  await expect(zero.locator('[data-field="health"]')).toHaveText('Injured (0%)')
+  await expect(zero.locator('[data-field="health"]')).toHaveAttribute('data-state', 'critical')
+  await expect(zero.locator('[data-field="posted"]')).toHaveText('2 April 1918')
+  await expect(zero).not.toContainText('Killed in action')
+  await expect(zero).not.toContainText('Captured')
+
+  // Legacy pilots without health or posted date show unambiguous missing text.
+  const missing = record(roll, 'p7')
+  await expect(missing.locator('[data-field="status"]')).toHaveText('Active')
+  await expect(missing.locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(missing.locator('[data-field="health"]')).toHaveAttribute('data-state', 'unknown')
+  await expect(missing.locator('[data-field="posted"]')).toHaveText('Unknown date')
+  await expect(missing).not.toContainText('100%')
+
+  const healthy = record(roll, 'p8')
+  await expect(healthy.locator('[data-field="health"]')).toHaveText('Uninjured (100%)')
+  await expect(healthy.locator('[data-field="health"]')).toHaveAttribute('data-state', 'uninjured')
+  await expect(healthy.locator('[data-field="posted"]')).toHaveText('1 April 1918')
+
+  // Archived status stays authoritative even when health is recorded as full or partial.
+  const killed = record(roll, 'k1')
+  await expect(killed).toHaveAttribute('data-status', 'killed')
+  await expect(killed.locator('[data-field="status"]')).toHaveText('Killed in action')
+  await expect(killed.locator('[data-field="posted"]')).toHaveText('20 March 1918')
+  await expect(killed.locator('[data-field="health"]')).toHaveCount(0)
+  await expect(killed.locator('[data-field="medals"] li')).toHaveText([
+    'Distinguished Flying Cross',
+    'Military Medal',
+  ])
+  await expect(killed).not.toContainText('Uninjured')
+  await expect(killed).not.toContainText('Injured')
+
+  const captured = record(roll, 'c1')
+  await expect(captured).toHaveAttribute('data-status', 'captured')
+  await expect(captured.locator('[data-field="status"]')).toHaveText('Captured')
+  await expect(captured.locator('[data-field="posted"]')).toHaveText('3 April 1918')
+  await expect(captured.locator('[data-field="health"]')).toHaveCount(0)
+  await expect(captured.locator('[data-field="medals"] li')).toHaveText(['Croix de Guerre'])
+  await expect(captured).not.toContainText('Uninjured')
+  await expect(captured).not.toContainText('Injured')
+
+  await expectReadOnly(roll)
+  await expectNoHorizontalOverflow(page)
+  await page.screenshot({ path: `${SHOT_DIR}/01-health-1280x720.png`, fullPage: true })
+
+  for (const viewport of [
+    { width: 390, height: 844, shot: '02-health-390x844.png' },
+    { width: 844, height: 390, shot: '03-health-844x390.png' },
+  ]) {
+    await page.setViewportSize(viewport)
+    const viewportRoll = await openRoll(page, roster, INJURED_PLAYER.id)
+    await expect(viewportRoll.locator('.squadron-roll__record')).toHaveCount(8)
+    await expect(record(viewportRoll, 'p1').locator('[data-field="health"]')).toHaveText('Injured (60%)')
+    await expect(record(viewportRoll, 'p5').locator('[data-field="health"]')).toHaveText('Not recorded')
+    await expect(record(viewportRoll, 'k1').locator('[data-field="status"]')).toHaveText('Killed in action')
+    await expect(record(viewportRoll, 'k1').locator('[data-field="health"]')).toHaveCount(0)
+    await expectReadOnly(viewportRoll)
+    await expectNoHorizontalOverflow(page)
+    await page.screenshot({ path: `${SHOT_DIR}/${viewport.shot}`, fullPage: true })
+  }
+})
+
+test('same-name veterans and a fresh replacement keep distinct careers by ID and medal ownership', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const sameNameReplacement = pilot({
+    id: 'p9',
+    name: 'Arthur William Bigglesworth',
+    posted: '1918-04-06',
+    victories: 0,
+    sorties: 0,
+    medals: [],
+  })
+  const roll = await openRoll(
+    page,
+    [sameNameReplacement, WOUNDED_VETERAN, INJURED_PLAYER],
+    INJURED_PLAYER.id,
+  )
+
+  expect(await groupIds(roll, 'serving')).toEqual(['p1', 'p9', 'p2'])
+  await expect(roll.locator('.squadron-roll__name')).toHaveText([
+    INJURED_PLAYER.name,
+    INJURED_PLAYER.name,
+    INJURED_PLAYER.name,
+  ])
+  await expect(roll.locator('[data-field="current"]')).toHaveCount(1)
+  await expect(record(roll, 'p1').locator('[data-field="current"]')).toHaveText('Current pilot')
+  await expect(record(roll, 'p9').locator('[data-field="current"]')).toHaveCount(0)
+  await expect(record(roll, 'p2').locator('[data-field="current"]')).toHaveCount(0)
+
+  const veteranPlayer = record(roll, 'p1')
+  await expect(veteranPlayer.locator('[data-field="posted"]')).toHaveText('1 April 1918')
+  await expect(veteranPlayer.locator('[data-field="health"]')).toHaveText('Injured (60%)')
+  await expect(veteranPlayer.locator('[data-field="victories"]')).toHaveText('4')
+  await expect(veteranPlayer.locator('[data-field="sorties"]')).toHaveText('9')
+  await expect(veteranPlayer.locator('[data-field="medals"] li')).toHaveText(['Military Cross'])
+  await expect(veteranPlayer).not.toContainText('Distinguished Flying Cross')
+
+  const veteranWingman = record(roll, 'p2')
+  await expect(veteranWingman.locator('[data-field="posted"]')).toHaveText('15 March 1918')
+  await expect(veteranWingman.locator('[data-field="health"]')).toHaveText('Injured (40%)')
+  await expect(veteranWingman.locator('[data-field="victories"]')).toHaveText('7')
+  await expect(veteranWingman.locator('[data-field="sorties"]')).toHaveText('16')
+  await expect(veteranWingman.locator('[data-field="medals"] li')).toHaveText(['Distinguished Flying Cross'])
+  await expect(veteranWingman).not.toContainText('Military Cross')
+
+  const replacement = record(roll, 'p9')
+  await expect(replacement.locator('[data-field="posted"]')).toHaveText('6 April 1918')
+  await expect(replacement.locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(replacement.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(replacement.locator('[data-field="sorties"]')).toHaveText('0')
+  await expect(replacement.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+  await expect(replacement.locator('[data-field="medals"] li')).toHaveCount(0)
+  await expect(replacement).not.toContainText('Military Cross')
+  await expect(replacement).not.toContainText('Distinguished Flying Cross')
+  await expect(replacement).not.toContainText('Injured')
+  await expect(replacement).not.toContainText('Uninjured')
+  await expectReadOnly(roll)
+})
+
 const LONG_PLAYER = pilot({
   ...PLAYER,
   id: 'p-long',
@@ -445,6 +730,8 @@ test('a large mixed roster keeps every pilot, order, headers and no horizontal o
       victories: index % 5,
       sorties: index + 1,
       medals: index % 4 === 0 ? ['Military Cross'] : [],
+      posted: index % 2 === 0 ? '1918-04-01' : '1918-04-08',
+      health: [1, 0.6, 0.25, undefined][index % 4],
     }),
   )
   const killed: SquadronRollPilot[] = Array.from({ length: 10 }, (_, index) =>
@@ -452,6 +739,8 @@ test('a large mixed roster keeps every pilot, order, headers and no horizontal o
       id: `k${String(index + 1).padStart(2, '0')}`,
       name: `Fallen Aviator ${index + 1}`,
       status: 'killed',
+      posted: '1918-03-20',
+      health: 0,
       victories: index,
       sorties: index + 2,
       medals: index % 3 === 0 ? ['Distinguished Flying Cross'] : [],
@@ -462,6 +751,8 @@ test('a large mixed roster keeps every pilot, order, headers and no horizontal o
       id: `c${String(index + 1).padStart(2, '0')}`,
       name: `Captured Aviator ${index + 1}`,
       status: 'captured',
+      posted: '1918-04-03',
+      health: 0.7,
       victories: index + 1,
       sorties: index + 3,
       medals: [],
@@ -476,6 +767,17 @@ test('a large mixed roster keeps every pilot, order, headers and no horizontal o
   await expect(roll.locator('[data-field="killed-count"]')).toHaveText('10 pilots')
   await expect(roll.locator('[data-field="captured-count"]')).toHaveText('8 pilots')
   await expect(roll.locator('[data-field="current"]')).toHaveCount(1)
+  await expect(roll.locator('[data-field="posted"]')).toHaveCount(36)
+  await expect(roll.locator('[data-field="health"]')).toHaveCount(18)
+  await expect(record(roll, 'w01').locator('[data-field="health"]')).toHaveText('Uninjured (100%)')
+  await expect(record(roll, 'w01').locator('[data-field="posted"]')).toHaveText('1 April 1918')
+  await expect(record(roll, 'w02').locator('[data-field="health"]')).toHaveText('Injured (60%)')
+  await expect(record(roll, 'w03').locator('[data-field="health"]')).toHaveText('Injured (25%)')
+  await expect(record(roll, 'w04').locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(record(roll, 'p1').locator('[data-field="posted"]')).toHaveText('Unknown date')
+  await expect(record(roll, 'p1').locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(record(roll, 'k01').locator('[data-field="health"]')).toHaveCount(0)
+  await expect(record(roll, 'c01').locator('[data-field="health"]')).toHaveCount(0)
   await expectReadOnly(roll)
 
   expect(await groupIds(roll, 'serving')).toEqual([
@@ -540,4 +842,251 @@ test('supplied strings render as literal text, never as markup or controls', asy
   expect(text).toContain(hostile.origin)
   expect(text).toContain('<button type="button">Misclick</button>')
   expect(await page.evaluate(() => window.__squadronRollXss)).toBeUndefined()
+})
+
+interface AppPilot {
+  id: string
+  name: string
+  role: 'player' | 'wingman'
+  status: 'active' | 'killed' | 'captured'
+  age: number
+  rank: string
+  victories: number
+  sorties: number
+  medals: string[]
+  health?: number
+  posted: string
+  origin: string
+  portrait: string
+}
+
+interface AppCampaign {
+  version: 1
+  chapter: 1918
+  id: string
+  revision: 1
+  parentRevision: null
+  seed: number
+  date: string
+  squadron: { name: string; faction: 'allied'; playerId: string; reputation: number }
+  pilots: AppPilot[]
+  aircraft: { id: string; model: 'camel'; status: 'serviceable'; sorties: number }[]
+  history: []
+  battlefield: { sector: string; control: number; home: string; operational: boolean }
+}
+
+const APP_PORTRAITS = ['alder', 'birch', 'cedar', 'elm', 'oak'] as const
+
+function appPilot(number: number, overrides: Partial<AppPilot> = {}): AppPilot {
+  return {
+    id: `P${number}`,
+    name: `Pilot ${number}`,
+    role: 'wingman',
+    status: 'active',
+    age: 21,
+    rank: 'Second Lieutenant',
+    victories: 0,
+    sorties: 0,
+    medals: [],
+    posted: '1918-04-01',
+    origin: 'England',
+    portrait: APP_PORTRAITS[(number - 1) % APP_PORTRAITS.length]!,
+    ...overrides,
+  }
+}
+
+function appCampaign(): AppCampaign {
+  return {
+    version: 1,
+    chapter: 1918,
+    id: 'ds14-save-slot',
+    revision: 1,
+    parentRevision: null,
+    seed: 12345,
+    date: '1918-04-01',
+    squadron: { name: 'No. 43 Squadron', faction: 'allied', playerId: 'P1', reputation: 0 },
+    pilots: [
+      appPilot(1, {
+        name: 'Arthur William Bigglesworth',
+        role: 'player',
+        posted: '1918-04-01',
+        health: 0.6,
+        victories: 4,
+        sorties: 9,
+        medals: ['Military Cross'],
+      }),
+      appPilot(2, {
+        name: 'Arthur William Bigglesworth',
+        origin: 'Scotland',
+        posted: '1918-03-15',
+        victories: 5,
+        sorties: 11,
+        medals: ['Distinguished Flying Cross'],
+      }),
+      appPilot(3, {
+        name: 'Edward George Pearce',
+        origin: 'Australia',
+        posted: '1918-04-04',
+      }),
+      appPilot(4, {
+        name: 'James Albert Stewart',
+        origin: 'Canada',
+        status: 'killed',
+        posted: '1918-03-20',
+        health: 0,
+        victories: 7,
+        sorties: 14,
+        medals: ['Distinguished Flying Cross'],
+      }),
+      appPilot(5, {
+        name: 'Hugh Fraser Campbell',
+        origin: 'Scotland',
+        status: 'captured',
+        posted: '1918-04-02',
+        health: 0.8,
+        victories: 2,
+        sorties: 6,
+        medals: ['Croix de Guerre'],
+      }),
+    ],
+    aircraft: ['B7214', 'B7218', 'B7225', 'B7231'].map(id => ({
+      id,
+      model: 'camel' as const,
+      status: 'serviceable' as const,
+      sorties: 0,
+    })),
+    history: [],
+    battlefield: { sector: 'Picardy', control: 50, home: 'Vert Galant', operational: true },
+  }
+}
+
+async function seedSave(page: Page, record: AppCampaign): Promise<void> {
+  await page.evaluate(async entry => {
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('sopwith-camel.campaigns', 1)
+      open.onupgradeneeded = () => open.result.createObjectStore('slots', { keyPath: 'id' })
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const db = open.result
+        const tx = db.transaction('slots', 'readwrite')
+        tx.objectStore('slots').put(entry)
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onerror = () => { db.close(); reject(tx.error) }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+      }
+    })
+  }, record)
+}
+
+async function readSave(page: Page): Promise<AppCampaign[]> {
+  return page.evaluate(() => new Promise<AppCampaign[]>((resolve, reject) => {
+    const open = indexedDB.open('sopwith-camel.campaigns', 1)
+    open.onerror = () => reject(open.error)
+    open.onupgradeneeded = () => open.result.createObjectStore('slots', { keyPath: 'id' })
+    open.onsuccess = () => {
+      const db = open.result
+      const request = db.transaction('slots', 'readonly').objectStore('slots').getAll()
+      request.onsuccess = () => { db.close(); resolve(request.result as AppCampaign[]) }
+      request.onerror = () => { db.close(); reject(request.error) }
+    }
+  }))
+}
+
+async function openAppCampaign(page: Page, record: AppCampaign): Promise<void> {
+  await page.goto('/')
+  await seedSave(page, record)
+  await page.reload()
+  await page.locator('[data-menu-id=campaign]').click()
+  await page.getByRole('button', { name: 'Continue Campaign', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+}
+
+async function installXboxPad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [{
+      id: 'Xbox', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, i) => ({
+        pressed: sessionStorage.pad === String(i), value: Number(sessionStorage.pad === String(i)),
+      })),
+    }] })
+  })
+}
+
+async function pressPad(page: Page, button: number): Promise<void> {
+  await page.evaluate(async index => {
+    for (const n of [index, -1]) {
+      sessionStorage.pad = String(n)
+      await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    }
+  }, button)
+}
+
+test('headquarters roll shows saved health and dates, navigates by touch and keyboard, and leaves IndexedDB unchanged', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const seeded = appCampaign()
+  await openAppCampaign(page, seeded)
+
+  const rollButton = page.getByRole('button', { name: 'Squadron roll', exact: true })
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
+
+  await rollButton.tap()
+  const roll = page.locator('.squadron-roll')
+  await expect(roll).toBeVisible()
+  await expect(roll.locator('.squadron-roll__record')).toHaveCount(5)
+
+  const p1 = record(roll, 'P1')
+  await expect(p1.locator('[data-field="current"]')).toHaveText('Current pilot')
+  await expect(p1.locator('[data-field="health"]')).toHaveText('Injured (60%)')
+  await expect(p1.locator('[data-field="posted"]')).toHaveText('1 April 1918')
+  const p2 = record(roll, 'P2')
+  await expect(p2.locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(p2.locator('[data-field="posted"]')).toHaveText('15 March 1918')
+  await expect(p2.locator('[data-field="current"]')).toHaveCount(0)
+  await expect(record(roll, 'P3').locator('[data-field="health"]')).toHaveText('Not recorded')
+  await expect(record(roll, 'P3').locator('[data-field="posted"]')).toHaveText('4 April 1918')
+  const p4 = record(roll, 'P4')
+  await expect(p4.locator('[data-field="status"]')).toHaveText('Killed in action')
+  await expect(p4.locator('[data-field="health"]')).toHaveCount(0)
+  const p5 = record(roll, 'P5')
+  await expect(p5.locator('[data-field="status"]')).toHaveText('Captured')
+  await expect(p5.locator('[data-field="health"]')).toHaveCount(0)
+  await expect(p5).not.toContainText('Injured')
+  await expectReadOnly(roll)
+  expect(await readSave(page)).toEqual([seeded])
+
+  await page.getByRole('button', { name: 'Back', exact: true }).tap()
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
+
+  await rollButton.press('Enter')
+  await expect(roll).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
+})
+
+test('mocked Xbox controller opens the roll with A and returns focus with B without changing the save', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await installXboxPad(page)
+  const seeded = appCampaign()
+  await openAppCampaign(page, seeded)
+
+  const rollButton = page.getByRole('button', { name: 'Squadron roll', exact: true })
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
+
+  await pressPad(page, 0)
+  const roll = page.locator('.squadron-roll')
+  await expect(roll).toBeVisible()
+  await expect(record(roll, 'P1').locator('[data-field="health"]')).toHaveText('Injured (60%)')
+  await expect(record(roll, 'P4').locator('[data-field="status"]')).toHaveText('Killed in action')
+  expect(await readSave(page)).toEqual([seeded])
+
+  await pressPad(page, 1)
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
 })
