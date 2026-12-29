@@ -125,6 +125,109 @@
   color: #211911;
 }
 
+.squadron-news__operations {
+  min-width: 0;
+  margin: 0 0 0.65rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(60, 48, 34, 0.42);
+}
+
+.squadron-news__operations-title {
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.12rem;
+  border-bottom: 1px solid #3c3022;
+  font: 700 1em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.squadron-news__operations-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.55rem 0.9rem;
+  align-items: start;
+  min-width: 0;
+}
+
+.squadron-news__operation {
+  min-width: 0;
+  padding: 0.42rem 0.55rem 0.48rem;
+  border: 1px solid rgba(60, 48, 34, 0.55);
+  border-left: 4px solid #6b5b45;
+  background: rgba(255, 250, 236, 0.24);
+}
+
+.squadron-news__operation[data-objective="completed"] {
+  border-left-color: #3b4a24;
+}
+
+.squadron-news__operation[data-objective="failed"] {
+  border-left-color: #7e241b;
+}
+
+.squadron-news__operation[data-objective="withdrawn"] {
+  border-left-color: #7a5a16;
+}
+
+.squadron-news__operation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 0.55rem;
+  margin-bottom: 0.2rem;
+  padding-bottom: 0.16rem;
+  border-bottom: 1px dotted rgba(60, 48, 34, 0.45);
+}
+
+.squadron-news__operation-title {
+  margin: 0;
+  font: 700 1em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.035em;
+  color: #211911;
+  overflow-wrap: anywhere;
+}
+
+.squadron-news__outcome {
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding: 0.12em 0.42em;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.35);
+  font: 700 0.72em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  color: #5d4a35;
+}
+
+.squadron-news__outcome[data-state="completed"] {
+  color: #23472e;
+}
+
+.squadron-news__outcome[data-state="failed"] {
+  color: #7e241b;
+}
+
+.squadron-news__outcome[data-state="withdrawn"] {
+  color: #6d4514;
+}
+
+.squadron-news__outcome[data-state="unknown"],
+.squadron-news__outcome[data-state="contradictory"] {
+  font-style: italic;
+  color: #5d4a35;
+}
+
+.squadron-news__operation-account {
+  margin: 0;
+  font: 400 0.9em/1.4 Georgia, 'Times New Roman', serif;
+  color: #261d15;
+  overflow-wrap: anywhere;
+}
+
 .squadron-news__items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
@@ -196,7 +299,8 @@
 }
 
 @media (max-width: 44rem) {
-  .squadron-news__items {
+  .squadron-news__items,
+  .squadron-news__operations-list {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.55rem;
   }

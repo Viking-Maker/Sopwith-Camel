@@ -280,3 +280,196 @@ test('output is deterministic, accepts frozen input and owns independent copies'
   expect(first.items[0]!.entries.map(entry => entry.id)).toEqual(['o1', 'o2'])
   expect(first.items.length).toBe(3)
 })
+
+test('two crew rows sharing a missionId form one recorded operation with personal credits intact', () => {
+  const frozen = deepFreeze(input([
+    row('m1-a', {
+      pilotId: 'p1', aircraftId: 'B3889', fate: 'returned', condition: 'serviceable', victories: 1,
+      missionId: 'm1', mission: 'patrol', objective: 'completed',
+    }),
+    row('m1-b', {
+      pilotId: 'p3', aircraftId: 'B6289', fate: 'killed', condition: 'lost', victories: 0,
+      missionId: 'm1', mission: 'patrol', objective: 'completed',
+    }),
+  ]))
+  const before = JSON.stringify(frozen)
+  const issue = buildSquadronNews(frozen)
+
+  expect(JSON.stringify(frozen)).toBe(before)
+  expect(issue.operations).toHaveLength(1)
+  const operation = issue.operations![0]!
+  expect(operation).toMatchObject({
+    missionId: 'm1',
+    mission: 'patrol',
+    objective: 'completed',
+    title: 'Combat Patrol',
+    outcomeLabel: 'Completed',
+    recordState: 'recorded',
+    aircraftLost: 1,
+    killed: 1,
+    captured: 0,
+    returned: 1,
+    victories: 1,
+  })
+  expect(operation.crew.map(entry => entry.id)).toEqual(['m1-a', 'm1-b'])
+  expect(operation.account).toBe(
+    'Arthur William Bigglesworth and Hugh Fraser Campbell flew a Combat Patrol. ' +
+    'The objective was completed. One aircraft was lost. ' +
+    'One pilot was killed; no pilots were captured.',
+  )
+  expect(issue.totals).toEqual({
+    pilotsLostOrCaptured: 1,
+    killed: 1,
+    captured: 0,
+    aircraftLost: 1,
+    victories: 1,
+    returned: 1,
+  })
+  expect(issue.items.map(item => item.kind)).toEqual(['losses', 'victories', 'returns'])
+  expect(issue.items[0]!.entries.map(entry => entry.id)).toEqual(['m1-b'])
+  expect(issue.items[1]!.entries.map(entry => entry.id)).toEqual(['m1-a'])
+  expect(issue.items[2]!.entries.map(entry => entry.id)).toEqual(['m1-a'])
+})
+
+test('distinct missions stay separate in first-seen order after date filtering and row deduplication', () => {
+  const issue = buildSquadronNews(input([
+    row('a1', {
+      pilotId: 'p1', fate: 'returned', condition: 'serviceable', victories: 3,
+      missionId: 'm1', mission: 'patrol', objective: 'completed',
+    }),
+    row('a1', {
+      pilotId: 'p2', fate: 'captured', condition: 'lost', victories: 99,
+      missionId: 'm-dup', mission: 'defence', objective: 'withdrawn',
+    }),
+    row('old', {
+      date: '1918-04-02', missionId: 'm-old', mission: 'intercept', objective: 'failed',
+    }),
+    row('a2', {
+      pilotId: 'p1', missionId: 'm2', mission: 'intercept', objective: 'failed',
+    }),
+    row('a3', {
+      pilotId: 'p3', missionId: 'm3', mission: 'defence', objective: 'withdrawn',
+    }),
+    row('a4', {
+      pilotId: 'p4', missionId: 'm2', mission: 'intercept', objective: 'failed',
+    }),
+  ]))
+
+  expect(issue.operations!.map(operation => [
+    operation.missionId,
+    operation.title,
+    operation.outcomeLabel,
+    operation.crew.length,
+  ])).toEqual([
+    ['m1', 'Combat Patrol', 'Completed', 1],
+    ['m2', 'Interception', 'Failed', 2],
+    ['m3', 'Airfield Defence', 'Withdrawn', 1],
+  ])
+  expect(issue.operations!.some(operation => operation.missionId === 'm-dup')).toBe(false)
+  expect(issue.operations!.some(operation => operation.missionId === 'm-old')).toBe(false)
+  expect(issue.totals.victories).toBe(3)
+  expect(issue.operations![0]!.account).toContain('The objective was completed.')
+  expect(issue.operations![1]!.account).toContain('The objective failed.')
+  expect(issue.operations![2]!.account).toContain('The objective was withdrawn.')
+})
+
+test('withdrawal with a kill keeps the personal credit without claiming mission success', () => {
+  const issue = buildSquadronNews(input([
+    row('w1', {
+      pilotId: 'p1', fate: 'returned', condition: 'serviceable', victories: 1,
+      missionId: 'm-w', mission: 'intercept', objective: 'withdrawn',
+    }),
+  ]))
+  const operation = issue.operations![0]!
+
+  expect(operation.objective).toBe('withdrawn')
+  expect(operation.outcomeLabel).toBe('Withdrawn')
+  expect(operation.victories).toBe(1)
+  expect(operation.account).toBe(
+    'Arthur William Bigglesworth flew an Interception. The objective was withdrawn. ' +
+    'No aircraft were lost. No pilots were killed or captured.',
+  )
+  expect(operation.account).not.toMatch(/victory|victories|completed|failed/i)
+  expect(issue.items.map(item => item.kind)).toEqual(['victories', 'returns'])
+  expect(issue.items[0]!.entries[0]).toMatchObject({ id: 'w1', victories: 1 })
+  expect(issue.items[1]!.entries[0]).toMatchObject({ id: 'w1', fate: 'returned' })
+})
+
+test('missing or contradictory mission data stays neutral and missionless rows keep the legacy shape', () => {
+  const issue = buildSquadronNews(input([
+    row('u1', {
+      pilotId: 'ghost', missionId: 'm-unknown', mission: 'patrol', objective: 'completed',
+    }),
+    row('m-missing-1', { pilotId: 'p1', missionId: 'm-missing' }),
+    row('m-partial-1', { pilotId: 'p2', missionId: 'm-partial', mission: 'defence' }),
+    row('m-conflict-1', {
+      pilotId: 'p1', missionId: 'm-conflict', mission: 'patrol', objective: 'completed',
+    }),
+    row('m-conflict-2', {
+      pilotId: 'p2', missionId: 'm-conflict', mission: 'intercept', objective: 'failed',
+    }),
+    row('legacy', { pilotId: 'p1', mission: 'patrol', objective: 'completed' }),
+  ]))
+
+  expect(issue.operations!.map(operation => operation.missionId)).toEqual([
+    'm-unknown',
+    'm-missing',
+    'm-partial',
+    'm-conflict',
+  ])
+
+  const unknown = issue.operations![0]!
+  expect(unknown.crew[0]!.pilotName).toBe('Unknown pilot')
+  expect(unknown.account).toContain('Unknown pilot flew a Combat Patrol.')
+  expect(unknown.account).toContain('The objective was completed.')
+
+  const missing = issue.operations![1]!
+  expect(missing).toMatchObject({
+    title: 'Operation',
+    outcomeLabel: 'Outcome not recorded',
+    recordState: 'incomplete',
+  })
+  expect(missing.mission).toBeUndefined()
+  expect(missing.objective).toBeUndefined()
+  expect(missing.account).toContain('the mission type was not recorded')
+  expect(missing.account).toContain('The objective outcome was not recorded.')
+  expect(missing.account).not.toMatch(/completed|failed|withdrawn/i)
+
+  const partial = issue.operations![2]!
+  expect(partial).toMatchObject({
+    mission: 'defence',
+    objective: undefined,
+    title: 'Airfield Defence',
+    outcomeLabel: 'Outcome not recorded',
+    recordState: 'incomplete',
+  })
+  expect(partial.account).toContain('The objective outcome was not recorded.')
+  expect(partial.account).not.toMatch(/completed|failed|withdrawn/i)
+
+  const conflict = issue.operations![3]!
+  expect(conflict).toMatchObject({
+    title: 'Operation',
+    outcomeLabel: 'Outcome unclear',
+    recordState: 'contradictory',
+  })
+  expect(conflict.mission).toBeUndefined()
+  expect(conflict.objective).toBeUndefined()
+  expect(conflict.account).toContain('the records disagree on the mission type')
+  expect(conflict.account).toContain('The records disagree on the objective outcome.')
+  expect(conflict.account).not.toMatch(/completed|failed|withdrawn|Combat Patrol|Interception/i)
+
+  expect(issue.items.some(item => item.entries.some(entry => entry.id === 'legacy'))).toBe(true)
+  expect(issue.operations!.some(operation => operation.crew.some(entry => entry.id === 'legacy'))).toBe(false)
+
+  const legacy = buildSquadronNews(input([
+    row('legacy-only', { pilotId: 'p1', fate: 'returned', condition: 'serviceable', victories: 0 }),
+  ]))
+  expect('operations' in legacy).toBe(false)
+  expect(legacy.operations).toBeUndefined()
+
+  const quiet = buildSquadronNews(input([
+    row('other-day', { date: '1918-04-02', missionId: 'm1', mission: 'patrol', objective: 'completed' }),
+  ]))
+  expect(quiet.quiet).toBe(true)
+  expect(quiet.operations).toBeUndefined()
+})
