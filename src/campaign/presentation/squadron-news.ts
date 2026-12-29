@@ -2,6 +2,8 @@ import './squadron-news.css'
 
 export type SquadronNewsFate = 'returned' | 'killed' | 'captured'
 export type SquadronNewsCondition = 'serviceable' | 'damaged' | 'lost'
+export type SquadronNewsMission = 'patrol' | 'intercept' | 'defence'
+export type SquadronNewsObjective = 'completed' | 'failed' | 'withdrawn'
 
 export interface SquadronNewsPilot {
   readonly id: string
@@ -11,6 +13,7 @@ export interface SquadronNewsPilot {
 /**
  * Local read-only structural copy of a Campaign.history row. No campaign or
  * storage modules are imported so this builds independently of Astra16.
+ * Mission fields are optional so v1 history rows keep their legacy fallback.
  */
 export interface SquadronNewsHistoryRow {
   readonly id: string
@@ -20,6 +23,9 @@ export interface SquadronNewsHistoryRow {
   readonly fate: SquadronNewsFate
   readonly condition: SquadronNewsCondition
   readonly victories: number
+  readonly missionId?: string
+  readonly mission?: SquadronNewsMission
+  readonly objective?: SquadronNewsObjective
 }
 
 export interface SquadronNewsInput {
@@ -50,6 +56,28 @@ export interface SquadronNewsItem {
   readonly entries: readonly SquadronNewsEntry[]
 }
 
+export type SquadronNewsRecordState = 'recorded' | 'incomplete' | 'contradictory'
+
+/**
+ * One grouped Astra18 operation, keyed by missionId after date filtering and
+ * row-ID deduplication. Missing or conflicting mission data stays neutral.
+ */
+export interface SquadronNewsOperation {
+  readonly missionId: string
+  readonly mission?: SquadronNewsMission
+  readonly objective?: SquadronNewsObjective
+  readonly title: string
+  readonly outcomeLabel: string
+  readonly recordState: SquadronNewsRecordState
+  readonly account: string
+  readonly crew: readonly SquadronNewsEntry[]
+  readonly aircraftLost: number
+  readonly killed: number
+  readonly captured: number
+  readonly returned: number
+  readonly victories: number
+}
+
 export interface SquadronNewsTotals {
   readonly pilotsLostOrCaptured: number
   readonly killed: number
@@ -67,9 +95,104 @@ export interface SquadronNewsIssue {
   readonly quiet: boolean
   readonly totals: SquadronNewsTotals
   readonly items: readonly SquadronNewsItem[]
+  /** Present only when dated history rows carry a usable missionId. */
+  readonly operations?: readonly SquadronNewsOperation[]
 }
 
 export const UNKNOWN_PILOT = 'Unknown pilot'
+
+const MISSION_TITLES: Record<SquadronNewsMission, string> = {
+  patrol: 'Combat Patrol',
+  intercept: 'Interception',
+  defence: 'Airfield Defence',
+}
+
+const MISSION_ARTICLES: Record<SquadronNewsMission, string> = {
+  patrol: 'a',
+  intercept: 'an',
+  defence: 'an',
+}
+
+const OBJECTIVE_SENTENCES: Record<SquadronNewsObjective, string> = {
+  completed: 'The objective was completed.',
+  failed: 'The objective failed.',
+  withdrawn: 'The objective was withdrawn.',
+}
+
+const OBJECTIVE_LABELS: Record<SquadronNewsObjective, string> = {
+  completed: 'Completed',
+  failed: 'Failed',
+  withdrawn: 'Withdrawn',
+}
+
+const NUMBER_WORDS = [
+  'no',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+] as const
+
+function isMission(value: unknown): value is SquadronNewsMission {
+  return value === 'patrol' || value === 'intercept' || value === 'defence'
+}
+
+function isObjective(value: unknown): value is SquadronNewsObjective {
+  return value === 'completed' || value === 'failed' || value === 'withdrawn'
+}
+
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+function collectRecorded<T>(
+  values: readonly unknown[],
+  isValid: (value: unknown) => value is T,
+): { readonly value?: T; readonly contradictory: boolean } {
+  const recorded = new Set<T>()
+  for (const value of values) {
+    if (isValid(value)) recorded.add(value)
+  }
+  if (recorded.size === 1) return { value: [...recorded][0]!, contradictory: false }
+  return { contradictory: recorded.size > 1 }
+}
+
+function capitalizeFirst(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1)
+}
+
+function countWord(value: number): string {
+  return NUMBER_WORDS[value] ?? String(value)
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length === 1) return names[0]!
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`
+}
+
+function aircraftLossSentence(aircraftLost: number): string {
+  if (aircraftLost === 0) return 'No aircraft were lost.'
+  return `${capitalizeFirst(countWord(aircraftLost))} ${aircraftLost === 1 ? 'aircraft was' : 'aircraft were'} lost.`
+}
+
+function casualtySentence(killed: number, captured: number): string {
+  if (killed === 0 && captured === 0) return 'No pilots were killed or captured.'
+  if (killed > 0 && captured === 0) {
+    return `${capitalizeFirst(countWord(killed))} ${killed === 1 ? 'pilot was' : 'pilots were'} killed; no pilots were captured.`
+  }
+  if (killed === 0 && captured > 0) {
+    return `No pilots were killed; ${countWord(captured)} ${captured === 1 ? 'pilot was' : 'pilots were'} captured.`
+  }
+  return `${capitalizeFirst(countWord(killed))} ${killed === 1 ? 'pilot was' : 'pilots were'} killed and ${countWord(captured)} ${captured === 1 ? 'pilot was' : 'pilots were'} captured.`
+}
 
 const FATE_WORDS: Record<SquadronNewsFate, string> = {
   returned: 'returned',
@@ -95,6 +218,88 @@ function pilotNameFor(directory: ReadonlyMap<string, string>, pilotId: string): 
   return name !== undefined && name.trim() !== '' ? name : UNKNOWN_PILOT
 }
 
+interface MissionGroupRow {
+  readonly entry: SquadronNewsEntry
+  readonly mission: unknown
+  readonly objective: unknown
+}
+
+function buildOperations(
+  groups: ReadonlyMap<string, readonly MissionGroupRow[]>,
+): SquadronNewsOperation[] {
+  const operations: SquadronNewsOperation[] = []
+  for (const [missionId, rows] of groups) {
+    const crew = rows.map(row => row.entry)
+    const missionRecord = collectRecorded(rows.map(row => row.mission), isMission)
+    const objectiveRecord = collectRecorded(rows.map(row => row.objective), isObjective)
+    const mission = missionRecord.value
+    const objective = objectiveRecord.value
+    const title = mission ? MISSION_TITLES[mission] : 'Operation'
+    const outcomeLabel = objective
+      ? OBJECTIVE_LABELS[objective]
+      : objectiveRecord.contradictory ? 'Outcome unclear' : 'Outcome not recorded'
+    const recordState: SquadronNewsRecordState = mission && objective
+      ? 'recorded'
+      : missionRecord.contradictory || objectiveRecord.contradictory
+        ? 'contradictory'
+        : 'incomplete'
+
+    let killed = 0
+    let captured = 0
+    let aircraftLost = 0
+    let returned = 0
+    let victories = 0
+    for (const entry of crew) {
+      if (entry.fate === 'killed') killed += 1
+      else if (entry.fate === 'captured') captured += 1
+      else if (entry.fate === 'returned') returned += 1
+      if (entry.condition === 'lost') aircraftLost += 1
+      victories += entry.victories
+    }
+
+    const names = joinNames(crew.map(entry => entry.pilotName))
+    let missionClause: string
+    if (mission) {
+      missionClause = `${names} flew ${MISSION_ARTICLES[mission]} ${MISSION_TITLES[mission]}.`
+    } else if (missionRecord.contradictory) {
+      missionClause = `${names} took part in an operation; the records disagree on the mission type.`
+    } else {
+      missionClause = `${names} took part in an operation; the mission type was not recorded.`
+    }
+
+    let outcomeClause: string
+    if (objective) {
+      outcomeClause = OBJECTIVE_SENTENCES[objective]
+    } else if (objectiveRecord.contradictory) {
+      outcomeClause = 'The records disagree on the objective outcome.'
+    } else {
+      outcomeClause = 'The objective outcome was not recorded.'
+    }
+
+    operations.push({
+      missionId,
+      mission,
+      objective,
+      title,
+      outcomeLabel,
+      recordState,
+      account: [
+        missionClause,
+        outcomeClause,
+        aircraftLossSentence(aircraftLost),
+        casualtySentence(killed, captured),
+      ].join(' '),
+      crew,
+      aircraftLost,
+      killed,
+      captured,
+      returned,
+      victories,
+    })
+  }
+  return operations
+}
+
 /**
  * Turns recorded campaign history for one selected day into a deterministic,
  * factual newspaper issue. No outcome is inferred and each history ID counts
@@ -108,11 +313,12 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
 
   const seen = new Set<string>()
   const entries: SquadronNewsEntry[] = []
+  const missionGroups = new Map<string, MissionGroupRow[]>()
   for (const row of input.history) {
     if (row.date !== input.day) continue
     if (seen.has(row.id)) continue
     seen.add(row.id)
-    entries.push({
+    const entry: SquadronNewsEntry = {
       id: row.id,
       pilotId: row.pilotId,
       pilotName: pilotNameFor(directory, row.pilotId),
@@ -120,7 +326,14 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
       fate: row.fate,
       condition: row.condition,
       victories: row.victories,
-    })
+    }
+    entries.push(entry)
+    if (isNonBlank(row.missionId)) {
+      const missionId = row.missionId.trim()
+      const group = missionGroups.get(missionId) ?? []
+      group.push({ entry, mission: row.mission, objective: row.objective })
+      missionGroups.set(missionId, group)
+    }
   }
 
   let killed = 0
@@ -193,7 +406,7 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
       ? 'Confirmed victories'
       : 'Pilots return'
 
-  return {
+  const issue: SquadronNewsIssue = {
     day: input.day,
     displayDate: input.displayDate,
     squadronName: input.squadronName,
@@ -202,6 +415,8 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
     totals,
     items,
   }
+  const operations = buildOperations(missionGroups)
+  return operations.length > 0 ? { ...issue, operations } : issue
 }
 
 function entryText(kind: SquadronNewsItemKind, entry: SquadronNewsEntry): string {
@@ -214,6 +429,61 @@ function entryText(kind: SquadronNewsItemKind, entry: SquadronNewsEntry): string
   }
   const fate = FATE_WORDS[entry.fate] ?? entry.fate
   return `${entry.pilotName} — ${fate}; aircraft ${entry.aircraftId} ${condition}.`
+}
+
+function createOperationsSection(issue: SquadronNewsIssue, baseId: string): HTMLElement {
+  const section = document.createElement('section')
+  section.className = 'squadron-news__operations'
+  const titleId = `${baseId}-operations`
+  section.setAttribute('aria-labelledby', titleId)
+
+  const title = document.createElement('h3')
+  title.id = titleId
+  title.className = 'squadron-news__operations-title'
+  title.textContent = 'Operations'
+
+  const list = document.createElement('div')
+  list.className = 'squadron-news__operations-list'
+
+  for (const [index, operation] of (issue.operations ?? []).entries()) {
+    const block = document.createElement('article')
+    block.className = 'squadron-news__operation'
+    block.dataset.missionId = operation.missionId
+    block.dataset.mission = operation.mission ?? 'unknown'
+    block.dataset.objective = operation.objective ?? 'unknown'
+    block.dataset.recordState = operation.recordState
+    const blockTitleId = `${baseId}-operation-${index}`
+    block.setAttribute('aria-labelledby', blockTitleId)
+
+    const head = document.createElement('header')
+    head.className = 'squadron-news__operation-head'
+
+    const operationTitle = document.createElement('h4')
+    operationTitle.id = blockTitleId
+    operationTitle.className = 'squadron-news__operation-title'
+    operationTitle.dataset.field = 'operation-title'
+    operationTitle.textContent = operation.title
+
+    const outcome = document.createElement('span')
+    outcome.className = 'squadron-news__outcome'
+    outcome.dataset.field = 'operation-outcome'
+    outcome.dataset.state = operation.objective
+      ?? (operation.recordState === 'contradictory' ? 'contradictory' : 'unknown')
+    outcome.textContent = operation.outcomeLabel
+
+    head.append(operationTitle, outcome)
+
+    const account = document.createElement('p')
+    account.className = 'squadron-news__operation-account'
+    account.dataset.field = 'operation-account'
+    account.textContent = operation.account
+
+    block.append(head, account)
+    list.append(block)
+  }
+
+  section.append(title, list)
+  return section
 }
 
 let newsSequence = 0
@@ -288,6 +558,11 @@ export function createSquadronNews(issue: SquadronNewsIssue): HTMLElement {
     totals.append(item)
   }
 
+  article.append(masthead, totals)
+  if (issue.operations && issue.operations.length > 0) {
+    article.append(createOperationsSection(issue, baseId))
+  }
+
   const items = document.createElement('div')
   items.className = 'squadron-news__items'
 
@@ -327,6 +602,6 @@ export function createSquadronNews(issue: SquadronNewsIssue): HTMLElement {
     items.append(section)
   }
 
-  article.append(masthead, totals, items)
+  article.append(items)
   return article
 }
