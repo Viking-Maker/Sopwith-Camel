@@ -33,3 +33,23 @@
 @media (any-pointer: coarse) {
   .airfield-drill { --cue-right: calc(96% - 185px) }
 }
+
+/* Campaign flights combine patrol controls with the ground instruments. */
+@media (max-width: 540px) {
+  .airfield-drill.patrol footer { flex-direction: column; gap: 5px }
+  .airfield-drill.patrol #wingStatus { bottom: calc(5vh + 97px) }
+  .airfield-drill.patrol .workshop {
+    bottom: calc(5vh + 133px);
+    width: min(56vw, calc(94vw - 145px));
+    max-height: 51vh;
+  }
+}
+@media (any-pointer: coarse) and (max-height: 450px) {
+  .airfield-drill.patrol #aid {
+    position: absolute;
+    top: calc(50% + 65px);
+    left: 0;
+    width: 58px;
+  }
+  .airfield-drill.patrol .workshop { width: min(50vw, 25rem); bottom: 24% }
+}

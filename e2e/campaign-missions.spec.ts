@@ -44,6 +44,17 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
   await step(1)
   await expect(button('Brake')).toBeVisible()
   await screenshot('runway')
+  for (const [width, height] of [[390, 844], [844, 390], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height })
+    await step(1)
+    await expect(page.locator('#gunCell')).toBeInViewport({ ratio: 1 })
+    await expect(button('Brake')).toBeInViewport({ ratio: 1 })
+    const pause = (await page.locator('#pause').boundingBox())!
+    const throttle = (await button('+ Throttle').boundingBox())!
+    expect(throttle.y).toBeGreaterThanOrEqual(pause.y + pause.height)
+    await screenshot('flight-' + width)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.keyboard.down('e')
   await step(360)
   await page.keyboard.up('e')
