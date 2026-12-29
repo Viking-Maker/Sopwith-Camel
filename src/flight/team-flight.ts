@@ -1,3 +1,4 @@
+import type { CampaignMission } from '../campaign/mission'
 import { Vector3 } from 'three'
 import { STEP_SECONDS } from '../physics/flight'
 import { CombatSession, aircraftIds, type CombatTick, type AircraftView, type Role } from '../simulation/combat-session'
@@ -13,7 +14,7 @@ export class TeamFlight {
   signalUntil = 0
   signal = ''
 
-  constructor(readonly session: CombatSession) {
+  constructor(readonly session: CombatSession, private readonly mission?: CampaignMission) {
     this.planes = this.readFrame()
   }
 
@@ -47,18 +48,24 @@ export class TeamFlight {
     while (this.accumulator + 1e-12 >= STEP_SECONDS) {
       this.accumulator = Math.max(0, this.accumulator - STEP_SECONDS)
       const lost = this.planes.player.damage.destroyed
-      if (!lost) game.updatePower(input, this.planes.player.damage.engineFailed)
+      if (!lost && !this.mission) game.updatePower(input, this.planes.player.damage.engineFailed)
       const events = sim.step(lost
         ? { flight: { throttle: 0, pitch: 0, roll: 0 }, trigger: false }
         : {
           flight: { throttle: game.boosting ? 1 : game.throttle, pitch: input.pitch, roll: input.roll },
-          trigger: !!input.fire, boost: game.boosting, leveling: game.leveling, sectorAid: true,
+          advancePose: this.mission ? () => {
+            game.tick(input, true)
+            return game.state
+          } : undefined,
+          trigger: !!input.fire && (!this.mission || (this.mission.armed && !this.mission.switching)),
+          boost: game.boosting, leveling: game.leveling, sectorAid: !this.mission,
         })
       if (!events) break
       for (const { event } of events.hits) {
         if (event.targetId !== this.observer.id) continue
         this.incoming.copy(event.shooterPosition)
       }
+      this.mission?.afterTick(events)
       consume(events)
       if (events.report || events.losses.some(l => l.aircraftId === aircraftIds.player)) {
         this.accumulator = 0
@@ -66,7 +73,7 @@ export class TeamFlight {
       }
     }
     this.planes = this.readFrame()
-    // Flight supplies instruments, input settings and mode only.
+    // Campaign poses come from Flight.tick. Airborne patrol poses come from Sortie.
     if (this.planes.player.damage.destroyed) game.boosting = false
     game.state = this.observer.state
     game.previous = this.observer.previous

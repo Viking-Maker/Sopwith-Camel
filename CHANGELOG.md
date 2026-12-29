@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Astra18 adds [Mission Orders](docs/CAMPAIGN.md#astra18--mission-orders), three playable operations from Vert Galant, live ground service and persistent squadron outcomes.
+
 - DS09 replaces the Headquarters aircraft text list with a read-only [aircraft readiness board](docs/CAMPAIGN.md#astra16--first-posting) showing condition totals, individual Camel records, a zero-ready notice and paged controller, touch and keyboard navigation without changing saves.
 
 - Astra17 adds [Airfield Drill](docs/AIRFIELD_SERVICE.md) to Free Flight. Land at Vert Galant, stop on the marked apron and service or switch Camels while combat continues.

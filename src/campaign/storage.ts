@@ -1,4 +1,6 @@
-import { currentPilot, resolveSortie, type Campaign, type Outcome, type Pilot, type Aircraft } from './campaign'
+import { AircraftDamage } from '../flight/damage'
+import { orders } from './orders'
+import { resolveMission, type MissionResult, currentPilot, resolveSortie, type Campaign, type Outcome, type Pilot, type Aircraft } from './campaign'
 import { origins, portraits } from './personnel'
 
 const database = 'sopwith-camel.campaigns'
@@ -8,8 +10,11 @@ const count = (n: number) => Number.isSafeInteger(n) && n >= 0
 const date = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && new Date(s).toISOString().startsWith(s)
 const unique = (items: { id: string }[]) => Array.isArray(items) && items.length === new Set(items.map(i => i.id)).size
 
+const fraction = (n?: number) => n === undefined || Number.isFinite(n) && n >= 0 && n <= 1
+
 function validPilot(p: Pilot, i: number) {
-  return p.id === 'P' + (i + 1) && label(p.name) && p.name.length <= 48 &&
+  return fraction(p.health) && !(p.status === 'active' && p.health === 0) &&
+    p.id === 'P' + (i + 1) && label(p.name) && p.name.length <= 48 &&
     label(p.rank) && date(p.posted) && count(p.age) && p.age >= 18 &&
     origins.includes(p.origin) && portraits.includes(p.portrait) &&
     count(p.sorties) && count(p.victories) && Array.isArray(p.medals) && p.medals.every(label) &&
@@ -18,12 +23,23 @@ function validPilot(p: Pilot, i: number) {
 
 const conditions = ['serviceable', 'lost', 'damaged']
 function validAircraft(a: Aircraft) {
-  return label(a.id) && a.model === 'camel' && count(a.sorties) && conditions.includes(a.status)
+  if (a.damage !== undefined) {
+    const model = new AircraftDamage(a.id)
+    model.restoreCondition(a.damage)
+    if (a.status === 'serviceable' && (model.isDestroyed || model.engineFailed || model.isOnFire)) return false
+  }
+  return fraction(a.fuel) && fraction(a.stores) && label(a.id) && a.model === 'camel' && count(a.sorties) && conditions.includes(a.status)
 }
 
 function validHistory(c: Campaign) {
   const pilots = new Set(c.pilots.map(p => p.id))
   const aircraft = new Set(c.aircraft.map(a => a.id))
+  const missions = c.history.filter(h => h.missionId !== undefined)
+  if ((c.version === 2) !== !!missions.length) return false
+  const turns = c.history.length - missions.length + new Set(missions.map(h => h.missionId)).size
+  if (c.revision !== turns + 1 || missions.some(h => !label(h.missionId) || h.health === undefined || !fraction(h.health) ||
+    (h.replacementPilotId !== undefined && !pilots.has(h.replacementPilotId)) ||
+    !Object.keys(orders).includes(h.mission!) || !['completed', 'failed', 'withdrawn'].includes(h.objective!))) return false
   return unique(c.history) && c.history.every(h => label(h.id) && date(h.date) && count(h.victories) &&
     ['returned', 'killed', 'captured'].includes(h.fate) && conditions.includes(h.condition) &&
     pilots.has(h.pilotId) && aircraft.has(h.aircraftId))
@@ -34,8 +50,8 @@ export function isCampaign(raw: unknown): raw is Campaign {
   try {
     const c = raw as Campaign
     const b = c.battlefield
-    if (c.version !== 1 || c.chapter !== 1918 || !label(c.id) || !date(c.date) ||
-        !count(c.seed) || c.seed > 0xffffffff || c.revision !== c.history.length + 1 ||
+    if ((c.version !== 1 && c.version !== 2) || c.chapter !== 1918 || !label(c.id) || !date(c.date) ||
+        !count(c.seed) || c.seed > 0xffffffff || !count(c.revision) ||
         c.parentRevision !== (c.revision === 1 ? null : c.revision - 1)) return false
     if (!label(b.sector) || !label(b.home) || typeof b.operational !== 'boolean' ||
         !count(b.control) || b.control > 100) return false
@@ -102,14 +118,23 @@ export async function saveNew(c: Campaign) {
 }
 
 // Read, check revision, resolve and commit in one serialized transaction across tabs.
-export function saveOutcome(id: string, revision: number, outcome: Outcome) {
+function commitTurn(id: string, revision: number, alreadyFiled: (h: Outcome) => boolean,
+  resolve: (stored: Campaign) => Campaign) {
   return transaction('readwrite', store => store.get(id), (stored, store) => {
     if (!isCampaign(stored)) throw new Error('Cannot read this campaign')
-    if (stored.history.some(h => h.id === outcome.id)) return stored
+    if (stored.history.some(alreadyFiled)) return stored
     if (stored.revision !== revision) throw new Error('Campaign changed. Reload headquarters.')
-    const next = resolveSortie(stored, outcome)
+    const next = resolve(stored)
     if (!isCampaign(next)) throw new Error('Invalid outcome')
     store.put(next)
     return next
   })
+}
+
+export function saveOutcome(id: string, revision: number, outcome: Outcome) {
+  return commitTurn(id, revision, h => h.id === outcome.id, c => resolveSortie(c, outcome))
+}
+
+export function saveMission(id: string, revision: number, result: MissionResult) {
+  return commitTurn(id, revision, h => h.missionId === result.id, c => resolveMission(c, result))
 }

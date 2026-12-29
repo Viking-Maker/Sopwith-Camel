@@ -10,17 +10,41 @@ Use the Xbox D-pad or enabled left stick and A, tap, or use Tab or up/down and E
 
 The scenario opens on 1 April 1918, the day the RAF formed. The posting to No. 43 Squadron at the game's Vert Galant field, four Camel serials and all personnel are fictional scenario details. Every recruit begins as a second lieutenant aged 18–25. The eight [original SVG studies](../src/campaign/portrait.ts) use shared drawing paths and independent portrait IDs. Extend the ID list and study map together and retain existing IDs for saves.
 
-**Continue Campaign** opens a single valid slot or lists several by current pilot, date and short ID. Inspect the squadron roll, aircraft and mission log. The first log is empty. Campaign flying, mission generation and dynamic front movement are future work. Standalone modes remain separate.
+**Continue Campaign** opens a single valid slot or lists several by current pilot, date and short ID. Inspect the squadron roll, aircraft and mission log. The first log is empty. Mission Orders opens the first playable operations. Dynamic front movement remains future work. Standalone modes remain separate.
 
 **Aircraft** opens the read-only readiness board from the saved inventory. It totals serviceable, damaged and lost aircraft, lists each airframe's serial number, model, recorded condition and sortie count, and orders serviceable aircraft first while preserving source order within each condition. Circles, triangles and diamonds accompany the condition text. If no aircraft is serviceable, the board says so plainly. The board records condition only: it does not reserve aircraft, clear them for takeoff or change the saved campaign. Previous and Next page long inventories; Back, Escape and the controller's B button return focus to Aircraft.
 
 ### Save contract
 
-[Storage](../src/campaign/storage.ts) uses IndexedDB database `sopwith-camel.campaigns`, store `slots`, keyed by campaign ID. The device preference reset only touches settings. New postings use add-only writes. Headquarters opens after commit. Storage failures leave the draft available for retry. Unknown versions and malformed slots stay untouched. Clearing browser data can erase local records. No cloud sync, import, backups or migrations yet.
+[Storage](../src/campaign/storage.ts) uses IndexedDB database `sopwith-camel.campaigns`, store `slots`, keyed by campaign ID. The device preference reset only touches settings. New postings use add-only writes. Headquarters opens after commit. Storage failures leave the draft available for retry. Unknown versions and malformed slots stay untouched. Clearing browser data can erase local records. No cloud sync, import or backups yet.
 
-The v1 record stores a revision and parent, recruitment seed, date, Allied squadron, pilot roll, aircraft, sector control, home field state and dated outcomes. A future sortie calls `saveOutcome(campaignId, revision, outcome)` with a stable unique outcome ID. One transaction rejects stale revisions and ignores retries. Each accepted result advances one day for now. Aircraft condition comes from the result independently of pilot fate. Death or capture retains the old record and appends a fresh recruit in the same role with no personal awards, victories or sorties. Only the player role moves the active player ID. No player-facing control can manufacture losses or select a replacement.
+The v1 record stores a revision and parent, recruitment seed, date, Allied squadron, pilot roll, aircraft, sector control, home field state and dated outcomes. The legacy single-sortie API calls `saveOutcome(campaignId, revision, outcome)` with a stable unique outcome ID. One transaction rejects stale revisions and ignores retries. Each accepted result advances one day for now. Aircraft condition comes from the result independently of pilot fate. Death or capture retains the old record and appends a fresh recruit in the same role with no personal awards, victories or sorties. Only the player role moves the active player ID. No player-facing control can manufacture losses or select a replacement.
 
 Run `npm test` for seeded continuity, malformed saves and transaction tests using fake-indexeddb. Build and run `npm run test:e2e -- campaign.spec.ts` for browser storage, simulated controller, touch and keyboard. On physical devices also check the on-screen keyboard, name editing, readability, timing, reload and controller focus.
+
+## Astra18 · Mission Orders
+
+Open **Campaign → New Campaign → Accept posting → Mission Orders**, or continue an existing posting. Pick an operation, read the orders and launch. Headquarters assigns a serviceable Allied Camel with fuel to the current pilot and another to the first active wingman if possible. A single available machine means a solo flight. The player starts on Vert Galant's runway with the wingman already providing top cover.
+
+| Operation | Objective |
+| --- | --- |
+| Combat Patrol | Pass within 300 m of the patrol point 850 m north of the field and clear both Dr.Is. |
+| Interception | Destroy the lead Dr.I within three minutes of takeoff. Landing for service does not stop the clock. |
+| Airfield Defence | Keep within 1 km of the field for 90 airborne seconds or eliminate both attackers. Crossing the perimeter fails the objective. |
+
+These distances, timers and the northern capture line are provisional scenario rules. Use RB / E / + Throttle and pull back at 47 mph. Follow bearing and range in the supply strip. Tap X to cycle contacts or hold X for wingman signals. Touch players have Target and Orders. Enable the landing aid for runway alignment. Pause and choose **Withdraw to Vert Galant** to break off early. Enemy fire, progressive damage and flight continue after the objective is decided.
+
+**Land and stop at idle.** Use LT, Shift or Brake. On the runway or apron, pause to file the report. To service and take off again, taxi onto the green apron west of the runway and use the [Airfield Drill controls](AIRFIELD_SERVICE.md). Only an available local spare can replace the current aircraft. Work takes time and combat continues. A shot can interrupt a job. Airframe repairs and pilot treatment are separate. Use full throttle to depart.
+
+Abandoning a stopped aircraft outside the field loses the machine. North of the 1 km line the pilot is captured. A terminal crash or combat loss kills the pilot. Death or capture posts a recruit automatically. An airborne surviving wingman is counted as returned at filing. The report records each pilot's fate and final aircraft separately from the objective. A returned damaged airframe stays unavailable until future workshop support. If a completed mission leaves no fueled serviceable machine, headquarters issues one emergency Camel with a fresh serial.
+
+### Persistence and verification
+
+The last committed posting is the reload point. There is no mid-flight resume. On first mission commit, v1 becomes v2 in the same IndexedDB transaction. Existing history, pilots and serials remain intact. Unsupplied legacy health, fuel and stores start full. Each mission has one stable ID per revision and operation. Its one or two pilot outcomes share the original date and mission ID. Revision and day advance together once. The transaction updates all used airframes, including those parked after switching. It records component snapshots and supplies by serial, health and confirmed kills by pilot, and explicit replacement IDs. A stale revision cannot overwrite another turn. Reports read the committed slot.
+
+Run `npx vitest run src/campaign/mission.test.ts` for fixed-step combat, scripted losses, service, return and progression. Run `npm run build` and `npm run test:e2e -- campaign-missions.spec.ts` for a keyboard and touch flight from posting to the next sortie. Physical Xbox Series X, Android and iPad mini 4 checks remain pending.
+
+[Orders](screenshots/astra18/orders.jpg) · [Briefing](screenshots/astra18/briefing.jpg) · [Phone](screenshots/astra18/phone.jpg) · [Landscape](screenshots/astra18/landscape.jpg) · [Runway](screenshots/astra18/runway.jpg) · [Return](screenshots/astra18/return.jpg) · [Landing](screenshots/astra18/landed.jpg) · [Report](screenshots/astra18/report.jpg)
 
 ## Longer-term design
 

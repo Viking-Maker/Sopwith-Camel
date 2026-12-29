@@ -1,3 +1,5 @@
+import type { AircraftDamageSnapshot } from '../flight/damage'
+import type { Mission, Objective } from './orders'
 import { recruit, type Identity, type Random } from './personnel'
 
 export const posting = { squadron: 'No. 43 Squadron', rank: 'Second Lieutenant', date: '1918-04-01' }
@@ -12,15 +14,24 @@ export interface Pilot extends Identity {
   victories: number
   sorties: number
   medals: string[]
+  health?: number
   posted: string
 }
 export interface Aircraft {
   id: string
+  damage?: AircraftDamageSnapshot
+  fuel?: number
+  stores?: number
   model: 'camel'
   status: 'serviceable' | 'damaged' | 'lost'
   sorties: number
 }
 export interface Outcome {
+  mission?: Mission
+  objective?: Objective
+  missionId?: string
+  replacementPilotId?: string
+  health?: number
   id: string
   pilotId: string
   aircraftId: string
@@ -29,7 +40,7 @@ export interface Outcome {
   victories: number
 }
 export interface Campaign {
-  version: 1
+  version: 1 | 2
   chapter: 1918
   id: string
   revision: number
@@ -59,6 +70,7 @@ function assign(c: Campaign, role: Pilot['role']) {
   const next = pilot(recruit(random), ageFor(random), role, c.pilots.length + 1, c.date)
   c.pilots.push(next)
   if (role === 'player') c.squadron.playerId = next.id
+  return next.id
 }
 
 export function newCampaign(id: string, seed: number, identity: Identity, age: number): Campaign {
@@ -102,5 +114,61 @@ export function resolveSortie(c: Campaign, result: Outcome): Campaign {
     history: [...c.history, { ...result, date: c.date }],
   }
   if (result.fate !== 'returned') assign(next, pilot.role)
+  return next
+}
+
+export interface MissionResult {
+  id: string
+  mission: Mission
+  objective: Objective
+  crew: (Outcome & { health: number })[]
+  frames: Aircraft[]
+}
+
+// Commit the whole flight (including aircraft left behind after switches) as one turn.
+export function resolveMission(c: Campaign, result: MissionResult): Campaign {
+  if (c.history.some(h => h.missionId === result.id)) return c
+  const used = new Set(result.frames.map(a => a.id))
+  const crew = new Set(result.crew.map(o => o.pilotId))
+  const assigned = new Set(result.crew.map(o => o.aircraftId))
+  if (assigned.size !== result.crew.length || !result.id || used.size !== result.frames.length || crew.size !== result.crew.length ||
+      !crew.has(c.squadron.playerId) || crew.size > 2 ||
+      result.frames.some(a => !c.aircraft.some(old => old.id === a.id && old.status === 'serviceable'))) {
+    throw new Error('Invalid flight')
+  }
+  const next: Campaign = {
+    ...c, version: 2, revision: c.revision + 1, parentRevision: c.revision,
+    date: new Date(Date.parse(c.date) + 86400000).toISOString().slice(0, 10),
+    squadron: { ...c.squadron }, pilots: c.pilots.map(p => ({ ...p })),
+    history: [...c.history],
+    aircraft: c.aircraft.map(a => {
+      const update = result.frames.find(f => f.id === a.id)
+      return update ? { ...update, sorties: a.sorties + 1 } : a
+    }),
+  }
+  for (const outcome of result.crew) {
+    const pilot = next.pilots.find(p => p.id === outcome.pilotId)
+    if (!c.pilots.some(p => p.id === outcome.pilotId)) throw new Error('Unknown pilot')
+    const frame = result.frames.find(a => a.id === outcome.aircraftId)
+    if (!pilot || pilot.status !== 'active' || !frame || frame.status !== outcome.condition) {
+      throw new Error('Invalid pilot or aircraft')
+    }
+    pilot.health = outcome.health
+    pilot.sorties++
+    pilot.victories += outcome.victories
+    const entry = { ...outcome, missionId: result.id, date: c.date,
+      mission: result.mission, objective: result.objective }
+    if (outcome.fate !== 'returned') {
+      pilot.status = outcome.fate
+      entry.replacementPilotId = assign(next, pilot.role)
+    }
+    next.history.push(entry)
+  }
+  // Keep the campaign playable without erasing a damaged or lost serial.
+  if (!next.aircraft.some(a => a.status === 'serviceable' && (a.fuel ?? 1) > 0)) {
+    let number = next.aircraft.length
+    while (next.aircraft.some(a => a.id === 'R' + number)) number++
+    next.aircraft.push({ id: 'R' + number, model: 'camel', status: 'serviceable', sorties: 0 })
+  }
   return next
 }

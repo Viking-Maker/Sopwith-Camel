@@ -2,6 +2,10 @@
 
 Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) records completed work. Check GitHub for an active branch or PR before assigning the same ID. This queue describes planned work, not completed features.
 
+## Astra18 · In review
+
+First playable [campaign missions](CAMPAIGN.md#astra18--mission-orders) connect Astra16 and Astra17. Verify each operation, service under fire, sortie reports, pilot succession and reload on the device matrix. Dynamic fronts, promotions, new aircraft and larger maps remain deferred.
+
 ## Assignment order
 
 | ID | Owner | Starting point | Deliverable |

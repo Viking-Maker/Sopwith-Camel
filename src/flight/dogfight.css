@@ -687,7 +687,7 @@
   #dogfightPreflight .difficulty-group .rfc-chip { min-height: 40px; font-size: max(.9em, 14px) }
 }
 
-.patrol #touch :is(#aid, [data-key="ShiftLeft"]) { display: none }
+.patrol:not(.airfield-drill) #touch :is(#aid, [data-key="ShiftLeft"]) { display: none }
 @media (any-pointer: coarse) {
   .patrol { --cue-right: max(40%, calc(96vw - 13.5rem)) }
 }

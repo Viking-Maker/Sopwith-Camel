@@ -117,6 +117,7 @@
 /* Squadron roll, newspaper and aircraft sheets: keep header, footer and controls fixed while content scrolls. */
 .campaign-paper.campaign-paper--roll,
 .campaign-paper.campaign-paper--news,
+.campaign-paper.campaign-paper--orders,
 .campaign-paper.campaign-paper--aircraft {
   display: flex;
   flex-direction: column;
@@ -129,12 +130,15 @@
 .campaign-paper--news > header,
 .campaign-paper--news > footer,
 .campaign-paper--aircraft > header,
+.campaign-paper--orders > header,
+.campaign-paper--orders > footer,
 .campaign-paper--aircraft > footer {
   flex: 0 0 auto;
 }
 
 .campaign-paper--roll > .paper-body,
 .campaign-paper--news > .paper-body,
+.campaign-paper--orders > .paper-body,
 .campaign-paper--aircraft > .paper-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -153,12 +157,14 @@
 
 .campaign-paper--roll > footer button,
 .campaign-paper--news > footer button,
+.campaign-paper--orders > footer button,
 .campaign-paper--aircraft > footer button {
   min-width: 5.2em;
 }
 
 .campaign-paper--roll > footer button:disabled,
 .campaign-paper--news > footer button:disabled,
+.campaign-paper--orders > footer button:disabled,
 .campaign-paper--aircraft > footer button:disabled {
   opacity: .45;
   cursor: default;
@@ -179,5 +185,6 @@
   .dossier { grid-template-columns: 20% minmax(0,1fr) }
   .campaign-paper--roll > .paper-body,
   .campaign-paper--news > .paper-body,
+  .campaign-paper--orders > .paper-body,
   .campaign-paper--aircraft > .paper-body { padding-bottom: 4px }
 }

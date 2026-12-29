@@ -1,3 +1,6 @@
+import { createSortieReport } from './presentation/sortie-report'
+import { createPatrolBriefing } from './presentation/patrol-briefing'
+import { assignment, orders, type Mission } from './orders'
 import { ageFor, currentPilot, newCampaign, posting, type Campaign } from './campaign'
 import { recruit, roll, type Identity } from './personnel'
 import { portrait } from './portrait'
@@ -28,7 +31,7 @@ export function campaignPanel(exit: () => void) {
   function sheet(title: string | null, date: string, previous: () => void) {
     stopPaging?.()
     stopPaging = undefined
-    panel.classList.remove('campaign-paper--roll', 'campaign-paper--news', 'campaign-paper--aircraft')
+    panel.classList.remove('campaign-paper--orders', 'campaign-paper--roll', 'campaign-paper--news', 'campaign-paper--aircraft')
     back = previous
     panel.innerHTML = `<header><span>Royal Air Force &nbsp; · &nbsp; Western Front</span><time></time></header>
       ${title === null ? '' : '<h2></h2>'}<div class="paper-body"></div><footer></footer>`
@@ -100,12 +103,12 @@ export function campaignPanel(exit: () => void) {
     const { body, footer } = sheet('Squadron Campaign', posting.date, exit)
     body.innerHTML = '<p>The Final Offensive · Picardy</p><p>Your squadron keeps its aircraft and history when a new pilot takes your place.</p>'
     const start = button('New Campaign', enlist)
-    const resume = button('Continue Campaign', select)
+    const resume = button('Continue Campaign', () => select())
     footer.append(start, resume, button('Back', exit))
     focusFirst()
   }
 
-  async function select() {
+  async function select(slot?: string, missionId?: string) {
     const { body, footer } = sheet('Continue Campaign', posting.date, desk)
     body.textContent = 'Opening local records…'
     const returnButton = button('Back', desk)
@@ -116,6 +119,8 @@ export function campaignPanel(exit: () => void) {
       if (!body.isConnected) return
       body.textContent = unreadable ? 'Some records are damaged or from another version. They have been preserved.' : ''
       if (!campaigns.length && !unreadable) body.textContent = 'No local campaigns yet.'
+      const saved = campaigns.find(c => c.id === slot)
+      if (saved) return missionId ? report(saved, missionId) : headquarters(saved, 'orders')
       if (campaigns.length === 1 && !unreadable) return headquarters(campaigns[0]!)
       for (const c of campaigns) {
         body.append(button(`${currentPilot(c).name} · ${formatCampaignDate(c.date)} · ${c.id.slice(0, 6)}`, () => headquarters(c)))
@@ -199,7 +204,56 @@ export function campaignPanel(exit: () => void) {
     focusFirst()
   }
 
-  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' | 'aircraft' = 'roll') {
+  function missionOrders(c: Campaign) {
+    const { body, footer } = sheet('Mission Orders', c.date, () => headquarters(c, 'orders'))
+    const crew = assignment(c)
+    if (!crew) body.textContent = c.battlefield.operational ? 'No serviceable aircraft available.' : 'Airfield closed.'
+    else for (const key of Object.keys(orders) as Mission[]) {
+      const order = orders[key]
+      body.append(button(order.title, () => {
+        const page = sheet(order.title, c.date, () => missionOrders(c))
+        panel.classList.add('campaign-paper--orders')
+        page.body.append(createPatrolBriefing({
+          day: c.date, squadron: c.squadron.name, sector: c.battlefield.sector,
+          homeAirfield: c.battlefield.home, pilot: crew.pilot.name, aircraftSerial: crew.plane.id,
+          wingman: crew.wing && crew.wing.pilot.name + ' · ' + crew.wing.plane.id,
+          objective: order.objective,
+          returnInstructions: 'Stop at idle on the Vert Galant runway or green apron. Pause to file your report. Use the apron for service and relaunch.',
+          knownThreats: ['Two Dr.Is approaching from the north.', 'Abandoning your aircraft north of the 1 km line means capture.'],
+        }))
+        const backButton = button('Back', back)
+        const launch = button('Launch', () => {
+          const query = new URLSearchParams({ mode: 'campaign', slot: c.id, revision: String(c.revision), mission: key })
+          location.href = '/flight/?' + query
+        })
+        page.footer.append(launch, backButton)
+        attachPaging(page.body, page.footer, backButton)
+        launch.focus({ preventScroll: true })
+      }))
+    }
+    footer.append(button('Back', back))
+    focusFirst()
+  }
+
+  function report(c: Campaign, missionId: string) {
+    const outcomes = c.history.filter(h => h.missionId === missionId)
+    const first = outcomes[0]
+    if (!first?.mission) return headquarters(c)
+    const { body, footer } = sheet(orders[first.mission].title, first.date, () => headquarters(c, 'orders'))
+    panel.classList.add('campaign-paper--orders')
+    for (const outcome of outcomes) {
+      body.append(createSortieReport({
+        campaign: c, outcomeId: outcome.id, objectiveResult: outcome.objective,
+        replacementPilotId: outcome.replacementPilotId,
+      }))
+    }
+    const acknowledge = button('Headquarters', back)
+    footer.append(acknowledge)
+    attachPaging(body, footer, acknowledge)
+    acknowledge.focus({ preventScroll: true })
+  }
+
+  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' | 'aircraft' | 'orders' = 'roll') {
     const { body, footer } = sheet('Squadron Headquarters', c.date, desk)
     const p = currentPilot(c)
     const field = c.battlefield
@@ -259,6 +313,7 @@ export function campaignPanel(exit: () => void) {
       attachPaging(aircraftBody, aircraftFooter, backButton)
       focusFirst()
     }
+    const ordersButton = button('Mission Orders', () => missionOrders(c))
     const rollButton = button('Squadron roll', rollView)
     const newsButton = button('Latest newspaper', newsView)
     const aircraftButton = button('Aircraft', aircraftView)
@@ -268,12 +323,18 @@ export function campaignPanel(exit: () => void) {
       aircraftButton,
       button('Mission log', () => ledger('Mission log', c.history.slice().reverse().map(h =>
         `${formatCampaignDate(h.date)} · ${h.pilotId} ${h.fate} · ${h.aircraftId} ${h.condition} · ${h.victories} victories`))),
+      ordersButton,
       button('Back', desk),
     )
-    const initialFocus = focus === 'newspaper' ? newsButton : focus === 'aircraft' ? aircraftButton : rollButton
+    const initialFocus = focus === 'orders' ? ordersButton : focus === 'newspaper' ? newsButton : focus === 'aircraft' ? aircraftButton : rollButton
     initialFocus.focus({ preventScroll: true })
   }
 
-  desk()
+  const params = new URLSearchParams(location.search)
+  const slot = params.get('slot')
+  if (slot) {
+    history.replaceState(null, '', location.pathname)
+    void select(slot, params.get('report') ?? undefined)
+  } else desk()
   return { panel, goBack: () => { if (!busy) back() } }
 }

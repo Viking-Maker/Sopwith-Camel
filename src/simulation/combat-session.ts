@@ -19,6 +19,8 @@ export const roles = Object.freeze(['player', 'wingman', 'enemyLead', 'enemyWing
 export type Role = typeof roles[number]
 export type WingmanCommand = Order['kind']
 export interface SessionOptions {
+  continuous?: boolean
+  solo?: boolean
   seed?: number
   difficulty?: Difficulty
   layout?: Layout
@@ -76,6 +78,9 @@ function opening(terrain: Terrain, options: SessionOptions, layout: Layout): Spa
 /** Airborne 2v2. Only Sortie advances the aircraft, weapons and damage. */
 export class CombatSession {
   private readonly sim: Sortie
+  private readonly continuous: boolean
+  readonly solo: boolean
+  private absentWing?: Aircraft
   private readonly initial: Spawn[]
   private readonly layout: Layout
   private readonly manual = new Map<string, Controls>()
@@ -86,6 +91,8 @@ export class CombatSession {
   private resolving = false
 
   constructor(private readonly terrain: Terrain, options: SessionOptions = {}) {
+    this.continuous = !!options.continuous
+    this.solo = !!options.solo
     this.sim = new Sortie(terrain, options.area && { ...options.area })
     this.layout = options.layout ? { ...options.layout } : { shape: 'v', spacing: 60 }
     this.initial = opening(terrain, options, this.layout)
@@ -103,7 +110,24 @@ export class CombatSession {
     this.sim.formation(ENEMY_TEAM, this.layout)
     for (const spec of this.initial) this.sim.spawn(spec)
     this.ledger = new CombatLedger(this.sim.aircraft.values())
+    if (this.solo) {
+      // Keep an invisible presentation slot, without a simulated pilot or loss.
+      this.absentWing = this.member('wingman')
+      this.sim.remove(aircraftIds.wingman)
+    }
     this.refreshContacts()
+  }
+
+  bindFriendly(role: 'player' | 'wingman', pilotId: string, damage: Aircraft['damage']) {
+    const aircraft = this.member(role)
+    aircraft.pilotId = pilotId
+    aircraft.damage = damage
+  }
+
+  limitWing(hasFuel: boolean, hasAmmo: boolean) {
+    const wing = this.member('wingman')
+    wing.hasFuel = hasFuel
+    wing.hasAmmo = hasAmmo
   }
 
   get tick() { return this.sim.tick }
@@ -118,13 +142,16 @@ export class CombatSession {
   get metrics(): Readonly<Sortie['metrics']> { return this.sim.metrics }
 
   private member(role: Role): Aircraft {
-    return this.sim.aircraft.get(aircraftIds[role])!
+    return this.sim.aircraft.get(aircraftIds[role]) ?? this.absentWing!
   }
+
+  lost(role: Role) { return this.member(role).damage.isLost }
+  get wingThrottle() { return this.member('wingman').throttle }
 
   aircraft(role: Role) {
     const a = this.member(role)
     return {
-      role, id: a.id, team: a.team, pilotId: a.pilotId, previous: a.previous, state: a.state,
+      present: a !== this.absentWing, role, id: a.id, team: a.team, pilotId: a.pilotId, previous: a.previous, state: a.state,
       velocity: a.velocity, damage: a.damage.getSnapshot(), stats: { ...this.ledger.stats(a.id) },
       throttle: a.throttle, returning: a.sector.returning, sputter: a.damage.getControlModifiers().engineSputter,
       heat: a.guns.heat, overheated: a.guns.overheated, projectiles: a.guns.projectiles,
@@ -146,7 +173,7 @@ export class CombatSession {
     if (!player.damage.isDestroyed) {
       for (const role of roles) {
         const a = this.member(role)
-        if (a === player || a.damage.isDestroyed) continue
+        if (a === this.absentWing || a === player || a.damage.isDestroyed) continue
         const delta = a.state.position.clone().sub(player.state.position)
         const range = delta.length()
         if (range > presets.Regular.sight ||
@@ -181,7 +208,7 @@ export class CombatSession {
   }
 
   formation(layout: Layout) {
-    if (!this.canDirect || this.member('wingman').damage.isDestroyed) return false
+    if (this.solo || !this.canDirect || this.member('wingman').damage.isDestroyed) return false
     this.sim.formation(PLAYER_TEAM, layout)
     return true
   }
@@ -222,7 +249,7 @@ export class CombatSession {
       else enemy = true
     }
     // Continue sweeping rounds from destroyed shooters before declaring a winner.
-    if (!friendly || !enemy) {
+    if (!this.continuous && (!friendly || !enemy)) {
       this.resolving = rounds && (friendly || enemy)
       if (!this.resolving) {
         this.final = this.ledger.report(this.sim, friendly ? 'victory' : enemy ? 'defeat' : 'draw')

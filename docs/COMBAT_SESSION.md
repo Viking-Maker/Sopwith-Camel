@@ -70,6 +70,10 @@ CombatStats counts individual rounds, all aircraft hits, the friendly subset, hi
 
 Phase starts active. Once one side has no survivors, resolving lets airborne rounds finish while flight, terrain and progressive damage continue. The human trigger is suppressed and the AI has no hostile targets. If both sides are gone, finish immediately. The frozen TeamReport contains the ending tick and four independent final snapshots. RFC survival alone gives victory, DE survival alone defeat, and mutual loss a draw. The report remains readable until restart. No timeout, scoring for assists, wreck simulation or post-combat observation camera is included.
 
+## Campaign sessions
+
+[Astra18](CAMPAIGN.md#astra18--mission-orders) supplies a ground-capable player pose callback to Sortie. Flight advances the Camel once per tick, including power, terrain, rollout and sector guidance. Sortie still owns combat sweeps and damage. The continuous option leaves resolution to the mission after the last enemy falls. Solo mode omits No. 2 from simulation and contacts. Stable combat role IDs track hits and victories while the damage model follows the current serial.
+
 ## Reproduction and performance
 
 Run `C11_BENCH=1 npx vitest run src/simulation/combat*.test.ts --silent=false`. The replay uses the game surface, seed 91, Regular pilots and 7,200 ticks (120 seconds). A scripted player rolls alternately, fires for 30 ticks every 240, orders an attack at one second and releases the wingman at ten seconds. The test compares all final flight states, damage, statistics and aggregate metrics after restarting.

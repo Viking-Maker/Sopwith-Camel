@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+
+test.use({ hasTouch: true, viewport: { width: 1280, height: 720 }, launchOptions: {
+  executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'],
+} })
+
+test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', async ({ page }) => {
+  test.setTimeout(240000)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const screenshot = (name: string) => page.screenshot({ path: 'test-results/astra18-' + name + '.jpg' })
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  // Exercise the illustrated menu fallback and reserve software WebGL for flight.
+  await page.route('**/airfield-scene-*.js', route => route.abort())
+  await page.goto('/')
+  await page.getByRole('button', { name: /Campaign/ }).first().tap()
+  await button('New Campaign').tap()
+  await button('Accept posting').tap()
+  await button('Mission Orders').tap()
+  await screenshot('orders')
+  await page.keyboard.press('Enter')
+  await expect(button('Launch')).toBeFocused()
+  await screenshot('briefing')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await screenshot('phone')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(button('Launch')).toBeInViewport()
+  await screenshot('landscape')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await button('Launch').tap()
+  await page.waitForFunction(() => '__FLIGHT__' in window)
+  const step = (ticks: number) => page.evaluate(count => {
+    const api = (window as unknown as { __FLIGHT__: {
+      setFrozen(frozen: boolean): void
+      stepTicks(n: number): void
+      getState(): { grounded: boolean, speed: number, objective?: string }
+    } }).__FLIGHT__
+    api.setFrozen(true)
+    api.stepTicks(count)
+    return api.getState()
+  }, ticks)
+  expect((await step(0)).grounded).toBe(true)
+  await page.keyboard.press('Enter')
+  await step(1)
+  await expect(button('Brake')).toBeVisible()
+  await screenshot('runway')
+  await page.keyboard.down('e')
+  await step(360)
+  await page.keyboard.up('e')
+  await page.keyboard.down('ArrowDown')
+  expect((await step(3)).grounded).toBe(false)
+  await page.keyboard.up('ArrowDown')
+  await page.keyboard.press('p')
+  await button('Withdraw to Vert Galant').click()
+  await page.keyboard.down('q')
+  await page.keyboard.down('Shift')
+  await step(340)
+  await screenshot('return')
+  expect(await step(1110)).toMatchObject({ grounded: true, speed: 0, objective: 'withdrawn' })
+  await screenshot('landed')
+  await page.keyboard.press('p')
+  await button('File mission report').click()
+  await expect(button('Headquarters')).toBeVisible({ timeout: 20000 })
+  await expect(page.locator('.sortie-report')).toHaveCount(2)
+  await screenshot('report')
+  await button('Headquarters').tap()
+  await expect(page.locator('.campaign-paper time')).toHaveText('2 April 1918')
+  await page.reload()
+  await page.getByRole('button', { name: /Campaign/ }).first().tap()
+  await button('Continue Campaign').tap()
+  await button('Mission Orders').tap()
+  await button('Interception').tap()
+  await button('Launch').tap()
+  await page.waitForFunction(() => '__FLIGHT__' in window)
+  expect((await step(0)).grounded).toBe(true)
+  expect(errors).toEqual([])
+})
