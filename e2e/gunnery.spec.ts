@@ -219,16 +219,18 @@ test.describe('touch firing while steering', () => {
     await page.locator('#launch').tap()
     await expect(page.locator('#fire')).toBeVisible({ timeout: 15000 })
 
-    // Verify FIRE button does not overlap throttle stack or bottom telemetry plate
+    // Verify FIRE button sits cleanly clear of left throttle arc, top-right Pause, and bottom gun badge
     const fireBox = await page.locator('#fire').boundingBox()
-    const throttleBox = await page.locator('[data-key="KeyE"]').boundingBox()
-    const plateBox = await page.locator('footer .plate').last().boundingBox()
+    const throttleBox = await page.locator('#throttleControl').boundingBox()
+    const pauseBox = await page.locator('#pause').boundingBox()
+    const gunBadgeBox = await page.locator('#gunCell').boundingBox()
     expect(fireBox).not.toBeNull()
     expect(throttleBox).not.toBeNull()
-    expect(plateBox).not.toBeNull()
-    // Fire button sits cleanly to the left of the throttle column and above the bottom plate
-    expect(fireBox!.x + fireBox!.width).toBeLessThanOrEqual(throttleBox!.x + 1)
-    expect(fireBox!.y + fireBox!.height).toBeLessThanOrEqual(plateBox!.y + 1)
+    expect(pauseBox).not.toBeNull()
+    expect(gunBadgeBox).not.toBeNull()
+    expect(throttleBox!.x + throttleBox!.width).toBeLessThan(fireBox!.x)
+    expect(pauseBox!.y + pauseBox!.height).toBeLessThanOrEqual(fireBox!.y)
+    expect(fireBox!.y + fireBox!.height).toBeLessThanOrEqual(gunBadgeBox!.y + 4)
 
     // Multi-touch: finger 1 holds FIRE while finger 2 drags on left side of canvas to roll
     const client = await page.context().newCDPSession(page)

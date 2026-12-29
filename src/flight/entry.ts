@@ -18,6 +18,15 @@ import { Flight } from './simulation'
 import { readControls } from './input'
 import { createView } from './view'
 import { isCameraMode, type CameraMode } from './camera'
+import {
+  airspeedNeedleAngle,
+  altimeterNeedleAngle,
+  arcStrokeOffset,
+  clampOffscreenCue,
+  compassPipState,
+  parseMissionWing,
+  throttleArcPoint,
+} from './brass-hud'
 import { GunnerySession } from './gunnery'
 import { FirstContactEncounter } from './encounter'
 import {
@@ -307,7 +316,104 @@ async function start() {
     button.onpointercancel = releaseKey
     button.onlostpointercapture = releaseKey
   }
-  element('aid').onclick = () => { preferences.update({ landingAid: !game.assist }) }
+
+  // Top-right Tools popover (Landing Aid, Leveling, Fullscreen, Aircraft supplies)
+  const toolsBtn = element('toolsBtn') as HTMLButtonElement
+  const toolsMenu = element('toolsMenu')
+  const setToolsOpen = (open: boolean) => {
+    toolsMenu.hidden = !open
+    toolsBtn.setAttribute('aria-expanded', String(open))
+  }
+  toolsBtn.onpointerdown = event => { event.stopPropagation() }
+  toolsBtn.onclick = event => {
+    event.stopPropagation()
+    setToolsOpen(Boolean(toolsMenu.hidden))
+  }
+  toolsMenu.onpointerdown = event => { event.stopPropagation() }
+  window.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') document.body.classList.remove('gamepad-active')
+    if (!toolsMenu.hidden && !toolsMenu.contains(event.target as Node) && event.target !== toolsBtn) {
+      setToolsOpen(false)
+    }
+  })
+  element('aid').onclick = event => {
+    event.stopPropagation()
+    preferences.update({ landingAid: !game.assist })
+  }
+  element('levelToggle').onclick = event => {
+    event.stopPropagation()
+    if (!team?.spectating) preferences.update({ leveling: !game.leveling })
+  }
+  const fullscreenBtn = element('fullscreenBtn') as HTMLButtonElement
+  const syncFullscreenUi = () => {
+    const supported = !!document.fullscreenEnabled
+    fullscreenBtn.hidden = !supported
+    const active = !!document.fullscreenElement
+    fullscreenBtn.setAttribute('aria-pressed', String(active))
+    element('fullscreenState').textContent = active ? 'On' : 'Off'
+  }
+  syncFullscreenUi()
+  document.addEventListener('fullscreenchange', syncFullscreenUi)
+  fullscreenBtn.onclick = event => {
+    event.stopPropagation()
+    if (!document.fullscreenEnabled) return
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    else void document.documentElement.requestFullscreen().catch(() => {})
+  }
+
+  // Left-edge curved brass throttle arc slider (direct pointer drag + native range input)
+  const throttleControl = element('throttleControl')
+  const throttleSlider = element('throttleSlider') as HTMLInputElement
+  const throttleArcFill = element('throttleArcFill')
+  const throttleKnob = element('throttleKnob')
+  const syncThrottleVisual = (power: number, boosting: boolean) => {
+    const clamped = Math.max(0, Math.min(1, power))
+    const pct = Math.round(clamped * 100)
+    element('power').textContent = String(pct)
+    throttleSlider.value = String(pct)
+    throttleSlider.setAttribute('aria-valuetext', `${pct}%`)
+    throttleArcFill.setAttribute('stroke-dashoffset', arcStrokeOffset(clamped, 163).toFixed(1))
+    const pt = throttleArcPoint(clamped)
+    throttleKnob.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`)
+    throttleControl.dataset.boost = String(boosting)
+  }
+  const applyThrottleFromClientY = (clientY: number) => {
+    if (game.mode !== 'flying' || team?.spectating) return
+    const svg = throttleControl.querySelector('svg')!
+    const rect = svg.getBoundingClientRect()
+    if (rect.height <= 0) return
+    const pad = rect.height * 0.08
+    const span = Math.max(1, rect.height - pad * 2)
+    const ratio = Math.max(0, Math.min(1, 1 - (clientY - (rect.top + pad)) / span))
+    game.throttle = ratio
+    syncThrottleVisual(ratio, game.boosting)
+  }
+  let throttlePointerId: number | null = null
+  throttleControl.onpointerdown = event => {
+    event.stopPropagation()
+    if (game.mode !== 'flying' || team?.spectating) return
+    throttlePointerId = event.pointerId
+    try { throttleControl.setPointerCapture(event.pointerId) } catch { /* synthetic pointer fallback */ }
+    applyThrottleFromClientY(event.clientY)
+  }
+  throttleControl.onpointermove = event => {
+    if (throttlePointerId !== event.pointerId) return
+    event.stopPropagation()
+    applyThrottleFromClientY(event.clientY)
+  }
+  const releaseThrottlePointer = (event: PointerEvent) => {
+    if (throttlePointerId === event.pointerId) throttlePointerId = null
+  }
+  throttleControl.onpointerup = releaseThrottlePointer
+  throttleControl.onpointercancel = releaseThrottlePointer
+  throttleControl.onlostpointercapture = () => { throttlePointerId = null }
+  throttleSlider.oninput = () => {
+    if (game.mode !== 'flying' || team?.spectating) return
+    const ratio = Math.max(0, Math.min(1, throttleSlider.valueAsNumber / 100))
+    game.throttle = ratio
+    syncThrottleVisual(ratio, game.boosting)
+  }
+
   const cameraSelect = element('cameraMode') as HTMLSelectElement
   const cameraBtn = element('cameraBtn') as HTMLButtonElement
   const requestedCamera = params.get('camera')
@@ -317,7 +423,8 @@ async function start() {
     view.setCameraMode(next)
     cameraSelect.value = next
     cameraBtn.setAttribute('aria-pressed', String(next === 'cockpit'))
-    cameraBtn.textContent = next === 'cockpit' ? 'Chase' : 'Cockpit'
+    cameraBtn.setAttribute('aria-label', next === 'cockpit' ? 'Switch to chase view' : 'Toggle cockpit view')
+    cameraBtn.title = next === 'cockpit' ? 'Chase view' : 'Cockpit view'
     if (persist) preferences.update({ cameraMode: next })
     lastHud = -Infinity
   }
@@ -382,6 +489,10 @@ async function start() {
     if (next[difficultyKey] !== encounter.difficulty) encounter.setDifficulty(next[difficultyKey])
     syncDifficultyUi(next[difficultyKey])
     restoreAids()
+    element('aid').setAttribute('aria-pressed', String(game.assist))
+    element('aidState').textContent = game.assist ? 'On' : 'Off'
+    element('level').textContent = team?.spectating ? 'AI' : game.leveling ? 'On' : 'Off'
+    element('levelToggle').setAttribute('aria-pressed', String(!team?.spectating && game.leveling))
     for (const key of ['leveling', 'landingAid', 'showFps', 'controllerStickNavigation'] as const) {
       input(key).checked = next[key]
     }
@@ -457,13 +568,20 @@ async function start() {
     element('dogfightPreflight').hidden = !inPreflight || paused
     element('combatReport').hidden = !inReport
     element('touch').hidden = !!team?.spectating || game.mode !== 'flying' || inPreflight || inReport
+    throttleControl.hidden = !!team?.spectating || inPreflight || inReport || game.mode === 'crashed'
+    setToolsOpen(false)
+    throttlePointerId = null
 
     xSince = undefined
     cameraSelect.disabled = !!team?.spectating
+    cameraBtn.hidden = !!team?.spectating || inPreflight || inReport || game.mode === 'crashed'
+    toolsBtn.hidden = inPreflight || inReport || game.mode !== 'flying'
     if (team) team.session.paused = paused || inReport || !signals.hidden
     document.body.classList.toggle('patrol', !!team && !team.spectating)
     element('cycle').hidden = !team || team.spectating
     element('orders').hidden = !team || team.session.solo || team.spectating || team.planes.wingman.damage.destroyed
+    element('focusBtn').hidden = !encounter.active || game.grounded || !!team?.spectating
+    element('brakeBtn').hidden = !!team?.spectating || (!game.grounded && game.clearance > 45)
     armed = false
     keys.clear()
     clearTouchStates()
@@ -876,6 +994,12 @@ async function start() {
       if (event.code === 'KeyP' && !event.repeat) fly()
       return
     }
+    if (event.code === 'Escape' && !toolsMenu.hidden) {
+      event.preventDefault()
+      setToolsOpen(false)
+      toolsBtn.focus()
+      return
+    }
     if (event.code === 'KeyP' || event.code === 'Escape') {
       event.preventDefault()
       if (!event.repeat) pause()
@@ -935,6 +1059,24 @@ async function start() {
   canvas.onpointercancel = releaseCanvasTouch
   canvas.onlostpointercapture = () => { touch = undefined }
 
+  function isTouchHudVisible() {
+    const touchEl = element('touch')
+    if (touchEl.hidden || document.body.classList.contains('gamepad-active')) return false
+    return touchEl.getBoundingClientRect().width > 0
+  }
+
+  function clampCueToSafeZone(xPct: number, yPct: number) {
+    const touchVisible = isTouchHudVisible()
+    const clamped = clampOffscreenCue(xPct, yPct, touchVisible)
+    if (!touchVisible || innerWidth <= 0) return clamped
+    const touchRect = element('touch').getBoundingClientRect()
+    const maxPctFromTouch = ((touchRect.left - 34) / innerWidth) * 100
+    return {
+      x: Math.min(clamped.x, Math.max(20, maxPctFromTouch)),
+      y: clamped.y,
+    }
+  }
+
   function updateReticle() {
     const sight = view.gunsight
     const reticle = element('reticle')
@@ -955,8 +1097,14 @@ async function start() {
         const proj = view.project(team.planes.wingman.state.position)
         cue.hidden = proj.onScreen ? display.enemyIdentification === 'Off' : !display.directionalArrows
         if (!cue.hidden) {
-          cue.style.left = proj.onScreen ? proj.x + '%' : `clamp(4rem, ${proj.x}%, var(--cue-right, calc(100% - 4rem)))`
-          cue.style.top = (proj.y - (proj.onScreen ? 5 : 0)) + '%'
+          if (proj.onScreen) {
+            cue.style.left = `${proj.x.toFixed(2)}%`
+            cue.style.top = `${(proj.y - 5).toFixed(2)}%`
+          } else {
+            const safe = clampCueToSafeZone(proj.x, proj.y)
+            cue.style.left = `${safe.x.toFixed(2)}%`
+            cue.style.top = `${safe.y.toFixed(2)}%`
+          }
           const arrow = cue.querySelector('i')!
           arrow.hidden = proj.onScreen
           arrow.style.transform = 'rotate(' + proj.angleDeg + 'deg)'
@@ -987,8 +1135,9 @@ async function start() {
       }
       offscreen.hidden = !display.directionalArrows || !proj.enemy.visible || proj.enemy.onScreen
       if (!offscreen.hidden) {
-        offscreen.style.left = `min(${proj.enemy.x.toFixed(2)}%, var(--cue-right, 100%))`
-        offscreen.style.top = `${proj.enemy.y.toFixed(2)}%`
+        const safe = clampCueToSafeZone(proj.enemy.x, proj.enemy.y)
+        offscreen.style.left = `${safe.x.toFixed(2)}%`
+        offscreen.style.top = `${safe.y.toFixed(2)}%`
         const arrow = offscreen.querySelector<HTMLElement>('.arrow')!
         arrow.style.transform = `rotate(${proj.enemy.angleDeg.toFixed(1)}deg)`
         element('enemyOffscreenDist').textContent = distText
@@ -1033,15 +1182,33 @@ async function start() {
     const sector = ['N','NE','E','SE','S','SW','W','NW'][Math.round(heading / 45) % 8]
     element('heading').textContent = sector + ' ' + String(heading).padStart(3, '0') + '°'
     element('tape').style.backgroundPositionX = -heading + 'px'
-    element('speed').textContent = String(Math.round(data.airspeed * 2.23694))
-    element('height').textContent = String(Math.round(Math.max(0, game.grounded ? 0 : game.clearance) * 3.28084))
-    const power = team?.spectating ? team.observer.throttle : game.boosting ? 1 : game.throttle
-    element('power').textContent = String(Math.round(power * 100))
-    element('level').textContent = team?.spectating ? 'AI' : game.leveling ? 'On' : 'Off'
 
-    // Compact gun heat & overheat recovery readout
-    const heatPct = Math.round(Math.max(0, Math.min(1, g.heat)) * 100)
+    const mph = data.airspeed * 2.23694
+    const feet = Math.max(0, game.grounded ? 0 : game.clearance) * 3.28084
+    element('speed').textContent = String(Math.round(mph))
+    element('height').textContent = String(Math.round(feet))
+    element('speedNeedle').setAttribute('transform', `rotate(${airspeedNeedleAngle(mph).toFixed(1)} 60 60)`)
+    element('altNeedle').setAttribute('transform', `rotate(${altimeterNeedleAngle(feet).toFixed(1)} 52 64)`)
+
+    const power = team?.spectating ? team.observer.throttle : game.boosting ? 1 : game.throttle
+    syncThrottleVisual(power, game.boosting)
+
+    element('aid').setAttribute('aria-pressed', String(game.assist))
+    element('aidState').textContent = game.assist ? 'On' : 'Off'
+    const levelLabel = team?.spectating ? 'AI' : game.leveling ? 'On' : 'Off'
+    element('level').textContent = levelLabel
+    element('levelToggle').setAttribute('aria-pressed', String(!team?.spectating && game.leveling))
+
+    // Contextual touch buttons: Brake only on ground/low approach, Focus only airborne
+    element('brakeBtn').hidden = !!team?.spectating || (!game.grounded && game.clearance > 45)
+    element('focusBtn').hidden = !encounter.active || game.grounded || !!team?.spectating
+
+    // Compact gun heat & overheat recovery readout (footer badge + circular ring around FIRE)
+    const clampedHeat = Math.max(0, Math.min(1, g.heat))
+    const heatPct = Math.round(clampedHeat * 100)
     element('gunHeatBar').style.width = `${heatPct}%`
+    element('gunHeatArc').setAttribute('stroke-dashoffset', arcStrokeOffset(clampedHeat, 88).toFixed(1))
+    element('fireHeatRing').setAttribute('stroke-dashoffset', arcStrokeOffset(clampedHeat, 251.3).toFixed(1))
     const gunState = g.overheated
       ? (g.heat < 0.72 ? 'cooling' : 'overheated')
       : g.heat >= 0.75
@@ -1050,6 +1217,7 @@ async function start() {
           ? 'warm'
           : 'cool'
     element('gunCell').dataset.state = gunState
+    element('fire').dataset.state = gunState
     element('gunState').textContent =
       gunState === 'overheated'
         ? 'Overheat'
@@ -1059,14 +1227,47 @@ async function start() {
             ? 'Hot'
             : 'Ready'
 
-    // Mode counters
-    element('modeSubtitle').textContent = mission ? orders[missionKey].title : drill ? 'Airfield Drill' : isDogfightMode
+    // Top-left brass wing, base compass pip, and outer altimeter supply arcs
+    const baseSubtitle = mission ? orders[missionKey].title : drill ? 'Airfield Drill' : isDogfightMode
       ? (team ? '2v2 Patrol' : 'Quick Dogfight')
       : encounter.active
         ? 'First Contact'
         : g.practiceEnabled
           ? 'Target Practice'
           : 'Free Flight'
+    const supply = workshop?.telemetry() ?? null
+    const missionWing = parseMissionWing(supply?.guidance, baseSubtitle)
+    element('modeSubtitle').textContent = mission ? missionWing.label : baseSubtitle
+
+    let pipBearing = missionWing.bearingDeg
+    if (pipBearing === null && drill && !game.grounded) {
+      const { x, z } = game.state.position
+      pipBearing = (Math.round(Math.atan2(approach.x - x, -z) * 180 / Math.PI) + 360) % 360
+    }
+    const pip = compassPipState(pipBearing, heading)
+    const basePip = element('basePip')
+    basePip.hidden = !pip.visible
+    if (pip.visible) basePip.style.left = `${pip.percent.toFixed(1)}%`
+
+    const fuelArc = element('fuelArc')
+    const ammoArc = element('ammoArc')
+    const toolsSupplies = element('toolsSupplies')
+    if (supply) {
+      fuelArc.setAttribute('stroke-dashoffset', arcStrokeOffset(supply.fuel, 84).toFixed(1))
+      fuelArc.setAttribute('stroke', supply.fuel < 0.15 ? '#df452d' : supply.fuel < 0.35 ? '#f2a93b' : '#e4c274')
+      ammoArc.hidden = false
+      ammoArc.setAttribute('stroke-dashoffset', arcStrokeOffset(supply.stores, 75).toFixed(1))
+      toolsSupplies.hidden = false
+      element('toolsSerial').textContent = supply.serial
+      element('toolsFuel').textContent = `Fuel ${Math.floor(supply.fuel * 100)}%`
+      element('toolsAmmo').textContent = `Ammo ${Math.floor(supply.stores * 100)}%`
+    } else {
+      fuelArc.setAttribute('stroke-dashoffset', '0')
+      fuelArc.setAttribute('stroke', '#e4c274')
+      ammoArc.hidden = true
+      toolsSupplies.hidden = true
+    }
+
     element('practiceHud').hidden = !g.practiceEnabled
     if (g.practiceEnabled) {
       element('targetsCount').textContent = `${g.targetsDestroyed} / ${g.targetsTotal}`
@@ -1089,7 +1290,7 @@ async function start() {
       const showLossNotice = enemyLost && !isDogfightMode
       element('enemyRange').hidden = showLossNotice
       element('enemyDown').hidden = !showLossNotice
-      element('enemyRange').textContent = enemyLost ? '—' : `${Math.round(liveDist)} m`
+      element('enemyRange').textContent = enemyLost ? '—' : `Dr.I · ${Math.round(liveDist)} m`
       element('combatHits').textContent = String(encounter.playerHitsOnEnemy)
     }
     element('practiceComplete').hidden = !(g.practiceComplete && game.mode === 'flying')
@@ -1115,7 +1316,7 @@ async function start() {
       pilotBar.style.width = `${Math.round(c.pilot * 100)}%`
       pilotBar.setAttribute('data-state', partState(c.pilot))
 
-      element('damageStatus').textContent = pDmgSnap.destroyed
+      const statusText = pDmgSnap.destroyed
         ? 'Down'
         : pDmgSnap.onFire
           ? 'On fire'
@@ -1126,6 +1327,11 @@ async function start() {
               : (mission ? game.damage?.isDamaged : team ? pDmgSnap.hitCount > 0 : encounter.playerDamage.isDamaged)
                 ? 'Damaged'
                 : 'Intact'
+      element('damageStatus').textContent = statusText
+      damagePlate.dataset.alert = String(statusText !== 'Intact')
+      damagePlate.dataset.critical = String(
+        pDmgSnap.destroyed || pDmgSnap.onFire || pDmgSnap.engineFailed || pDmgSnap.smokeLevel === 'heavy',
+      )
     }
 
     element('warnings').textContent = game.mode === 'crashed' || game.mode === 'ready' ? '' : [
@@ -1303,6 +1509,11 @@ async function start() {
     const dt = Math.max(0, Math.min(0.2, (now - last) / 1000))
     last = now
     const controller = padSession.sample()
+    if (controller.status === 'connected' && controller.mapping === 'standard') {
+      const padUsed = controller.buttons.some(b => b.pressed || b.value > 0.25)
+        || controller.axes.some(a => Math.abs(a) > 0.25)
+      if (padUsed) document.body.classList.add('gamepad-active')
+    }
     const mode = game.mode
     // A held press suppressed by the release guard is still a connected controller.
     game.controller(padSession.index)

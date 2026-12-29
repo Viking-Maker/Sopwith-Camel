@@ -76,3 +76,70 @@ test('HUD presets carry into flight and pause overrides stay independent', async
   expect(await pose()).toBe(true)
   await expect(page.locator('#reticle')).toBeHidden()
 })
+
+test('Brass Aviator HUD avoids overlaps on Android phone, iPad, and TV layouts', async ({ page }) => {
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/flight/?mode=dogfight&difficulty=Regular')
+  await expect(page.locator('#preflightLaunch')).toBeFocused({ timeout: 30000 })
+  await page.locator('#pair').tap()
+  await page.locator('#preflightLaunch').tap()
+  await page.evaluate(() => {
+    const api = (window as unknown as { __FLIGHT__: { setFrozen(v: boolean): void; stepTicks(n: number, fire?: boolean): void } }).__FLIGHT__
+    api.setFrozen(true)
+    api.stepTicks(14, true)
+  })
+
+  const checkClear = async (label: string, width: number, height: number) => {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => {
+      const api = (window as unknown as { __FLIGHT__: { stepTicks(n: number, fire?: boolean): void } }).__FLIGHT__
+      api.stepTicks(1, true)
+    })
+    const boxes = await page.evaluate(() => {
+      const rect = (id: string) => {
+        const el = document.getElementById(id)
+        if (!el || el.hidden) return null
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 ? { x: r.x, y: r.y, right: r.right, bottom: r.bottom, w: r.width, h: r.height } : null
+      }
+      const bezel = document.querySelector('.top-bezel')?.getBoundingClientRect()
+      const controls = document.querySelector('.top-controls')?.getBoundingClientRect()
+      return {
+        bezel: bezel ? { x: bezel.x, y: bezel.y, right: bezel.right, bottom: bezel.bottom } : null,
+        controls: controls ? { x: controls.x, y: controls.y, right: controls.right, bottom: controls.bottom } : null,
+        throttle: rect('throttleControl'),
+        asi: rect('airspeedDial'),
+        alt: rect('altimeterDial'),
+        damage: rect('damagePlate'),
+        fire: rect('fire'),
+        focus: rect('focusBtn'),
+        orders: rect('orders'),
+        brake: rect('brakeBtn'),
+        gunCell: rect('gunCell'),
+        pause: rect('pause'),
+      }
+    })
+    expect(boxes.bezel && boxes.controls && boxes.bezel.right <= boxes.controls.x + 2, `${label}: bezel vs controls`).toBe(true)
+    expect(boxes.throttle && boxes.asi && boxes.throttle.bottom <= boxes.asi.y + 4, `${label}: throttle vs ASI dial`).toBe(true)
+    expect(boxes.controls && boxes.fire && boxes.controls.bottom <= boxes.fire.y, `${label}: controls vs fire`).toBe(true)
+    expect(boxes.brake, `${label}: brake hidden at combat altitude`).toBeNull()
+    expect(boxes.asi && boxes.fire && boxes.asi.right < boxes.fire.x, `${label}: dials vs fire`).toBe(true)
+    await page.screenshot({ path: `test-results/hud/brass-${label}.png` })
+  }
+
+  await checkClear('phone-landscape', 844, 390)
+  await checkClear('ipad-landscape', 1024, 768)
+  await checkClear('tv-1280x720', 1280, 720)
+
+  // Tools popover opens cleanly and toggles Landing Aid without overlapping dials
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.locator('#toolsBtn').tap()
+  await expect(page.locator('#toolsMenu')).toBeVisible()
+  await page.screenshot({ path: 'test-results/hud/brass-phone-tools.png' })
+  await page.locator('#aid').tap()
+  await expect(page.locator('#aidState')).toHaveText('On')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#toolsMenu')).toBeHidden()
+})
+
