@@ -322,7 +322,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 0.32em;
-  max-width: 48%;
+  max-width: 100%;
   padding: 0.18em 0.42em;
   border: 1px solid currentColor;
   border-radius: 2px;
@@ -350,12 +350,111 @@
   min-width: 0;
 }
 
+.aircraft-board__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.16rem 0.55rem;
+  margin: 0;
+  padding: 0.28rem 0.42rem;
+  border: 1px dotted rgba(89, 71, 50, 0.58);
+  background: rgba(255, 250, 236, 0.24);
+  font: 700 0.74em/1.32 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.015em;
+  color: #3d2d1c;
+}
+
+.aircraft-board__summary-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.aircraft-board__summary-item[data-state="lost"],
+.aircraft-board__summary-item[data-state="critical"],
+.aircraft-board__value[data-state="lost"],
+.aircraft-board__value[data-state="critical"],
+.aircraft-board__damage-value[data-state="lost"],
+.aircraft-board__damage-value[data-state="critical"] {
+  color: #74251d;
+}
+
+.aircraft-board__summary-item[data-state="damaged"],
+.aircraft-board__value[data-state="damaged"],
+.aircraft-board__damage-value[data-state="damaged"] {
+  color: #74460f;
+}
+
+.aircraft-board__summary-item[data-state="intact"],
+.aircraft-board__value[data-state="intact"],
+.aircraft-board__damage-value[data-state="intact"] {
+  color: #264a2d;
+}
+
+.aircraft-board__summary-item[data-state="unknown"],
+.aircraft-board__value[data-state="unknown"],
+.aircraft-board__damage-value[data-state="unknown"] {
+  color: #6b5b45;
+  font-weight: 400;
+  font-style: italic;
+}
+
 .aircraft-board__details {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
   margin: 0;
   min-width: 0;
+}
+
+.aircraft-board__damage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  min-width: 0;
+}
+
+.aircraft-board__section-label {
+  margin: 0;
+  font: 700 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.aircraft-board__damage-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.15rem 0.5rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.aircraft-board__damage-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem;
+  min-width: 0;
+  border-bottom: 1px dotted rgba(89, 71, 50, 0.42);
+  padding-bottom: 0.1rem;
+}
+
+.aircraft-board__damage-label {
+  flex: 0 0 auto;
+  font: 700 0.7em/1.3 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.aircraft-board__damage-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  font: 700 0.8em/1.3 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #1e160f;
+  overflow-wrap: anywhere;
 }
 
 .aircraft-board__row {

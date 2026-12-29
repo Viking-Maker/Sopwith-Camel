@@ -2,6 +2,7 @@ import type { Aircraft } from '../campaign'
 import './aircraft-board.css'
 
 export type AircraftCondition = Aircraft['status']
+type AircraftDamageCondition = NonNullable<Aircraft['damage']>['condition']
 
 export interface AircraftBoardGroup {
   readonly condition: AircraftCondition
@@ -26,9 +27,31 @@ const CONDITIONS = [
   readonly shape: string
 }[]
 
+const AIRFRAME_COMPONENTS = [
+  { key: 'structure', label: 'Structure' },
+  { key: 'engine', label: 'Engine' },
+  { key: 'leftWing', label: 'Left wing' },
+  { key: 'rightWing', label: 'Right wing' },
+  { key: 'tail', label: 'Tail' },
+] as const satisfies readonly {
+  readonly key: keyof AircraftDamageCondition
+  readonly label: string
+}[]
+
+const SUMMARY_COMPONENTS = [
+  ...AIRFRAME_COMPONENTS,
+  { key: 'fuel', label: 'Tank' },
+  { key: 'guns', label: 'Guns' },
+] as const satisfies readonly {
+  readonly key: keyof AircraftDamageCondition
+  readonly label: string
+}[]
+
 const MODEL_LABELS: Record<Aircraft['model'], string> = {
   camel: 'Sopwith Camel F.1',
 }
+
+const NOT_RECORDED = 'Not recorded'
 
 function conditionFor(status: AircraftCondition) {
   return CONDITIONS.find(condition => condition.status === status)!
@@ -40,6 +63,84 @@ function sortieCountLabel(sorties: number): string {
 
 function aircraftCountLabel(count: number): string {
   return `${count} aircraft`
+}
+
+function isFraction(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+}
+
+function quantityText(value: number | undefined): string {
+  return isFraction(value) ? `${Math.round(value * 100)}%` : NOT_RECORDED
+}
+
+interface ComponentState {
+  readonly label: string
+  readonly state: 'unknown' | 'intact' | 'damaged' | 'critical' | 'lost'
+}
+
+function componentState(value: unknown, detached = false): ComponentState {
+  if (detached) return { label: 'Detached', state: 'lost' }
+  if (!isFraction(value)) return { label: NOT_RECORDED, state: 'unknown' }
+  const percent = `${Math.round(value * 100)}%`
+  if (value < 0.35) return { label: `Critical (${percent})`, state: 'critical' }
+  if (value < 1) return { label: `Damaged (${percent})`, state: 'damaged' }
+  return { label: `Intact (${percent})`, state: 'intact' }
+}
+
+function conditionValue(aircraft: Aircraft, key: keyof AircraftDamageCondition): unknown {
+  return aircraft.damage?.condition?.[key]
+}
+
+function pilotHealthState(value: unknown): ComponentState {
+  if (!isFraction(value)) return { label: NOT_RECORDED, state: 'unknown' }
+  const percent = `${Math.round(value * 100)}%`
+  if (value >= 1) return { label: `Uninjured (${percent})`, state: 'intact' }
+  if (value < 0.5) return { label: `Injured (${percent})`, state: 'critical' }
+  return { label: `Injured (${percent})`, state: 'damaged' }
+}
+
+function damageComponentState(aircraft: Aircraft, key: keyof AircraftDamageCondition): ComponentState {
+  const detached = key === 'leftWing'
+    ? aircraft.damage?.wingDetached === 'left'
+    : key === 'rightWing'
+      ? aircraft.damage?.wingDetached === 'right'
+      : false
+  return componentState(conditionValue(aircraft, key), detached)
+}
+
+function damageSummary(aircraft: Aircraft): string {
+  if (aircraft.status === 'lost') {
+    const damaged = SUMMARY_COMPONENTS
+      .map(component => ({ label: component.label, detail: damageComponentState(aircraft, component.key) }))
+      .filter(item => item.detail.state !== 'intact' && item.detail.state !== 'unknown')
+      .map(item => `${item.label} ${item.detail.label.toLowerCase()}`)
+    return damaged.length > 0
+      ? `Airframe lost; ${damaged.join(', ')}`
+      : 'Airframe lost'
+  }
+  if (!aircraft.damage) return 'Damage not recorded'
+  const damaged = SUMMARY_COMPONENTS
+    .map(component => ({ label: component.label, detail: damageComponentState(aircraft, component.key) }))
+    .filter(item => item.detail.state !== 'intact')
+    .map(item => item.detail.state === 'unknown'
+      ? `${item.label} not recorded`
+      : `${item.label} ${item.detail.label.toLowerCase()}`)
+  if (aircraft.damage.engineFailed) damaged.push('engine failure recorded')
+  if (aircraft.damage.leakingFuel) damaged.push('fuel leak recorded')
+  if (aircraft.damage.onFire) damaged.push('fire recorded')
+  return damaged.length > 0
+    ? `Damage: ${damaged.join(', ')}`
+    : 'No recorded damage'
+}
+
+function damageSummaryState(aircraft: Aircraft): 'unknown' | 'intact' | 'damaged' | 'lost' {
+  if (aircraft.status === 'lost') return 'lost'
+  if (!aircraft.damage) return 'unknown'
+  const states = SUMMARY_COMPONENTS.map(component => damageComponentState(aircraft, component.key).state)
+  if (states.some(state => state === 'critical' || state === 'damaged' || state === 'lost')) return 'damaged'
+  if (states.some(state => state === 'unknown')) return 'unknown'
+  if (aircraft.damage.engineFailed || aircraft.damage.leakingFuel || aircraft.damage.onFire) return 'damaged'
+  return 'intact'
 }
 
 /**
@@ -124,10 +225,48 @@ function createRecord(
 
   head.append(identity, badge)
 
+  const summary = document.createElement('div')
+  summary.className = 'aircraft-board__summary'
+  summary.dataset.field = 'summary'
+
+  function summaryItem(field: string, text: string, state?: string): HTMLSpanElement {
+    const span = document.createElement('span')
+    span.className = 'aircraft-board__summary-item'
+    span.dataset.field = field
+    if (state) span.dataset.state = state
+    span.textContent = text
+    return span
+  }
+
+  const fuelText = quantityText(aircraft.fuel)
+  const ammunitionText = quantityText(aircraft.stores)
+  const tankState = componentState(conditionValue(aircraft, 'fuel'))
+  const gunState = componentState(conditionValue(aircraft, 'guns'))
+  const pilotState = pilotHealthState(conditionValue(aircraft, 'pilot'))
+  summary.append(
+    summaryItem('summary-fuel', `Fuel ${fuelText}`, isFraction(aircraft.fuel) ? undefined : 'unknown'),
+    summaryItem(
+      'summary-ammunition',
+      `Ammunition ${ammunitionText}`,
+      isFraction(aircraft.stores) ? undefined : 'unknown',
+    ),
+    summaryItem('summary-damage', damageSummary(aircraft), damageSummaryState(aircraft)),
+    summaryItem(
+      'summary-pilot',
+      `Pilot health ${pilotState.state === 'unknown' ? NOT_RECORDED : pilotState.label}`,
+      pilotState.state,
+    ),
+  )
+
   const details = document.createElement('dl')
   details.className = 'aircraft-board__details'
 
-  function detail(field: string, labelText: string, valueText: string): HTMLElement {
+  function detail(
+    field: string,
+    labelText: string,
+    valueText: string,
+    options: { alias?: string; state?: string } = {},
+  ): HTMLElement {
     const row = document.createElement('div')
     row.className = 'aircraft-board__row'
     row.dataset.field = `${field}-row`
@@ -139,7 +278,15 @@ function createRecord(
     const value = document.createElement('dd')
     value.className = 'aircraft-board__value'
     value.dataset.field = field
-    value.textContent = valueText
+    if (options.state) value.dataset.state = options.state
+    if (options.alias) {
+      const alias = document.createElement('span')
+      alias.dataset.field = options.alias
+      alias.textContent = valueText
+      value.append(alias)
+    } else {
+      value.textContent = valueText
+    }
 
     row.append(label, value)
     details.append(row)
@@ -148,8 +295,60 @@ function createRecord(
 
   detail('model', 'Model', MODEL_LABELS[aircraft.model] ?? aircraft.model)
   detail('sorties', 'Sorties', sortieCountLabel(aircraft.sorties))
+  detail('fuel', 'Fuel quantity', fuelText, {
+    state: isFraction(aircraft.fuel) ? undefined : 'unknown',
+  })
+  detail('stores', 'Ammunition', ammunitionText, {
+    alias: 'ammunition',
+    state: isFraction(aircraft.stores) ? undefined : 'unknown',
+  })
+  detail('tank', 'Tank condition', tankState.label, {
+    alias: 'tank-condition',
+    state: tankState.state,
+  })
+  detail('guns', 'Gun condition', gunState.label, {
+    alias: 'gun-condition',
+    state: gunState.state,
+  })
+  detail('pilot', 'Pilot health', pilotState.label, {
+    alias: 'pilot-health',
+    state: pilotState.state,
+  })
+  // Pilot condition is recorded separately from airframe damage and is never
+  // folded into the damage summary or used to change the aircraft condition.
 
-  record.append(head, details)
+  const damage = document.createElement('div')
+  damage.className = 'aircraft-board__damage'
+
+  const damageLabel = document.createElement('p')
+  damageLabel.className = 'aircraft-board__section-label'
+  damageLabel.textContent = 'Airframe damage'
+
+  const damageList = document.createElement('dl')
+  damageList.className = 'aircraft-board__damage-list'
+
+  for (const component of AIRFRAME_COMPONENTS) {
+    const state = damageComponentState(aircraft, component.key)
+    const row = document.createElement('div')
+    row.className = 'aircraft-board__damage-item'
+    row.dataset.field = `${component.key}-row`
+
+    const label = document.createElement('dt')
+    label.className = 'aircraft-board__damage-label'
+    label.textContent = component.label
+
+    const value = document.createElement('dd')
+    value.className = 'aircraft-board__damage-value'
+    value.dataset.field = component.key
+    value.dataset.state = state.state
+    value.textContent = state.label
+
+    row.append(label, value)
+    damageList.append(row)
+  }
+
+  damage.append(damageLabel, damageList)
+  record.append(head, summary, details, damage)
   item.append(record)
   return item
 }
@@ -159,8 +358,10 @@ let boardSequence = 0
 /**
  * Builds a read-only aircraft readiness board from the campaign inventory.
  * Totals, condition text and geometric shapes make each state legible without
- * color. The board never offers service actions, allocation or flight release;
- * the surrounding screen owns navigation.
+ * color. Fuel and ammunition quantities stay separate from tank and gun
+ * condition, and recorded damage shows wing and component states without
+ * inventing values for legacy saves. The board never offers service actions,
+ * allocation or flight release; the surrounding screen owns navigation.
  */
 export function createAircraftBoard(aircraft: readonly Aircraft[]): HTMLElement {
   boardSequence += 1
