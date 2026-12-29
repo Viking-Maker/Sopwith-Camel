@@ -114,8 +114,9 @@
 }
 .campaign-paper [role=alert]:not(:empty) { margin-top: 1em; color: #852720 }
 
-/* Squadron roll sheet: keep the paper's header, footer and controls fixed while records scroll. */
-.campaign-paper.campaign-paper--roll {
+/* Squadron roll and newspaper sheets: keep header, footer and controls fixed while content scrolls. */
+.campaign-paper.campaign-paper--roll,
+.campaign-paper.campaign-paper--news {
   display: flex;
   flex-direction: column;
   width: min(100%, 72rem);
@@ -123,11 +124,14 @@
 }
 
 .campaign-paper--roll > header,
-.campaign-paper--roll > footer {
+.campaign-paper--roll > footer,
+.campaign-paper--news > header,
+.campaign-paper--news > footer {
   flex: 0 0 auto;
 }
 
-.campaign-paper--roll > .paper-body {
+.campaign-paper--roll > .paper-body,
+.campaign-paper--news > .paper-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -136,16 +140,19 @@
   overscroll-behavior: contain;
 }
 
-.campaign-paper--roll .squadron-roll {
+.campaign-paper--roll .squadron-roll,
+.campaign-paper--news .squadron-news {
   margin-inline: auto;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
-.campaign-paper--roll > footer button {
+.campaign-paper--roll > footer button,
+.campaign-paper--news > footer button {
   min-width: 5.2em;
 }
 
-.campaign-paper--roll > footer button:disabled {
+.campaign-paper--roll > footer button:disabled,
+.campaign-paper--news > footer button:disabled {
   opacity: .45;
   cursor: default;
 }
@@ -163,5 +170,6 @@
   .campaign-paper > footer { padding-top: .4em }
   .entry { margin: 0 0 .25em }
   .dossier { grid-template-columns: 20% minmax(0,1fr) }
-  .campaign-paper--roll > .paper-body { padding-bottom: 4px }
+  .campaign-paper--roll > .paper-body,
+  .campaign-paper--news > .paper-body { padding-bottom: 4px }
 }
