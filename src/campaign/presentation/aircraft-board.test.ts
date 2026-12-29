@@ -94,3 +94,65 @@ test('duplicate models with distinct serials remain separate inventory records',
   expect(serviceable.map(item => item.model)).toEqual(['camel', 'camel'])
   expect(serviceable.map(item => item.sorties)).toEqual([1, 4])
 })
+
+test('Astra18 supplies and damage stay on their own records without changing grouping or mutation', () => {
+  const condition = {
+    structure: 1,
+    engine: 1,
+    leftWing: 0.45,
+    rightWing: 1,
+    tail: 1,
+    fuel: 1,
+    guns: 1,
+    pilot: 0.6,
+  }
+  const snapshot = {
+    aircraftId: 'B7214',
+    condition,
+    leakingFuel: false,
+    onFire: false,
+    fireIntensity: 0,
+    smokeLevel: 'none' as const,
+    destroyed: false,
+    outcome: 'none' as const,
+    engineFailed: false,
+    wingDetached: null,
+    propellerFactor: 1,
+    canFireGuns: true,
+    hitCount: 1,
+    detachedPartsCount: 0,
+    lastComponentHit: null,
+    recentHitFlash: 0,
+    repairAvailable: false,
+  }
+  const v2 = deepFreeze<Aircraft>({
+    ...camel('B7214', 'serviceable', 1),
+    fuel: 0,
+    stores: 0,
+    damage: snapshot,
+  })
+  const legacy = deepFreeze(camel('B7218', 'serviceable', 2))
+  const lost = deepFreeze<Aircraft>({
+    ...camel('B7225', 'lost', 3),
+    fuel: 0.25,
+    stores: 0.5,
+    damage: { ...snapshot, aircraftId: 'B7225', destroyed: true, outcome: 'ground-impact' },
+  })
+  const before = JSON.stringify([v2, legacy, lost])
+
+  const board = buildAircraftBoard([v2, legacy, lost])
+
+  expect(board.totals).toEqual({ serviceable: 2, damaged: 0, lost: 1 })
+  expect(board.zeroReady).toBe(false)
+  expect(board.groups.map(group => group.aircraft.map(item => item.id))).toEqual([
+    ['B7214', 'B7218'],
+    [],
+    ['B7225'],
+  ])
+  expect(v2.fuel).toBe(0)
+  expect(v2.stores).toBe(0)
+  expect(v2.damage?.condition.leftWing).toBe(0.45)
+  expect(legacy.fuel).toBeUndefined()
+  expect(legacy.damage).toBeUndefined()
+  expect(JSON.stringify([v2, legacy, lost])).toBe(before)
+})

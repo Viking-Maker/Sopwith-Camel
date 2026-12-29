@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { AircraftDamageSnapshot } from '../src/flight/damage'
 
 test.use({
   hasTouch: true,
@@ -7,7 +8,7 @@ test.use({
   launchOptions: { executablePath: process.env.CHROMIUM_PATH, args: ['--disable-webgl'] },
 })
 
-const SHOT_DIR = 'docs/screenshots/ds09'
+const SHOT_DIR = 'docs/screenshots/ds13'
 mkdirSync(SHOT_DIR, { recursive: true })
 
 interface SeedPilot {
@@ -30,10 +31,28 @@ interface SeedAircraft {
   model: 'camel'
   status: 'serviceable' | 'damaged' | 'lost'
   sorties: number
+  fuel?: number
+  stores?: number
+  damage?: AircraftDamageSnapshot
+}
+
+interface SeedOutcome {
+  id: string
+  date: string
+  pilotId: string
+  aircraftId: string
+  fate: 'returned' | 'killed' | 'captured'
+  condition: 'serviceable' | 'damaged' | 'lost'
+  victories: number
+  missionId?: string
+  mission?: 'patrol' | 'intercept' | 'defence'
+  objective?: 'completed' | 'failed' | 'withdrawn'
+  health?: number
+  replacementPilotId?: string
 }
 
 interface SeedCampaign {
-  version: 1
+  version: 1 | 2
   chapter: 1918
   id: string
   revision: number
@@ -43,7 +62,7 @@ interface SeedCampaign {
   squadron: { name: string; faction: 'allied'; playerId: string; reputation: number }
   pilots: SeedPilot[]
   aircraft: SeedAircraft[]
-  history: []
+  history: SeedOutcome[]
   battlefield: { sector: string; control: number; home: string; operational: boolean }
 }
 
@@ -146,6 +165,119 @@ function longInventoryCampaign(): SeedCampaign {
     aircraft.push(camel(`B${7100 + n}`, status, n))
   }
   return makeCampaign('long-aircraft-slot', aircraft)
+}
+
+function damageSnapshot(
+  aircraftId: string,
+  condition: Partial<AircraftDamageSnapshot['condition']> = {},
+  overrides: Partial<AircraftDamageSnapshot> = {},
+): AircraftDamageSnapshot {
+  return {
+    aircraftId,
+    condition: {
+      structure: 1,
+      engine: 1,
+      leftWing: 1,
+      rightWing: 1,
+      tail: 1,
+      fuel: 1,
+      guns: 1,
+      pilot: 1,
+      ...condition,
+    },
+    leakingFuel: false,
+    onFire: false,
+    fireIntensity: 0,
+    smokeLevel: 'none',
+    destroyed: false,
+    outcome: 'none',
+    engineFailed: false,
+    wingDetached: null,
+    propellerFactor: 1,
+    canFireGuns: true,
+    hitCount: 0,
+    detachedPartsCount: 0,
+    lastComponentHit: null,
+    recentHitFlash: 0,
+    repairAvailable: false,
+    ...overrides,
+  }
+}
+
+function astra18Campaign(): SeedCampaign {
+  return {
+    ...makeCampaign('astra18-aircraft-slot', [
+      {
+        ...camel('B7214', 'serviceable', 0),
+        fuel: 0,
+        stores: 0,
+        damage: damageSnapshot('B7214'),
+      },
+      {
+        ...camel('B7218', 'damaged', 2),
+        fuel: 0.42,
+        stores: 0.67,
+        damage: damageSnapshot('B7218', { leftWing: 0.45 }, { hitCount: 2 }),
+      },
+      {
+        ...camel('B7221', 'damaged', 3),
+        fuel: 0.3,
+        stores: 0.5,
+        damage: damageSnapshot(
+          'B7221',
+          { structure: 0.5, engine: 0.8, rightWing: 0.2, pilot: 0.6 },
+          { hitCount: 3 },
+        ),
+      },
+      {
+        ...camel('B7225', 'lost', 5),
+        fuel: 0,
+        stores: 0.25,
+        damage: damageSnapshot(
+          'B7225',
+          { structure: 0, engine: 0, leftWing: 0, rightWing: 0.1, tail: 0.3, fuel: 0, guns: 0, pilot: 0 },
+          {
+            destroyed: true,
+            outcome: 'structural-failure',
+            wingDetached: 'left',
+            leakingFuel: true,
+            onFire: true,
+            engineFailed: true,
+            canFireGuns: false,
+            hitCount: 9,
+            detachedPartsCount: 1,
+          },
+        ),
+      },
+      {
+        ...camel('B7231', 'serviceable', 4),
+        fuel: 0.85,
+        stores: 1,
+        damage: damageSnapshot('B7231'),
+      },
+      // An untouched pre-Astra18 aircraft stays in a migrated v2 campaign.
+      camel('B7240', 'serviceable', 1),
+    ]),
+    version: 2,
+    revision: 2,
+    parentRevision: 1,
+    date: '1918-04-02',
+    history: [
+      {
+        id: 'h1',
+        date: '1918-04-01',
+        missionId: 'm1',
+        mission: 'patrol',
+        objective: 'completed',
+        pilotId: 'P1',
+        aircraftId: 'B7214',
+        fate: 'returned',
+        condition: 'serviceable',
+        victories: 1,
+        health: 1,
+      },
+    ],
+  }
 }
 
 async function seedCampaigns(page: Page, records: SeedCampaign[]): Promise<void> {
@@ -267,9 +399,11 @@ async function recordVisible(page: Page, id: string): Promise<boolean> {
     const container = element.closest('.paper-body')!
     const entryRect = element.getBoundingClientRect()
     const containerRect = container.getBoundingClientRect()
-    return entryRect.bottom > containerRect.top + 1 &&
-      entryRect.top < containerRect.bottom - 1 &&
-      entryRect.bottom <= innerHeight + 1 && entryRect.top >= -1
+    const visibleTop = Math.max(entryRect.top, containerRect.top, 0)
+    const visibleBottom = Math.min(entryRect.bottom, containerRect.bottom, innerHeight)
+    // Detail-rich cards can be taller than the landscape viewport; reaching
+    // the last record means a readable strip of that record is on screen.
+    return visibleBottom - visibleTop >= Math.min(24, entryRect.height)
   })
 }
 
@@ -338,6 +472,33 @@ test('fresh four-Camel stock shows totals, records and returns focus to Aircraft
   await expect(board.locator('[data-field="readiness-note"]')).toHaveText(
     'Recorded condition only. This board does not reserve aircraft or clear them for takeoff.',
   )
+  // Legacy records must say the values are missing, never invent full health.
+  await expect(board.locator('[data-field="fuel"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="stores"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="tank"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="guns"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="pilot"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="leftWing"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="rightWing"]')).toHaveText([
+    'Not recorded', 'Not recorded', 'Not recorded', 'Not recorded',
+  ])
+  await expect(board.locator('[data-field="summary-fuel"]').first()).toHaveText('Fuel Not recorded')
+  await expect(board.locator('[data-field="summary-ammunition"]').first()).toHaveText('Ammunition Not recorded')
+  await expect(board.locator('[data-field="summary-damage"]').first()).toHaveText('Damage not recorded')
+  await expect(board.locator('[data-field="summary-pilot"]').first()).toHaveText('Pilot health Not recorded')
+  await expect(board).not.toContainText('100%')
   await expectReadOnly(board)
   await expectNoHorizontalOverflow(page)
   await page.screenshot({ path: `${SHOT_DIR}/01-fresh-1280x720.png` })
@@ -645,4 +806,137 @@ test('Xbox D-pad opens and pages the long board and B returns focus to Aircraft'
   await expect(aircraftButton).toBeFocused()
   await expect(page.locator('.campaign-paper > header time')).toHaveText('1 April 1918')
   expect(await readCampaigns(page)).toEqual([seeded])
+})
+
+test('Astra18 supplies, wing damage and pilot health stay separate while legacy values remain unrecorded', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const seeded = astra18Campaign()
+  await openSeededCampaign(page, seeded)
+
+  const aircraftButton = page.getByRole('button', { name: 'Aircraft', exact: true })
+  await aircraftButton.click()
+  const board = page.locator('.aircraft-board')
+  await expect(board).toBeVisible()
+  await expect(board.locator('[data-total-value]')).toHaveText(['3', '2', '1'])
+  expect(await board.locator('.aircraft-board__record').evaluateAll(elements =>
+    elements.map(element => element.getAttribute('data-aircraft-id')))).toEqual([
+    'B7214', 'B7231', 'B7240', 'B7218', 'B7221', 'B7225',
+  ])
+
+  // Zero fuel and empty stores are recorded values, not missing data. Empty
+  // guns stores do not mark intact guns as damaged.
+  const zero = record(page, 'B7214')
+  await expect(zero).toHaveAttribute('data-condition', 'serviceable')
+  await expect(zero.locator('[data-field="fuel"]')).toHaveText('0%')
+  await expect(zero.locator('[data-field="stores"]')).toHaveText('0%')
+  await expect(zero.locator('[data-field="tank"]')).toHaveText('Intact (100%)')
+  await expect(zero.locator('[data-field="guns"]')).toHaveText('Intact (100%)')
+  await expect(zero.locator('[data-field="pilot"]')).toHaveText('Uninjured (100%)')
+  await expect(zero.locator('[data-field="summary-fuel"]')).toHaveText('Fuel 0%')
+  await expect(zero.locator('[data-field="summary-ammunition"]')).toHaveText('Ammunition 0%')
+  await expect(zero.locator('[data-field="summary-damage"]')).toHaveText('No recorded damage')
+  await expect(zero.locator('[data-field="summary-pilot"]')).toHaveText('Pilot health Uninjured (100%)')
+
+  // Different wings are reported independently.
+  const leftWing = record(page, 'B7218')
+  await expect(leftWing).toHaveAttribute('data-condition', 'damaged')
+  await expect(leftWing.locator('[data-field="fuel"]')).toHaveText('42%')
+  await expect(leftWing.locator('[data-field="stores"]')).toHaveText('67%')
+  await expect(leftWing.locator('[data-field="leftWing"]')).toHaveText('Damaged (45%)')
+  await expect(leftWing.locator('[data-field="leftWing"]')).toHaveAttribute('data-state', 'damaged')
+  await expect(leftWing.locator('[data-field="rightWing"]')).toHaveText('Intact (100%)')
+  await expect(leftWing.locator('[data-field="rightWing"]')).toHaveAttribute('data-state', 'intact')
+  await expect(leftWing.locator('[data-field="summary-damage"]')).toHaveText(
+    'Damage: Left wing damaged (45%)',
+  )
+
+  const rightWing = record(page, 'B7221')
+  await expect(rightWing).toHaveAttribute('data-condition', 'damaged')
+  await expect(rightWing.locator('[data-field="structure"]')).toHaveText('Damaged (50%)')
+  await expect(rightWing.locator('[data-field="engine"]')).toHaveText('Damaged (80%)')
+  await expect(rightWing.locator('[data-field="leftWing"]')).toHaveText('Intact (100%)')
+  await expect(rightWing.locator('[data-field="rightWing"]')).toHaveText('Critical (20%)')
+  await expect(rightWing.locator('[data-field="rightWing"]')).toHaveAttribute('data-state', 'critical')
+  await expect(rightWing.locator('[data-field="summary-damage"]')).toContainText(
+    'Right wing critical (20%)',
+  )
+  await expect(rightWing.locator('[data-field="summary-damage"]')).not.toContainText('Left wing')
+  await expect(rightWing.locator('[data-field="summary-damage"]')).not.toContainText('Pilot')
+  await expect(rightWing.locator('[data-field="pilot"]')).toHaveText('Injured (60%)')
+  await expect(rightWing.locator('[data-field="pilot"]')).toHaveAttribute('data-state', 'damaged')
+  await expect(rightWing.locator('[data-field="summary-pilot"]')).toHaveText('Pilot health Injured (60%)')
+
+  // A lost serial remains in the lost group even when its damage snapshot also
+  // records destroyed components and a detached wing.
+  const lost = record(page, 'B7225')
+  await expect(lost).toHaveAttribute('data-condition', 'lost')
+  await expect(board.locator('.aircraft-board__group[data-condition="lost"]')).toContainText('B7225')
+  await expect(board.locator('.aircraft-board__group[data-condition="serviceable"]')).not.toContainText('B7225')
+  await expect(lost.locator('[data-field="fuel"]')).toHaveText('0%')
+  await expect(lost.locator('[data-field="stores"]')).toHaveText('25%')
+  await expect(lost.locator('[data-field="leftWing"]')).toHaveText('Detached')
+  await expect(lost.locator('[data-field="rightWing"]')).toHaveText('Critical (10%)')
+  await expect(lost.locator('[data-field="pilot"]')).toHaveText('Injured (0%)')
+  await expect(lost.locator('[data-field="summary-damage"]')).toContainText('Airframe lost;')
+  await expect(lost.locator('[data-field="summary-damage"]')).toContainText('Left wing detached')
+  await expect(lost.locator('[data-field="summary-damage"]')).toHaveAttribute('data-state', 'lost')
+  await expect(lost.locator('[data-field="summary-pilot"]')).toHaveText('Pilot health Injured (0%)')
+
+  // An untouched aircraft in the migrated campaign has no Astra18 values and
+  // must not display invented full-health or full-ammunition measurements.
+  const missing = record(page, 'B7240')
+  await expect(missing).toHaveAttribute('data-condition', 'serviceable')
+  await expect(missing.locator('[data-field="fuel"]')).toHaveText('Not recorded')
+  await expect(missing.locator('[data-field="stores"]')).toHaveText('Not recorded')
+  await expect(missing.locator('[data-field="tank"]')).toHaveText('Not recorded')
+  await expect(missing.locator('[data-field="guns"]')).toHaveText('Not recorded')
+  await expect(missing.locator('[data-field="pilot"]')).toHaveText('Not recorded')
+  await expect(missing.locator('[data-field="summary-damage"]')).toHaveText('Damage not recorded')
+  await expect(missing.locator('[data-field="summary-pilot"]')).toHaveText('Pilot health Not recorded')
+  await expect(missing).not.toContainText('100%')
+  await expect(missing).not.toContainText('0%')
+
+  const full = record(page, 'B7231')
+  await expect(full.locator('[data-field="fuel"]')).toHaveText('85%')
+  await expect(full.locator('[data-field="stores"]')).toHaveText('100%')
+  await expect(full.locator('[data-field="summary-damage"]')).toHaveText('No recorded damage')
+
+  await expectReadOnly(board)
+  await expectNoHorizontalOverflow(page)
+  await page.screenshot({ path: `${SHOT_DIR}/07-supplies-1280x720.png` })
+  expect(await readCampaigns(page)).toEqual([seeded])
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(aircraftButton).toBeFocused()
+  expect(await readCampaigns(page)).toEqual([seeded])
+
+  for (const viewport of [
+    { width: 390, height: 844, shot: '08-supplies-390x844.png' },
+    { width: 844, height: 390, shot: '09-supplies-844x390.png' },
+  ]) {
+    await page.setViewportSize(viewport)
+    await openSeededCampaign(page, seeded)
+    const touchAircraft = page.getByRole('button', { name: 'Aircraft', exact: true })
+    await touchAircraft.tap()
+    const touchBoard = page.locator('.aircraft-board')
+    await expect(touchBoard).toBeVisible()
+    await expect(touchBoard.locator('[data-total-value]')).toHaveText(['3', '2', '1'])
+    await expect(record(page, 'B7214').locator('[data-field="summary-ammunition"]')).toHaveText(
+      'Ammunition 0%',
+    )
+    await expect(record(page, 'B7221').locator('[data-field="rightWing"]')).toHaveText('Critical (20%)')
+    await expect(record(page, 'B7240').locator('[data-field="summary-fuel"]')).toHaveText(
+      'Fuel Not recorded',
+    )
+    await expectReadOnly(touchBoard)
+    await expectNoHorizontalOverflow(page)
+    await page.screenshot({ path: `${SHOT_DIR}/${viewport.shot}` })
+    expect(await readCampaigns(page)).toEqual([seeded])
+
+    await page.getByRole('button', { name: 'Back', exact: true }).tap()
+    await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+    await expect(touchAircraft).toBeFocused()
+    expect(await readCampaigns(page)).toEqual([seeded])
+  }
 })
