@@ -1,0 +1,365 @@
+/* Mission log — aged squadron ledger matching the campaign papers. */
+
+.mission-log {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 68rem);
+  max-width: 100%;
+  margin: 0;
+  color: #251d13;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.34) 0%, transparent 44%, rgba(120, 94, 58, 0.09) 50%, transparent 54%, rgba(92, 68, 38, 0.14) 100%),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.028) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top left, #f6ecd4 0%, #ecdcb8 58%, #dcc392 100%);
+  border: 2px solid #594732;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.58),
+    inset 0 0 0 5px #f0e2c0,
+    inset 0 0 0 6.5px rgba(89, 71, 50, 0.55),
+    inset 0 0 48px rgba(104, 78, 42, 0.22);
+  padding: clamp(0.85rem, 2.4vw, 1.65rem) clamp(0.95rem, 2.8vw, 1.9rem);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(16px, calc(10px + 0.55vw), 19px);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.mission-log *,
+.mission-log *::before,
+.mission-log *::after {
+  box-sizing: border-box;
+}
+
+.mission-log::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 94% 8%, rgba(130, 95, 52, 0.17), transparent 32%),
+    radial-gradient(circle at 5% 96%, rgba(110, 80, 44, 0.15), transparent 32%);
+}
+
+.mission-log > * {
+  position: relative;
+}
+
+.mission-log__masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem 1rem;
+  border-bottom: 2px solid #3c3022;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.mission-log__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.mission-log__kicker {
+  margin: 0;
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.mission-log__title {
+  margin: 0;
+  font: 700 1.52em/1.06 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.mission-log__roundel {
+  flex: 0 0 auto;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: radial-gradient(#a62f23 0 26%, #f5ebd2 27% 50%, #1d3c5c 51% 100%);
+  border: 2px solid #3c3022;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.28);
+}
+
+.mission-log__note {
+  margin: 0 0 0.58rem;
+  padding: 0.32rem 0.55rem;
+  border-left: 3px solid #7a5c39;
+  background: rgba(122, 92, 57, 0.08);
+  font: 700 0.8em/1.38 'Courier New', Courier, ui-monospace, monospace;
+  color: #3f3021;
+}
+
+.mission-log__empty {
+  margin: 0.55rem 0 0.1rem;
+  padding: 0.8rem 0.9rem;
+  border: 1.5px solid rgba(89, 71, 50, 0.68);
+  border-left: 5px solid #6c5437;
+  background: rgba(255, 250, 236, 0.3);
+}
+
+.mission-log__empty-title {
+  margin: 0;
+  font: 700 1.08em/1.3 Georgia, 'Times New Roman', serif;
+  color: #211911;
+}
+
+.mission-log__empty-text {
+  margin: 0.25rem 0 0;
+  font: 400 0.9em/1.4 Georgia, 'Times New Roman', serif;
+  color: #4a3824;
+}
+
+.mission-log__entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.mission-log__item {
+  min-width: 0;
+}
+
+.mission-log__entry {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 0.7fr) minmax(0, 3fr);
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.48rem 0.65rem 0.52rem;
+  border: 1px solid rgba(89, 71, 50, 0.68);
+  border-left: 4px solid #6c5437;
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 238, 0.46), rgba(239, 224, 190, 0.3)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+  box-shadow:
+    0 1px 0 rgba(255, 251, 238, 0.55),
+    inset 0 0 14px rgba(104, 78, 42, 0.08);
+}
+
+.mission-log__entry[data-fate="returned"] {
+  border-left-color: #3d6a43;
+}
+
+.mission-log__entry[data-fate="captured"] {
+  border-left-color: #9a621d;
+}
+
+.mission-log__entry[data-fate="killed"] {
+  border-left-color: #8a2b21;
+}
+
+.mission-log__entry-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  padding-right: 0.7rem;
+  border-right: 1px dotted rgba(89, 71, 50, 0.5);
+}
+
+.mission-log__date {
+  margin: 0;
+  font: 700 1.02em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.01em;
+  color: #1f1710;
+  overflow-wrap: anywhere;
+}
+
+.mission-log__victories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.35rem;
+  margin: 0;
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.mission-log__victories-label {
+  min-width: 0;
+}
+
+.mission-log .mission-log__victories-value {
+  display: inline;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 700 1.35em/1.1 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: #1e160f;
+}
+
+.mission-log__details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 0.3rem 0.65rem;
+  align-items: start;
+  margin: 0;
+  min-width: 0;
+}
+
+.mission-log__field {
+  min-width: 0;
+}
+
+.mission-log__label {
+  margin: 0 0 0.11rem;
+  font: 700 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.mission-log__value {
+  margin: 0;
+  min-width: 0;
+  font: 700 0.95em/1.32 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #1e160f;
+  overflow-wrap: anywhere;
+}
+
+.mission-log__value--pilot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.35rem;
+  font: 400 0.95em/1.32 Georgia, 'Times New Roman', serif;
+}
+
+.mission-log__value--badge {
+  font-weight: 400;
+}
+
+.mission-log__pilot-name {
+  min-width: 0;
+  font: 700 1.05em/1.28 Georgia, 'Times New Roman', serif;
+  color: #1e160f;
+  overflow-wrap: anywhere;
+}
+
+.mission-log__pilot-id {
+  flex: 0 0 auto;
+  padding: 0.08em 0.34em;
+  border: 1px solid rgba(60, 48, 34, 0.55);
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.45);
+  font: 700 0.78em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  color: #3c3022;
+}
+
+.mission-log__badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.14em 0.45em;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.42);
+  font: 700 0.82em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.mission-log__badge[data-fate="returned"],
+.mission-log__badge[data-condition="serviceable"] {
+  color: #264a2d;
+}
+
+.mission-log__badge[data-fate="captured"],
+.mission-log__badge[data-condition="damaged"] {
+  color: #74460f;
+}
+
+.mission-log__badge[data-fate="killed"],
+.mission-log__badge[data-condition="lost"] {
+  color: #7e241b;
+}
+
+@media (max-width: 62rem) {
+  .mission-log__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 44rem) {
+  .mission-log__entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.42rem;
+    align-items: start;
+    padding: 0.5rem 0.58rem 0.55rem;
+  }
+
+  .mission-log__entry-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.15rem 0.7rem;
+    padding-right: 0;
+    padding-bottom: 0.32rem;
+    border-right: 0;
+    border-bottom: 1px dotted rgba(89, 71, 50, 0.5);
+  }
+}
+
+@media (max-width: 28rem) {
+  .mission-log__details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+
+  .mission-log__label {
+    margin-bottom: 0.05rem;
+  }
+}
+
+@media (max-height: 30rem) and (min-width: 30rem) {
+  .mission-log {
+    padding-top: 0.65rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .mission-log__masthead {
+    padding-bottom: 0.32rem;
+    margin-bottom: 0.42rem;
+  }
+
+  .mission-log__roundel {
+    width: 1.75em;
+    height: 1.75em;
+  }
+
+  .mission-log__note {
+    margin-bottom: 0.4rem;
+    padding: 0.25rem 0.45rem;
+  }
+
+  .mission-log__entries {
+    gap: 0.45rem;
+  }
+
+  .mission-log__entry {
+    padding-top: 0.38rem;
+    padding-bottom: 0.4rem;
+  }
+}
