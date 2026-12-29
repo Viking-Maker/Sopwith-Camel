@@ -194,7 +194,18 @@ function pointToSegmentDistance(p: Vec3, a: Vec3, b: Vec3): number {
  */
 export class FirstContactEncounter {
   readonly combat: Combat
-  readonly playerDamage: AircraftDamage
+  playerDamage: AircraftDamage
+  private parked?: { damage: AircraftDamage, pose: FlightState }
+
+  bindAirframes(active: AircraftDamage, spare: AircraftDamage, pose: FlightState) {
+    this.playerDamage = active
+    this.playerTargetScratch[0]!.id = active.aircraftId
+    this.parked = { damage: spare, pose }
+    this.playerTargetScratch.length = 1
+    this.playerTargetScratch.push({ id: spare.aircraftId, team: PLAYER_TEAM, start: pose.position,
+      end: pose.position, radius: AIRCRAFT_HIT_RADIUS })
+  }
+
   readonly enemyDamage: AircraftDamage
   private pilot: Pilot
   private difficultySetting: Difficulty
@@ -495,7 +506,14 @@ export class FirstContactEncounter {
     }
 
     for (const impact of impacts) {
-      const isPlayerHit = impact.targetId === PLAYER_AIRCRAFT_ID
+      const isPlayerHit = impact.targetId === this.playerDamage.aircraftId
+      const parked = this.parked
+      if (parked && impact.targetId === parked.damage.aircraftId) {
+        parked.damage.applyDamageEvent({ ...impact, targetId: parked.damage.aircraftId,
+          targetTeam: PLAYER_TEAM, shooterTeam: ENEMY_TEAM, shooterPosition: shooterPos,
+          timeSeconds: this.elapsedSeconds, tick: this.tickCount },
+        parked.pose.position, parked.pose.orientation)
+      }
       if (isPlayerHit) {
         this.enemyHitsOnPlayerCount += 1
         this.incomingHitFlash = 1
@@ -505,7 +523,7 @@ export class FirstContactEncounter {
           timeSeconds: this.elapsedSeconds,
           shooterId: ENEMY_AIRCRAFT_ID,
           shooterTeam: ENEMY_TEAM,
-          targetId: PLAYER_AIRCRAFT_ID,
+          targetId: this.playerDamage.aircraftId,
           targetTeam: PLAYER_TEAM,
           projectileId: impact.projectileId,
           gun: impact.gun,
@@ -567,7 +585,7 @@ export class FirstContactEncounter {
     const event: DamageEvent = {
       tick: this.tickCount,
       timeSeconds: this.elapsedSeconds,
-      shooterId: PLAYER_AIRCRAFT_ID,
+      shooterId: impact.shooterId,
       shooterTeam: PLAYER_TEAM,
       targetId: ENEMY_AIRCRAFT_ID,
       targetTeam: ENEMY_TEAM,

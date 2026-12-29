@@ -62,6 +62,7 @@ export class Flight {
   leveling = true
   private sector = new SectorTurn()
   get returning() { return this.sector.returning }
+  outOfFuel = false
   boosting = false
   private boostRemaining = 3
   private accumulator = 0
@@ -138,11 +139,11 @@ export class Flight {
   }
 
   private tick(input: Controls) {
-    this.updatePower(input, !!(this.damage?.engineFailed || this.damage?.isDestroyed))
+    this.updatePower(input, !!(this.outOfFuel || this.damage?.engineFailed || this.damage?.isDestroyed))
     this.previous = this.state
     this.braking = this.grounded && !!input.brake
     if (this.grounded) {
-      const effectiveThrottle = this.damage?.engineFailed || this.damage?.isDestroyed
+      const effectiveThrottle = this.outOfFuel || this.damage?.engineFailed || this.damage?.isDestroyed
         ? 0
         : (this.boosting ? 1 : this.throttle)
       const { state, lift } = roll(this.state, this.gear, effectiveThrottle,
@@ -165,7 +166,7 @@ export class Flight {
     const config = this.damage ? this.damage.applyToConfig(baseConfig) : baseConfig
     const levelingRoll = assisted ? MathUtils.clamp(attitude(this.state).z, -0.15, 0.15) : 0
     const rawInput = {
-      throttle: this.boosting ? 1 : this.throttle,
+      throttle: this.outOfFuel ? 0 : this.boosting ? 1 : this.throttle,
       roll: this.returning ? 0 : input.roll || levelingRoll,
       pitch: input.pitch,
     }

@@ -1,5 +1,9 @@
 # Project status
 
+## Astra17 · In review
+
+Based on develop 225b651, [Airfield Drill](AIRFIELD_SERVICE.md) connects C12 and DS04 to a live First Contact battle. Check short final, runway departure, interruption and roster continuity with the unit and browser tests linked there. Physical Xbox, Android and iPad verification and campaign sortie integration remain pending.
+
 ## Astra16 · In review
 
 Started from develop d635c04 after #34 and #35. [Campaign](CAMPAIGN.md) adds local slots, pilot creation and headquarters. The outcome handler records loss and replacement in tests. Connecting a playable campaign sortie is future work. Check first posting time and navigation on the three physical devices.

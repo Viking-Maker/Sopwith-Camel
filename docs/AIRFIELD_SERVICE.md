@@ -1,6 +1,35 @@
 # C12 · Airfield service and finite inventory
 
-[AirfieldService](../src/simulation/airfield.ts) owns the roster and pending work for one battle. No standalone mode creates one. [Campaign](CAMPAIGN.md#airfields) defines the proposed durations. The following choices are provisional tuning.
+[AirfieldService](../src/simulation/airfield.ts) owns the roster and pending work for one battle. The standalone Airfield Drill creates one for Vert Galant. [Campaign](CAMPAIGN.md#airfields) defines the proposed durations. The following choices are provisional tuning.
+
+## Astra17 · Airfield Drill
+
+Choose **Free Flight → Airfield Drill** or open `/flight/?mode=airfield`. The drill starts on short final beside the hangars with the throttle at idle. Leave the stick centred and hold the brake until stopped. For the full circuit, use `/flight/?mode=airfield&start=ground`. No campaign or posting is required.
+
+| Action | Xbox | Keyboard | Touch |
+| --- | --- | --- | --- |
+| Raise / lower power | RB / LB | E / Q | + / − Throttle |
+| Rotate at 47 mph | Pull back | Down arrow | Drag down |
+| Steer or bank | Left stick | Left / right | Drag sideways |
+| Brake | LT | Shift | Brake |
+| Choose a service | D-pad left / right | Left / right | Tap the action |
+| Start or cancel work | X | Enter or X | Tap the action or Cancel |
+
+Fly a circuit and follow the runway bearing, distance and sink cues. Aim north or south along the gold strip at about 56 mph with wings level. After landing, taxi to the green apron west of the runway. The bearing in the supply strip points to the apron. Close the throttle and brake to zero. The workshop opens automatically. A runway spawn, low pass or rolling landing never qualifies.
+
+A fresh B3889 has minor damage, 55% fuel, 40% ammunition and an injured pilot. Try **Switch** before repair. B6289 takes the same pilot and B3889 stays behind needing repair. To try a round trip between airframes, repair and refuel before switching. Raise power to leave the workshop. Repairs never treat the pilot.
+
+The Fokker keeps flying and firing. A hit, departure or cancellation discards pending work. Pause stops the entire battle. The parked spare can be hit, which can invalidate a reservation. Player guns are safed during a change of aircraft so existing rounds finish their flight before the transfer.
+
+### State and integration
+
+[GroundOperations](../src/flight/airfield-drill.ts) exposes the active serial, readiness, detached snapshot, rejection reasons, commands and latest result. The [workshop](../src/flight/airfield-hud.ts) translates jobs and results to DS04. C12 remains authoritative. The flight loop advances both combat sweeps before work and rebinds the active and parked targets at completion. Both aircraft use the Camel model. The facility starts operational. Facility attacks and campaign transactions are outside this drill.
+
+The drill stores aircraft assignment, component and pilot condition, losses and supplies in session storage under `sopwith.airfield-drill.v1`. Reloading in the same tab starts a new approach or runway attempt with that inventory. Position, the opponent and unfinished work reset. **Reset drill and inventory** starts fresh. Closing the tab ends the session. With storage disabled the roster lasts only until navigation. Campaign IndexedDB slots are untouched.
+
+Provisional drill-only capacities are 15 minutes at full throttle and 400 rounds. Leaks add a full-power fuel drain. Other modes retain their existing guns, handling and damage settings.
+
+[Approach](screenshots/astra17/approach.jpg) · [Repair](screenshots/astra17/repair.jpg) · [Switch](screenshots/astra17/switch.jpg) · [Interruption](screenshots/astra17/interruption.jpg)
 
 ## Integration
 
@@ -52,4 +81,4 @@ Aircraft parked at destroyed or hostile fields are stranded. A pending switch ho
 
 ## Verification and remaining work
 
-Run `npx vitest run src/simulation/airfield.test.ts` for a landing, concurrent assignments, damage and service timing, and seed 91 incoming rounds on the final refuel tick. See [tests](../src/simulation/airfield.test.ts) for combat ordering. A future ground-capable mission owns active aircraft rebinding, parked hit targets, facility damage events, approach aids and service UI. Background workshop queues, supply logistics, save migration and persistent campaign outcomes remain future work.
+Run `npx vitest run src/simulation/airfield.test.ts` for a landing, concurrent assignments, damage and service timing, and seed 91 incoming rounds on the final refuel tick. See [tests](../src/simulation/airfield.test.ts) for combat ordering. Run `npx vitest run src/flight/airfield-drill.test.ts` for the playable adapter and `npm run test:e2e -- airfield.spec.ts` after a build for browser coverage. Background workshop queues, supply logistics, save migration and persistent campaign outcomes remain future work.

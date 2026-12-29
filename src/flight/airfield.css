@@ -1,0 +1,35 @@
+.workshop {
+  position: fixed;
+  bottom: 19%;
+  left: 5%;
+  width: min(28rem, 44vw);
+  max-height: 55vh;
+  overflow: auto;
+  background: #122422ee;
+  border-top: 2px solid var(--gold);
+  border-radius: .32rem;
+  font: 600 clamp(12px, 1.05vw, 17px)/1.45 system-ui, sans-serif;
+  padding: .68em;
+  pointer-events: none;
+}
+.workshop-actions { display: flex; flex-wrap: wrap; gap: .45em }
+.workshop button { min-height: 42px; margin-top: .4em; padding: .4em .7em }
+.workshop button:disabled { opacity: .6; cursor: default }
+.workshop button[aria-pressed=true] { background: var(--gold); color: #192924 }
+.workshop small { margin-top: .7em; letter-spacing: .08em; font-size: .8em }
+.workshop .service-panel { margin-top: .5em; padding: .8em 1em; font-size: 1em }
+.workshop .service-panel__letterhead, .workshop .service-panel__footer,
+.workshop .service-panel__details { display: none }
+.workshop .service-panel__status, .workshop .service-panel__message,
+.workshop .service-panel__remaining { margin: 0; font-size: 1em }
+.workshop .service-panel__progress { margin-top: .3em }
+.workshop .service-panel__meter { height: .65rem }
+@media (max-height: 550px), (max-width: 620px) {
+  .workshop { width: 58vw; left: 2%; bottom: 22%; max-height: 58vh; pointer-events: auto }
+  .workshop button { min-height: 34px; margin-top: .2em }
+}
+.workshop [hidden] { display: none !important }
+
+@media (any-pointer: coarse) {
+  .airfield-drill { --cue-right: calc(96% - 185px) }
+}

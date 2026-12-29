@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Astra17 adds [Airfield Drill](docs/AIRFIELD_SERVICE.md) to Free Flight. Land at Vert Galant, stop on the marked apron and service or switch Camels while combat continues.
+
 - Astra16 opens [1918 Allied headquarters](docs/CAMPAIGN.md). File a pilot record with an original sepia portrait, continue a local squadron and inspect the roll, aircraft and log.
 
 - A14 / Astra15 adds [2v2 patrols](docs/PATROL.md) alongside the 1v1 duel in Quick Dogfight. Switch targets, signal a wingman, spectate after a loss and replay from the four-pilot combat report.

@@ -14,6 +14,7 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 | C11 | Codex | Merged in PR #29 | [Airborne 2v2 session](COMBAT_SESSION.md) |
 | Astra16 | Codex | In review after #34 and #35 | [Campaign saves and pilot creation](CAMPAIGN.md) |
 | A14 / Astra15 | Codex | Merged in PR #34 | [Playable 2v2 and wingman orders](PATROL.md) |
+| Astra17 | Codex | In review from 225b651 | [Operational airfield and ground servicing](AIRFIELD_SERVICE.md) |
 | C12 | Codex | Merged in PR #30 | [Airfield service and inventory](AIRFIELD_SERVICE.md) |
 
 Default to one active feature. Use Astra for Codex tasks of any complexity, prioritizing player needs and dependencies. Sol01 is a historical assignment. Use the Astra IDs above for the next PRs. After Astra16 take the next incomplete package from phase 3 of the [delivery sequence](MASTER_PLAN.md). Split later milestones into reviewable assignments when reached.

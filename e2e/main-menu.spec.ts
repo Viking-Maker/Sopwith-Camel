@@ -47,6 +47,7 @@ test('main menu renders all required navigation, Free Flight submenu, Credits, a
   await page.getByRole('button', { name: /Free Flight/i }).click()
   await expect(page.getByRole('link', { name: /Start Airborne/i })).toHaveAttribute('href', '/flight/?start=air')
   await expect(page.getByRole('link', { name: /Start on Runway/i })).toHaveAttribute('href', '/flight/?start=ground')
+  await expect(page.getByRole('link', { name: /Airfield Drill/i })).toHaveAttribute('href', '/flight/?mode=airfield')
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('region', { name: 'Free Flight Launch Options' })).toBeHidden()
 

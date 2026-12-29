@@ -70,6 +70,8 @@ Use defensive missions, emergency replacements and a protected rear base until t
 
 ## Airfields
 
+Try the [standalone Airfield Drill](AIRFIELD_SERVICE.md#astra17--airfield-drill) under Free Flight. It exposes typed ground operations for later sorties and keeps its roster separate from campaign records.
+
 Land at an operational friendly field, reduce throttle and stop inside the service area. A flyover never repairs, heals, resupplies or swaps aircraft. Provide optional approach assistance. Allow loadout changes and switching only to a serviceable aircraft physically present. Reserve the selected airframe and release the former one into its correct repair state.
 
 Suggested starting times in seconds: resupply or switch 3, minor repair 5, pilot treatment 10, major repair 15, critical repair 30. Let the battle continue during service. Damaged facilities slow work. Parked aircraft can be lost and friendly defenses can engage attackers.
