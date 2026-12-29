@@ -287,7 +287,7 @@ test('fresh four-Camel stock shows totals, records and returns focus to Aircraft
   const aircraftButton = page.getByRole('button', { name: 'Aircraft', exact: true })
   await expect(rollButton).toBeFocused()
   expect(await page.locator('.campaign-paper > footer > button').allTextContents()).toEqual([
-    'Squadron roll', 'Latest newspaper', 'Aircraft', 'Mission log', 'Back',
+    'Squadron roll', 'Latest newspaper', 'Aircraft', 'Mission log', 'Mission Orders', 'Back',
   ])
 
   await aircraftButton.click()

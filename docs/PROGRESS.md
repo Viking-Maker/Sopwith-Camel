@@ -1,5 +1,9 @@
 # Project status
 
+## Astra18 · In review
+
+From develop d79e490, [Mission Orders](CAMPAIGN.md#astra18--mission-orders) connects headquarters to three ground-start operations. The flight can return, service, relaunch and file a single turn for the crew. The briefing (DS10), post-sortie reports (DS11) and mission log (DS12) use the same campaign records. Automatic tests cover live combat, landing, inventory, pilot replacement and v1 to v2 continuity. Physical device checks remain pending.
+
 ## DS09 · In review
 
 Based on develop 713123b, the Headquarters **Aircraft** entry opens a read-only readiness board (`src/campaign/presentation/aircraft-board.ts`). It shows serviceable, damaged and lost totals plus individual serial, model, condition and sortie count, with serviceable aircraft first and text and shapes for each condition. A zero-ready notice appears when no airframe is serviceable. Previous and Next page long inventories, and Back, Escape or controller B returns focus to Aircraft. Unit tests and Chromium browser tests cover the fresh four-Camel stock, mixed, all-unavailable, duplicate-model, long-inventory and unchanged-save cases, including simulated Xbox, touch and keyboard input. Physical Xbox, Android and iPad verification remains pending. Saves, service controls, model selection, swaps and flight integration are unchanged.

@@ -1,0 +1,166 @@
+import type { Difficulty } from '../ai'
+import { FieldOperations, fuelSeconds, rackSize, volley } from '../flight/airfield-drill'
+import { surface } from '../flight/ground'
+import type { Flight } from '../flight/simulation'
+import { createFlightState, STEP_SECONDS } from '../physics/flight'
+import { AirfieldService } from '../simulation/airfield'
+import { CombatSession, aircraftIds, type CombatTick } from '../simulation/combat-session'
+import { isPointOnRunway, isPointInServiceZone, WESTERN_FRONT_AIRFIELD as home } from '../world/terrain'
+import type { Aircraft, Campaign, MissionResult, Pilot } from './campaign'
+import { assignment, orders, type Assignment, type Mission, type Objective } from './orders'
+
+export class CampaignMission extends FieldOperations {
+  readonly session: CombatSession
+  readonly crew: Assignment
+  private readonly used = new Set<string>()
+  private elapsed = 0
+  private airborne = 0
+  private visited = false
+  private decision?: Objective
+  get objective() { return this.decision }
+  withdraw() { this.decision ??= 'withdrawn' }
+  private wingFuel: number
+  private wingStores: number
+
+  constructor(readonly campaign: Campaign, readonly mission: Mission, flight: Flight, difficulty: Difficulty) {
+    const crew = assignment(campaign)
+    if (!crew) throw new Error('No available aircraft or field')
+    const { pilot, plane, wing } = crew
+    const inventory = campaign.aircraft.filter(a => a.status === 'serviceable')
+    const service = new AirfieldService([{ ...home, facility: 'operational' }], inventory.map(a => ({
+      id: a.id, model: a.model, faction: home.faction, fuel: a.fuel ?? 1, stores: a.stores ?? 1,
+      location: a === plane ? { pilotId: pilot.id } : a === wing?.plane ? { pilotId: wing.pilot.id } : { fieldId: home.id },
+    })))
+    for (const a of inventory) {
+      const damage = service.damageFor(a.id)!
+      const snapshot = a.damage ?? damage.getSnapshot()
+      const occupant = a === plane ? pilot : a === wing?.plane ? wing.pilot : undefined
+      damage.restoreCondition({ ...snapshot, condition: { ...snapshot.condition, pilot: occupant?.health ?? 1 } })
+    }
+    super(flight, service, plane.id, pilot.id)
+    this.crew = crew
+    this.used.add(plane.id)
+    const enemyLead = createFlightState(40)
+    enemyLead.position.set(80, 240, orders[mission].z)
+    enemyLead.orientation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI)
+    const wingman = createFlightState(36)
+    wingman.position.set(-150, 170, 350)
+    this.session = new CombatSession(surface, {
+      continuous: true, solo: !wing, difficulty, seed: campaign.seed + campaign.revision,
+      friendlyBase: { x: 0, z: 0 }, poses: { player: flight.state, enemyLead, wingman },
+    })
+    this.session.bindFriendly('player', pilot.id, flight.damage!)
+    this.wingFuel = wing?.plane.fuel ?? 1
+    this.wingStores = wing?.plane.stores ?? 1
+    if (wing) {
+      this.session.limitWing(this.wingFuel > 0, this.wingStores >= volley)
+      this.used.add(wing.plane.id)
+      this.session.bindFriendly('wingman', wing.pilot.id, service.damageFor(wing.plane.id)!)
+    }
+  }
+
+  get pauseAction() {
+    if (this.stopped) {
+      if (!this.atBase) return 'Abandon aircraft'
+      return this.objective ? 'File mission report' : 'Withdraw and file report'
+    }
+    if (this.objective) return ''
+    return this.flight.grounded && !this.flight.landing ? 'Cancel launch' : 'Withdraw to Vert Galant'
+  }
+
+  get stopped() {
+    const f = this.flight
+    return !!f.landing && f.phase === 'Parked' && !f.state.speed && !f.throttle && !f.boosting
+  }
+
+  get atBase() {
+    const { x, z } = this.flight.state.position
+    return isPointOnRunway(x, z) || isPointInServiceZone(x, z)
+  }
+
+  afterTick(tick: CombatTick) {
+    for (const id of this.used) {
+      if (id !== this.aircraftId && id !== this.crew.wing?.plane.id) this.service.damageFor(id)!.step(STEP_SECONDS)
+    }
+    const previous = this.aircraftId
+    this.afterCombat(tick.shots.filter(s => s.shooterId === aircraftIds.player).length)
+    if (previous !== this.aircraftId) {
+      this.used.add(this.aircraftId)
+      this.session.bindFriendly('player', this.crew.pilot.id, this.flight.damage!)
+    }
+    const wing = this.crew.wing
+    if (wing) {
+      const leak = this.service.damageFor(wing.plane.id)!.isLeakingFuel
+      const fuel = Math.min(this.wingFuel, (this.session.wingThrottle + Number(leak)) * STEP_SECONDS / fuelSeconds)
+      const ammo = Math.min(this.wingStores, tick.shots.filter(s => s.shooterId === aircraftIds.wingman).length / rackSize)
+      if (this.service.expend(wing.plane.id, fuel, ammo)) {
+        this.wingFuel -= fuel
+        this.wingStores -= ammo
+        this.session.limitWing(this.wingFuel > 0, this.wingStores >= volley)
+      }
+    }
+    if (this.objective) return
+    if (this.flight.damage!.isLost) {
+      this.decision = 'failed'
+      return
+    }
+    if (this.flight.phase === 'Airborne') this.airborne++
+    if (!this.airborne) return
+    this.elapsed++
+    const { x, z } = this.flight.state.position
+    const leadDown = this.session.lost('enemyLead')
+    const clear = leadDown && this.session.lost('enemyWing')
+    switch (this.mission) {
+      case 'patrol':
+        if (!this.flight.grounded && Math.hypot(x, z - orders.patrol.z) <= 300) this.visited = true
+        if (this.visited && clear) this.decision = 'completed'
+        break
+      case 'intercept':
+        if (leadDown) this.decision = 'completed'
+        else if (this.elapsed >= 180 * 60) this.decision = 'failed'
+        break
+      case 'defence':
+        if (Math.hypot(x, z) > 1000) this.decision = 'failed'
+        else if (clear || this.airborne >= 90 * 60) this.decision = 'completed'
+    }
+  }
+
+  guidance() {
+    const { x, z } = this.flight.state.position
+    const bearing = (dx: number, dz: number) =>
+      (Math.round(Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360 + '° · ' + Math.round(Math.hypot(dx, dz)) + ' m'
+    if (this.stopped) return this.atBase ? (this.objective ?? 'On station') + ' · Pause to file report or depart'
+      : 'Off field · Pause to abandon aircraft'
+    if (this.objective) return this.objective + ' · Vert Galant ' + bearing(-x, -z)
+    if (this.mission === 'defence') return 'Defend · ' + Math.ceil(90 - this.airborne / 60) + ' s · Base ' + bearing(-x, -z)
+    if (this.mission === 'patrol' && !this.visited) return 'Patrol point ' + bearing(-x, orders.patrol.z - z)
+    const target = this.session.aircraft(this.session.lost('enemyLead') ? 'enemyWing' : 'enemyLead')
+    const p = target.state.position
+    return (this.mission === 'intercept' ? 'Intercept · ' + Math.ceil(180 - this.elapsed / 60) + ' s' : 'Clear patrol') +
+      ' · Dr.I ' + target.id.slice(-1) + ' · ' + bearing(p.x - x, p.z - z)
+  }
+
+  result(): MissionResult {
+    if (!this.stopped && !this.flight.damage!.isLost) throw new Error('Land and stop first')
+    const id = 'mission-' + this.campaign.revision + '-' + this.mission
+    const frames = this.snapshot.aircraft.filter(a => this.used.has(a.id)).map((a): Aircraft => {
+      const { damage, fuel, stores } = a
+      const lost = damage.destroyed || (a.id === this.aircraftId && !this.atBase)
+      const damaged = Object.entries(damage.condition).some(([k, v]) => k !== 'pilot' && v < 1)
+      return { id: a.id, model: 'camel', fuel, stores, damage, sorties: 0,
+        status: lost ? 'lost' : damaged ? 'damaged' : 'serviceable' }
+    })
+    const record = (pilot: Pilot, aircraftId: string): MissionResult['crew'][number] => {
+      const plane = frames.find(a => a.id === aircraftId)!
+      const a = this.session.aircraft(pilot.role)
+      const fate = a.damage.destroyed ? 'killed'
+        : plane.status === 'lost' && a.state.position.z < -1000 ? 'captured' : 'returned'
+      return { id: id + '-' + pilot.id, pilotId: pilot.id, aircraftId, fate,
+        health: fate === 'killed' ? 0 : a.damage.condition.pilot,
+        condition: plane.status, victories: a.stats.kills }
+    }
+    const crew = [record(this.crew.pilot, this.aircraftId)]
+    if (this.crew.wing) crew.push(record(this.crew.wing.pilot, this.crew.wing.plane.id))
+    return { id, mission: this.mission, objective: this.objective ?? 'withdrawn', frames, crew }
+  }
+}

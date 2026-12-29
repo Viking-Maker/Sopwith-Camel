@@ -44,6 +44,8 @@ const menuUi = createMenuUi({
   },
 })
 
+if (new URLSearchParams(location.search).has('slot')) menuUi.openPanel('campaign', true)
+
 // Show ready status immediately before 3D scene construction completes.
 let threeRevision = ''
 const updateStatus = () => {

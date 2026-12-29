@@ -16,7 +16,7 @@ export function loadDrill(game: Flight) {
 
 function percent(value: number) { return Math.floor(value * 100) + '%' }
 
-export function createWorkshop(drill: GroundOperations & { readonly flight: Flight }) {
+export function createWorkshop(drill: GroundOperations & { readonly flight: Flight, guidance?(): string }) {
   const flight = drill.flight
   const panel = createServicePanel()
   const root = document.createElement('aside')
@@ -33,6 +33,7 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
   let previous = ''
   let saved = true
   function save() {
+    if (!(drill instanceof AirfieldDrill)) return
     try {
       sessionStorage.setItem(key, JSON.stringify({ aircraft: drill.snapshot.aircraft }))
     } catch { saved = false }
@@ -79,7 +80,8 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
     if (root.hidden) return
     const { aircraft, jobs, fields } = drill.snapshot
     const frame = aircraft.find(a => a.id === drill.aircraftId)!
-    const spare = aircraft.find(a => a.id !== drill.aircraftId)!
+    const spare = drill instanceof AirfieldDrill ? aircraft.find(a => a.id !== drill.aircraftId)
+      : aircraft.find(a => a.availability === 'available')
     const job = jobs[0]
     const ready = drill.ready && flight.mode === 'flying'
     const { x, z } = flight.state.position
@@ -90,13 +92,14 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
     if (!flight.grounded) cue = 'Gold strip · Green service apron'
     else if (!flight.landing || flight.throttle >= 0.8) cue = 'Full power · Pull back at 47 mph'
     else if (!ready) cue = taxi
-    const line = [frame.id, 'Fuel ' + percent(frame.fuel), 'Ammo ' + percent(frame.stores),
+    if (drill.guidance && !flight.grounded) cue = ''
+    const line = [drill.guidance?.(), frame.id, 'Fuel ' + percent(frame.fuel), 'Ammo ' + percent(frame.stores),
       'Pilot ' + percent(frame.damage.condition.pilot), cue, !saved && 'Unsaved'].filter(Boolean).join(' · ')
     if (stock.textContent !== line) stock.textContent = line
     panel.element.hidden = !job && !drill.event
     panel.update(job ? { kind: 'working', job, facility: fields[0]!.facility }
       : drill.event ? { kind: 'finished', event: drill.event } : { kind: 'idle' })
-    const signature = [ready, job?.action.kind, frame.id, spare.availability,
+    const signature = [ready, job?.action.kind, frame.id, spare?.id, spare?.availability,
       frame.damage.hitCount, frame.damage.condition.pilot, frame.fuel === 1, frame.stores === 1,
       drill.blocked({ kind: 'repair' })].join('/')
     if (signature === previous) return
@@ -110,7 +113,7 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
       button('Refuel', { kind: 'refuel' })
       button('Rearm', { kind: 'rearm' })
       button('Treat pilot', { kind: 'treat' })
-      button('Switch · ' + spare.id + ' · ' + spare.availability.replace('-', ' '),
+      if (spare) button('Switch · ' + spare.id + ' · ' + spare.availability.replace('-', ' '),
         { kind: 'switch', targetId: spare.id })
     }
     selected = 0

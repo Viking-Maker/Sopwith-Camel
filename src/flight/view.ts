@@ -225,7 +225,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
 
   function companion(model: AircraftInstance, a: AircraftView, team: TeamFlight, dt: number) {
     const root = model.root
-    root.visible = !a.damage.destroyed
+    root.visible = a.present && !a.damage.destroyed
     root.position.lerpVectors(a.previous.position, a.state.position, team.alpha)
     root.quaternion.slerpQuaternions(a.previous.orientation, a.state.orientation, team.alpha)
     if (!root.visible) return

@@ -26,7 +26,7 @@ export interface Spawn {
   base?: { x: number, z: number }
 }
 
-export interface Controls { flight: FlightInput, trigger: boolean, boost?: boolean, leveling?: boolean, sectorAid?: boolean }
+export interface Controls { flight: FlightInput, trigger: boolean, boost?: boolean, leveling?: boolean, sectorAid?: boolean, advancePose?: () => FlightState }
 export type Status = 'forming' | 'holding' | 'engaging' | 'searching' | 'returning' |
   'disengaging' | 'retreating' | 'lost-assignment' | 'destroyed'
 
@@ -38,7 +38,7 @@ function equip(spec: Spawn) {
   return {
     id, team, pilotId, state, previous: state, difficulty,
     base: { x: spec.base?.x ?? state.position.x, z: spec.base?.z ?? state.position.z },
-    sector: new SectorTurn(), throttle: 0,
+    hasFuel: true, hasAmmo: true, sector: new SectorTurn(), throttle: 0,
     config: model === 'camel' ? sopwithCamel : fokkerDrI,
     muzzles: model === 'camel' ? DEFAULT_CAMEL_MUZZLES : DEFAULT_FOKKER_MUZZLES,
     damage: new AircraftDamage(id, combatSeed + 17),
@@ -242,7 +242,7 @@ export class Sortie {
       a.avoiding = !!avoid
       const input = manual?.get(a.id)
       a.manual = !!input
-      const controls = input ?? a.pilot.step({
+      let controls = input ?? a.pilot.step({
         own: a.state, terrain: this.terrain, area: this.area, weapon: a.guns,
         target: seen ? { position: b.state.position, velocity: b.velocity } : null,
         // In a duel, retain the last observation through temporary occlusion.
@@ -250,8 +250,9 @@ export class Sortie {
           ? live.find(other => other !== a)!.id : b?.id,
         guidance: avoid ?? route, stallSpeed: a.config.stallSpeed,
       })
+      if (!a.hasFuel) controls = { ...controls, flight: { ...controls.flight, throttle: 0 } }
       a.throttle = controls.flight.throttle
-      a.trigger = a.damage.shouldAllowFire(controls.trigger)
+      a.trigger = a.hasAmmo && a.damage.shouldAllowFire(controls.trigger)
       return controls
     })
     const targets: Target[] = live.map((a, index) => {
@@ -262,7 +263,7 @@ export class Sortie {
           maxThrustAcceleration: pilot.boost ? 14 : a.config.maxThrustAcceleration }
         : a.config
       const input = pilot?.sectorAid && a.sector.returning ? { ...controls.flight, roll: 0 } : controls.flight
-      a.state = stepFlight(a.state, a.damage.modulateInput(input), a.damage.applyToConfig(config))
+      a.state = pilot?.advancePose ? pilot.advancePose() : stepFlight(a.state, a.damage.modulateInput(input), a.damage.applyToConfig(config))
       if (pilot?.sectorAid) a.sector.guide(a.state)
       return { id: a.id, team: a.team, radius: AIRCRAFT_HIT_RADIUS,
         start: a.previous.position, end: a.state.position }
@@ -284,20 +285,21 @@ export class Sortie {
       const event: DamageEvent = { ...hit, targetId: target.id, targetTeam: target.team,
         shooterTeam: hit.team, shooterPosition: this.roster.get(hit.shooterId)!.previous.position,
         tick: this.tick, timeSeconds: this.tick * STEP_SECONDS }
-      const applied = target.damage.applyDamageEvent(event, target.state.position, target.state.orientation)
+      const applied = target.damage.applyDamageEvent(
+        { ...event, targetId: target.damage.aircraftId }, target.state.position, target.state.orientation)
       if (!applied) continue
       if (!target.damage.isDestroyed || applied.newlyDestroyed) target.lastHitBy = hit.shooterId
       this.hits.push({ event, applied })
       this.metrics.hits++
     }
-    this.finish(all, live)
+    this.finish(all, live, manual)
   }
 
-  private finish(all: Aircraft[], live: Aircraft[]) {
+  private finish(all: Aircraft[], live: Aircraft[], manual?: ReadonlyMap<string, Controls>) {
     const overlaps = new Set<string>()
     for (const [i, a] of live.entries()) {
       const p = a.state.position
-      if (p.y <= this.terrain(p.x, p.z) + 1.5) a.damage.recordGroundImpact(false)
+      if (!manual?.get(a.id)?.advancePose && p.y <= this.terrain(p.x, p.z) + 1.5) a.damage.recordGroundImpact(false)
       for (let j = 0; j < i; j++) {
         const b = live[j]!
         const distance = p.distanceTo(b.state.position)

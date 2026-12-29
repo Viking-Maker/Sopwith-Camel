@@ -324,7 +324,7 @@ test('first-day empty campaign opens the quiet edition read-only and returns foc
   await expect(rollButton).toBeFocused()
   await expect(newsButton).toHaveCount(1)
   expect(await page.locator('.campaign-paper > footer > button').allTextContents()).toEqual([
-    'Squadron roll', 'Latest newspaper', 'Aircraft', 'Mission log', 'Back',
+    'Squadron roll', 'Latest newspaper', 'Aircraft', 'Mission log', 'Mission Orders', 'Back',
   ])
   await expect(page.locator('.campaign-paper > header time')).toHaveText('1 April 1918')
 

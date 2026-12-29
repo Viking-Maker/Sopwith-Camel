@@ -138,7 +138,7 @@ export class Flight {
     else if (!input.boost) this.boostRemaining = Math.min(3, this.boostRemaining + STEP_SECONDS / 2)
   }
 
-  private tick(input: Controls) {
+  tick(input: Controls, recoverableLanding = false) {
     this.updatePower(input, !!(this.outOfFuel || this.damage?.engineFailed || this.damage?.isDestroyed))
     this.previous = this.state
     this.braking = this.grounded && !!input.brake
@@ -173,10 +173,10 @@ export class Flight {
     const flightInput = this.damage ? this.damage.modulateInput(rawInput) : rawInput
     this.state = stepFlight(this.state, flightInput, config)
     this.sector.guide(this.state)
-    if (this.clearance <= 5) this.touchdown()
+    if (this.clearance <= 5) this.touchdown(recoverableLanding)
   }
 
-  private touchdown() {
+  private touchdown(recoverableLanding: boolean) {
     const { height, wheels } = contact(this.state, this.gear)
     if (this.state.position.y > Math.max(height, 0.5 + surface(this.state.position.x, this.state.position.z))) return
     const sink = (this.previous.position.y - this.state.position.y) / STEP_SECONDS
@@ -186,11 +186,9 @@ export class Flight {
       this.damage?.recordGroundImpact(false)
       return
     }
-    if (this.damage?.engineFailed || this.damage?.isDamaged) {
-      // Preserve surviving forced landings without repairing the aircraft
-      if (this.damage.engineFailed && !this.damage.isDestroyed) {
-        this.damage.recordGroundImpact(true)
-      }
+    // Standalone duels end on a deadstick landing. Campaign pilots can still request service.
+    if (!recoverableLanding && this.damage?.engineFailed && !this.damage.isDestroyed) {
+      this.damage.recordGroundImpact(true)
     }
     const angles = attitude(this.state)
     this.state = groundPose(this.state.position, this.state.speed * Math.cos(angles.x), angles.y, this.gear)

@@ -31,6 +31,10 @@ Provisional drill-only capacities are 15 minutes at full throttle and 400 rounds
 
 [Approach](screenshots/astra17/approach.jpg) · [Repair](screenshots/astra17/repair.jpg) · [Switch](screenshots/astra17/switch.jpg) · [Interruption](screenshots/astra17/interruption.jpg)
 
+## Campaign integration
+
+[Astra18](CAMPAIGN.md#astra18--mission-orders) shares FieldOperations and the workshop. The mission binds campaign serials to the player and wingman, and reserves other serviceable Camels at Vert Galant for switches. The first available spare appears in the workshop. The drill's session storage stays isolated. Campaign supplies use the same consumption rates. The campaign simulates the two flying sides and the player's serviced aircraft. Separate attacks on parked reserves and facilities are deferred.
+
 ## Integration
 
 Create one service for all pilots and fields. Give each individual airframe a permanent ID, model, owning faction, fuel and stores fractions in [0, 1], and either a pilot assignment or a parking field. Duplicate aircraft, fields and pilot assignments fail construction. The initial roster starts undamaged. The owner of the battle supplies the starting inventory.
