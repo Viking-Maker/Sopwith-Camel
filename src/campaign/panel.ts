@@ -6,6 +6,7 @@ import { formatCampaignDate } from './presentation/campaign-date'
 import { formatPilotName } from './presentation/pilot-name'
 import { buildSquadronNews, createSquadronNews } from './presentation/squadron-news'
 import { createSquadronRoll } from './presentation/squadron-roll'
+import { createAircraftBoard } from './presentation/aircraft-board'
 import './panel.css'
 
 function button(label: string, action: () => void) {
@@ -27,7 +28,7 @@ export function campaignPanel(exit: () => void) {
   function sheet(title: string | null, date: string, previous: () => void) {
     stopPaging?.()
     stopPaging = undefined
-    panel.classList.remove('campaign-paper--roll', 'campaign-paper--news')
+    panel.classList.remove('campaign-paper--roll', 'campaign-paper--news', 'campaign-paper--aircraft')
     back = previous
     panel.innerHTML = `<header><span>Royal Air Force &nbsp; · &nbsp; Western Front</span><time></time></header>
       ${title === null ? '' : '<h2></h2>'}<div class="paper-body"></div><footer></footer>`
@@ -198,7 +199,7 @@ export function campaignPanel(exit: () => void) {
     focusFirst()
   }
 
-  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' = 'roll') {
+  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' | 'aircraft' = 'roll') {
     const { body, footer } = sheet('Squadron Headquarters', c.date, desk)
     const p = currentPilot(c)
     const field = c.battlefield
@@ -249,18 +250,28 @@ export function campaignPanel(exit: () => void) {
       attachPaging(newsBody, newsFooter, backButton)
       focusFirst()
     }
+    function aircraftView() {
+      const { body: aircraftBody, footer: aircraftFooter } = sheet(null, c.date, () => headquarters(c, 'aircraft'))
+      panel.classList.add('campaign-paper--aircraft')
+      aircraftBody.append(createAircraftBoard(c.aircraft))
+      const backButton = button('Back', () => headquarters(c, 'aircraft'))
+      aircraftFooter.append(backButton)
+      attachPaging(aircraftBody, aircraftFooter, backButton)
+      focusFirst()
+    }
     const rollButton = button('Squadron roll', rollView)
     const newsButton = button('Latest newspaper', newsView)
+    const aircraftButton = button('Aircraft', aircraftView)
     footer.append(
       rollButton,
       newsButton,
-      button('Aircraft', () => ledger('Aircraft', c.aircraft.map(a =>
-        `${a.id} · Sopwith Camel F.1 · ${a.status} · ${a.sorties} sorties`))),
+      aircraftButton,
       button('Mission log', () => ledger('Mission log', c.history.slice().reverse().map(h =>
         `${formatCampaignDate(h.date)} · ${h.pilotId} ${h.fate} · ${h.aircraftId} ${h.condition} · ${h.victories} victories`))),
       button('Back', desk),
     )
-    ;(focus === 'newspaper' ? newsButton : rollButton).focus({ preventScroll: true })
+    const initialFocus = focus === 'newspaper' ? newsButton : focus === 'aircraft' ? aircraftButton : rollButton
+    initialFocus.focus({ preventScroll: true })
   }
 
   desk()

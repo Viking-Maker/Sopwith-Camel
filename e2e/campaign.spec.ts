@@ -290,10 +290,11 @@ test('touch, keyboard names, separate slots and reload', async ({ page }) => {
   await expect(rollButton).toBeFocused()
   await expect(page.locator('.squadron-roll')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Aircraft', exact: true }).tap()
-  await expect(page.locator('.paper-body p')).toHaveCount(4)
+  const aircraftButton = page.getByRole('button', { name: 'Aircraft', exact: true })
+  await aircraftButton.tap()
+  await expect(page.locator('.aircraft-board__record')).toHaveCount(4)
   await page.keyboard.press('Escape')
-  await expect(rollButton).toBeFocused()
+  await expect(aircraftButton).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('heading', { name: 'Squadron Campaign' })).toBeVisible()
 
