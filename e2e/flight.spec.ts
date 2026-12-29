@@ -53,7 +53,9 @@ test.describe('touch ground start', () => {
     await page.locator('#launch').tap()
     const status = page.locator('#warnings')
     await expect(status).toContainText('Parked', { timeout: 15000 })
+    await page.locator('#toolsBtn').tap()
     await page.locator('#aid').tap()
+    await page.locator('#toolsBtn').tap()
     await expect(status).toContainText('Aid on')
     const client = await page.context().newCDPSession(page)
     async function hold(key: string) {
@@ -64,15 +66,15 @@ test.describe('touch ground start', () => {
       ] })
     }
     const release = () => client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await hold('KeyE')
+    const throttleSvg = page.locator('#throttleControl svg')
+    const throttleBox = (await throttleSvg.boundingBox())!
+    await page.touchscreen.tap(throttleBox.x + throttleBox.width / 2, throttleBox.y + 8)
     await expect(status).toContainText('Taxiing', { timeout: 20000 })
-    await release()
     await hold('ShiftLeft')
     await expect(status).toContainText('BRAKE', { timeout: 15000 })
     await release()
-    await hold('KeyQ')
+    await page.touchscreen.tap(throttleBox.x + throttleBox.width / 2, throttleBox.y + throttleBox.height - 4)
     await expect(page.locator('#power')).toHaveText('0', { timeout: 15000 })
-    await release()
     await page.locator('#pause').tap()
     await page.locator('#restart').tap()
     // A restart resets motion while preserving the player's chosen landing aid.

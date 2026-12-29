@@ -69,6 +69,18 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
     choices.append(b)
   }
 
+  function telemetry() {
+    const { aircraft } = drill.snapshot
+    const frame = aircraft.find(a => a.id === drill.aircraftId)
+    return frame ? {
+      serial: frame.id,
+      fuel: frame.fuel,
+      stores: frame.stores,
+      pilot: frame.damage.condition.pilot,
+      guidance: drill.guidance?.(),
+    } : null
+  }
+
   function update() {
     const now = performance.now()
     if (drill.event !== lastEvent || now - lastSave > 1000) {
@@ -76,13 +88,15 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
       lastSave = now
       lastEvent = drill.event
     }
-    root.hidden = flight.mode !== 'flying' && !(flight.mode === 'crashed' && drill.event)
-    if (root.hidden) return
     const { aircraft, jobs, fields } = drill.snapshot
     const frame = aircraft.find(a => a.id === drill.aircraftId)!
+    const job = jobs[0]
+    const showWorkshop = (flight.mode === 'flying' && (flight.grounded || !!job || !!drill.event))
+      || (flight.mode === 'crashed' && !!drill.event)
+    root.hidden = !showWorkshop
+    if (root.hidden) return
     const spare = drill instanceof AirfieldDrill ? aircraft.find(a => a.id !== drill.aircraftId)
       : aircraft.find(a => a.availability === 'available')
-    const job = jobs[0]
     const ready = drill.ready && flight.mode === 'flying'
     const { x, z } = flight.state.position
     const taxi = isPointInServiceZone(x, z) ? 'Idle throttle · Hold brake'
@@ -93,8 +107,8 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
     else if (!flight.landing || flight.throttle >= 0.8) cue = 'Full power · Pull back at 47 mph'
     else if (!ready) cue = taxi
     if (drill.guidance && !flight.grounded) cue = ''
-    const line = [drill.guidance?.(), frame.id, 'Fuel ' + percent(frame.fuel), 'Ammo ' + percent(frame.stores),
-      'Pilot ' + percent(frame.damage.condition.pilot), cue, !saved && 'Unsaved'].filter(Boolean).join(' · ')
+    const line = [frame.id, 'Fuel ' + percent(frame.fuel), 'Ammo ' + percent(frame.stores),
+      cue, !saved && 'Unsaved'].filter(Boolean).join(' · ')
     if (stock.textContent !== line) stock.textContent = line
     panel.element.hidden = !job && !drill.event
     panel.update(job ? { kind: 'working', job, facility: fields[0]!.facility }
@@ -125,5 +139,5 @@ export function createWorkshop(drill: GroundOperations & { readonly flight: Flig
     try { sessionStorage.removeItem(key) } catch { /* No saved run. */ }
     location.reload()
   }
-  return { input, update, restart }
+  return { input, update, restart, telemetry }
 }

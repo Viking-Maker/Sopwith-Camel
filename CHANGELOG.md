@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Brass Aviator Gauges [flight HUD](docs/HUD.md#brass-aviator-gauges-layout) redesigns the in-flight display for Android phone, iPad, and TV with a top winged brass compass bezel, top-right Camera/Tools/Pause row, curved left-edge brass throttle slider, vintage analog Airspeed/Altimeter micro-dials with outer Fuel/Ammo arcs, borderless Camel damage silhouette, integrated gun-heat ring around `FIRE`, ground-only service drawer, contextual `Brake`, and automatic touch hide on active gamepad input.
+
 - Astra18 adds [Mission Orders](docs/CAMPAIGN.md#astra18--mission-orders), three playable operations from Vert Galant, live ground service and persistent squadron outcomes.
 
 - DS09 replaces the Headquarters aircraft text list with a read-only [aircraft readiness board](docs/CAMPAIGN.md#astra16--first-posting) showing condition totals, individual Camel records, a zero-ready notice and paged controller, touch and keyboard navigation without changing saves.

@@ -1,55 +1,44 @@
 .workshop {
   position: fixed;
-  bottom: 19%;
-  left: 5%;
-  width: min(28rem, 44vw);
-  max-height: 55vh;
+  bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + clamp(88px, 16vh, 132px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  width: min(26rem, 62vw);
+  max-height: 46vh;
   overflow: auto;
-  background: #122422ee;
-  border-top: 2px solid var(--gold);
-  border-radius: .32rem;
-  font: 600 clamp(12px, 1.05vw, 17px)/1.45 system-ui, sans-serif;
-  padding: .68em;
-  pointer-events: none;
+  background: linear-gradient(180deg, rgba(22, 34, 29, 0.94), rgba(13, 21, 18, 0.96));
+  border: 1.5px solid var(--brass-hi, #e2c27a);
+  border-bottom-color: var(--brass-lo, #563e1b);
+  border-radius: .5rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  font: 600 clamp(12px, 1.02vw, 16px)/1.4 system-ui, -apple-system, sans-serif;
+  padding: .62em .78em;
+  pointer-events: auto;
+  z-index: 6;
 }
-.workshop-actions { display: flex; flex-wrap: wrap; gap: .45em }
-.workshop button { min-height: 42px; margin-top: .4em; padding: .4em .7em }
-.workshop button:disabled { opacity: .6; cursor: default }
+.workshop[hidden] { display: none !important }
+.workshop-actions { display: flex; flex-wrap: wrap; gap: .42em }
+.workshop button { min-height: 40px; margin-top: .4em; padding: .38em .68em }
+.workshop button:disabled { opacity: .58; cursor: default }
 .workshop button[aria-pressed=true] { background: var(--gold); color: #192924 }
-.workshop small { margin-top: .7em; letter-spacing: .08em; font-size: .8em }
-.workshop .service-panel { margin-top: .5em; padding: .8em 1em; font-size: 1em }
+.workshop small { margin-top: .55em; letter-spacing: .07em; font-size: .78em }
+.workshop .service-panel { margin-top: .45em; padding: .7em .9em; font-size: .96em }
 .workshop .service-panel__letterhead, .workshop .service-panel__footer,
 .workshop .service-panel__details { display: none }
 .workshop .service-panel__status, .workshop .service-panel__message,
 .workshop .service-panel__remaining { margin: 0; font-size: 1em }
 .workshop .service-panel__progress { margin-top: .3em }
-.workshop .service-panel__meter { height: .65rem }
-@media (max-height: 550px), (max-width: 620px) {
-  .workshop { width: 58vw; left: 2%; bottom: 22%; max-height: 58vh; pointer-events: auto }
-  .workshop button { min-height: 34px; margin-top: .2em }
+.workshop .service-panel__meter { height: .6rem }
+
+@media (max-height: 500px), (max-width: 680px) {
+  .workshop {
+    width: min(23rem, calc(100vw - 175px));
+    left: max(62px, env(safe-area-inset-left, 0px));
+    bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 84px);
+    max-height: 48vh;
+    font-size: 12px;
+    padding: .5em .65em;
+  }
+  .workshop button { min-height: 36px; margin-top: .25em }
 }
+
 .workshop [hidden] { display: none !important }
-
-@media (any-pointer: coarse) {
-  .airfield-drill { --cue-right: calc(96% - 185px) }
-}
-
-/* Campaign flights combine patrol controls with the ground instruments. */
-@media (max-width: 540px) {
-  .airfield-drill.patrol footer { flex-direction: column; gap: 5px }
-  .airfield-drill.patrol #wingStatus { bottom: calc(5vh + 97px) }
-  .airfield-drill.patrol .workshop {
-    bottom: calc(5vh + 133px);
-    width: min(56vw, calc(94vw - 145px));
-    max-height: 51vh;
-  }
-}
-@media (any-pointer: coarse) and (max-height: 450px) {
-  .airfield-drill.patrol #aid {
-    position: absolute;
-    top: calc(50% + 65px);
-    left: 0;
-    width: 58px;
-  }
-  .airfield-drill.patrol .workshop { width: min(50vw, 25rem); bottom: 24% }
-}

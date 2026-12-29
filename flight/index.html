@@ -13,22 +13,74 @@
   <canvas aria-label="Free flight over Vert Galant"></canvas>
   <div id="hitVignette" aria-hidden="true"></div>
   <main>
-    <header>
-      <div class="header-left">
-        <div id="sector"><i></i><span>Vert Galant<small id="modeSubtitle">Free Flight</small></span></div>
-        <div id="practiceHud" class="plate" hidden>
-          <span class="bullseye-dot" aria-hidden="true"></span>
-          <div><small>Targets</small><b id="targetsCount">0 / 5</b></div>
+    <header class="hud-header">
+      <div class="top-bezel" aria-label="Flight instruments and mission status">
+        <div class="bezel-wing bezel-wing--left">
+          <div id="sector"><i></i><span id="modeSubtitle">Free Flight</span></div>
         </div>
-        <div id="encounterHud" class="plate" hidden>
+        <div id="compass">
+          <div id="tape"><i id="basePip" aria-hidden="true" hidden></i></div>
+          <b id="heading">N 000°</b>
+        </div>
+        <div id="encounterHud" class="bezel-wing bezel-wing--right" hidden>
           <span class="enemy-cross" aria-hidden="true"></span>
-          <div><small>Contact</small><b id="enemyRange">485 m</b><span id="enemyDown" role="status" hidden>Enemy down</span></div>
-          <div><small>Hits</small><b id="combatHits">0</b></div>
+          <span class="wing-target">
+            <b id="enemyRange">485 m</b>
+            <span id="enemyDown" role="status" hidden>Enemy down</span>
+          </span>
+          <span class="wing-hits" aria-label="Hits landed"><small>Hits</small><b id="combatHits">0</b></span>
+        </div>
+        <div id="practiceHud" class="bezel-wing bezel-wing--right" hidden>
+          <span class="bullseye-dot" aria-hidden="true"></span>
+          <span class="wing-target"><small>Targets</small><b id="targetsCount">0 / 5</b></span>
         </div>
       </div>
-      <div id="compass"><div id="tape"></div><b id="heading">N 000°</b></div>
-      <button id="pause" aria-label="Pause and settings"><span aria-hidden="true"></span></button>
+      <div class="top-controls">
+        <button id="cameraBtn" class="brass-icon-btn" type="button" aria-label="Toggle cockpit view" aria-pressed="false" title="Toggle cockpit view">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9 5l-1.5 2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2.5L15 5H9zm3 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+        </button>
+        <button id="toolsBtn" class="brass-icon-btn" type="button" aria-label="Flight tools" aria-expanded="false" aria-controls="toolsMenu" title="Flight tools">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M21.7 18.9l-6.4-6.4a5.5 5.5 0 0 0-7.4-7.1l3.1 3.1-2.5 2.5-3.1-3.1a5.5 5.5 0 0 0 7.1 7.4l6.4 6.4a1.4 1.4 0 0 0 2 0l.8-.8a1.4 1.4 0 0 0 0-2z"/></svg>
+        </button>
+        <button id="pause" class="brass-icon-btn" type="button" aria-label="Pause and settings" title="Pause"><span aria-hidden="true"></span></button>
+        <div id="toolsMenu" class="brass-popover" role="region" aria-label="Flight tools" hidden>
+          <button id="aid" type="button" aria-pressed="false"><span>Landing aid</span><b id="aidState">Off</b></button>
+          <button id="levelToggle" type="button" aria-pressed="true"><span>Leveling</span><b id="level">On</b></button>
+          <button id="fullscreenBtn" type="button" aria-pressed="false" hidden><span>Fullscreen</span><b id="fullscreenState">Off</b></button>
+          <div id="toolsSupplies" class="tools-supplies" hidden>
+            <span id="toolsSerial"></span>
+            <span id="toolsFuel"></span>
+            <span id="toolsAmmo"></span>
+          </div>
+        </div>
+      </div>
     </header>
+    <div id="throttleControl" class="throttle-arc-wrap" aria-label="Throttle control">
+      <svg class="throttle-svg" viewBox="0 0 46 196" width="46" height="196" aria-hidden="true">
+        <defs>
+          <linearGradient id="brassRim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#e3c888"/>
+            <stop offset="48%" stop-color="#9e7a43"/>
+            <stop offset="100%" stop-color="#6b4e24"/>
+          </linearGradient>
+          <linearGradient id="throttleFillGrad" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="#9c7a42"/>
+            <stop offset="70%" stop-color="#e6c477"/>
+            <stop offset="100%" stop-color="#ffd97d"/>
+          </linearGradient>
+        </defs>
+        <path d="M 26 184 Q 2 98 26 12" fill="none" stroke="url(#brassRim)" stroke-width="14" stroke-linecap="round"/>
+        <path d="M 26 180 Q 6 98 26 16" fill="none" stroke="#18231ef0" stroke-width="9.5" stroke-linecap="round"/>
+        <path d="M 26 178 Q 8 98 26 18" fill="none" stroke="#e9d39d44" stroke-width="5" stroke-dasharray="1.5 9.5"/>
+        <path id="throttleArcFill" d="M 26 178 Q 8 98 26 18" fill="none" stroke="url(#throttleFillGrad)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="163" stroke-dashoffset="59"/>
+        <g id="throttleKnob" transform="translate(17 75)">
+          <rect x="-8" y="-3.5" width="16" height="7" rx="3.5" fill="url(#brassRim)" stroke="#23190c" stroke-width="1.2"/>
+          <circle cx="0" cy="0" r="2.2" fill="#fff2cc"/>
+        </g>
+      </svg>
+      <input id="throttleSlider" type="range" min="0" max="100" step="1" value="64" aria-label="Throttle" aria-valuetext="64%">
+      <span class="throttle-readout"><b id="power">64</b><small>%</small></span>
+    </div>
     <div id="wingCue" hidden><i>↑</i><span></span></div>
     <div id="wingStatus" role="status" hidden></div>
     <div id="enemyIdentification" aria-hidden="true" hidden>Dr.I <span id="enemyTagDist"></span></div>
@@ -50,33 +102,117 @@
     <div id="prompt"><button id="launch">Press <strong>A</strong> to Fly</button>
       <small id="hint">Enter or tap to start</small>
     </div>
-    <footer>
+    <footer class="hud-footer">
       <div class="footer-left">
-        <div class="plate"><div><small id="speedLabel">Airspeed</small><b id="speed">89</b> mph</div>
-        <div><small>Altitude</small><b id="height">984</b> ft</div></div>
-        <div id="damagePlate" class="plate" hidden>
-          <svg id="damageSilhouette" viewBox="0 0 64 56" width="52" height="45" aria-label="Aircraft condition">
-            <rect id="dmgWingLeft" x="2" y="19" width="25" height="9" rx="2" class="dmg-part"/>
-            <rect id="dmgWingRight" x="37" y="19" width="25" height="9" rx="2" class="dmg-part"/>
-            <rect id="dmgEngine" x="26" y="4" width="12" height="12" rx="3" class="dmg-part"/>
+        <div class="brass-cluster" aria-label="Airspeed and altitude gauges">
+          <div id="airspeedDial" class="brass-dial dial-asi">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="dialCase" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#c9a768"/>
+                  <stop offset="50%" stop-color="#7c5e31"/>
+                  <stop offset="100%" stop-color="#4e3819"/>
+                </linearGradient>
+                <radialGradient id="dialFace" cx="45%" cy="38%" r="60%">
+                  <stop offset="0%" stop-color="#2a352fe8"/>
+                  <stop offset="100%" stop-color="#121a16f2"/>
+                </radialGradient>
+              </defs>
+              <rect x="4" y="4" width="112" height="112" rx="22" fill="url(#dialCase)" stroke="#32230f" stroke-width="2"/>
+              <circle cx="16" cy="16" r="3" fill="#5b431f" stroke="#dfbe7b" stroke-width=".8"/>
+              <circle cx="104" cy="16" r="3" fill="#5b431f" stroke="#dfbe7b" stroke-width=".8"/>
+              <circle cx="16" cy="104" r="3" fill="#5b431f" stroke="#dfbe7b" stroke-width=".8"/>
+              <circle cx="104" cy="104" r="3" fill="#5b431f" stroke="#dfbe7b" stroke-width=".8"/>
+              <circle cx="60" cy="60" r="49" fill="url(#dialFace)" stroke="#c9a667" stroke-width="2.6"/>
+              <circle cx="60" cy="60" r="43" fill="none" stroke="#e9d29c45" stroke-width="1" stroke-dasharray="1.8 6.4"/>
+              <g class="dial-ticks" stroke="#efe0b7bb" stroke-width="1.5" stroke-linecap="round">
+                <line x1="60" y1="15" x2="60" y2="21" transform="rotate(-130 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="20" transform="rotate(-93 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="21" transform="rotate(-56 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="20" transform="rotate(-19 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="21" transform="rotate(19 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="20" transform="rotate(56 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="21" transform="rotate(93 60 60)"/>
+                <line x1="60" y1="15" x2="60" y2="21" transform="rotate(130 60 60)"/>
+              </g>
+              <g id="speedNeedle" transform="rotate(35 60 60)">
+                <line x1="60" y1="66" x2="60" y2="20" stroke="#f0d592" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="60" cy="60" r="4.5" fill="#d9b46e" stroke="#23190c" stroke-width="1.2"/>
+              </g>
+            </svg>
+            <div class="dial-readout">
+              <small id="speedLabel">Airspeed</small>
+              <b id="speed">89</b>
+              <span class="dial-unit">mph</span>
+            </div>
+          </div>
+          <div id="altimeterDial" class="brass-dial dial-alt">
+            <svg viewBox="0 0 116 116" aria-hidden="true">
+              <path id="supplyHood" d="M 52 10 A 52 52 0 0 1 106 66" fill="none" stroke="url(#dialCase)" stroke-width="11" stroke-linecap="round"/>
+              <path d="M 52 10 A 52 52 0 0 1 106 66" fill="none" stroke="#18221df0" stroke-width="7" stroke-linecap="round"/>
+              <path id="fuelArc" d="M 52 10 A 52 52 0 0 1 106 66" fill="none" stroke="#e4c274" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="84" stroke-dashoffset="0"/>
+              <path id="ammoArc" d="M 52 15.5 A 46.5 46.5 0 0 1 100.5 66" fill="none" stroke="#d5e5d8aa" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="75" stroke-dashoffset="0" hidden/>
+              <circle cx="52" cy="64" r="43" fill="url(#dialCase)" stroke="#32230f" stroke-width="1.8"/>
+              <circle cx="52" cy="64" r="37" fill="url(#dialFace)" stroke="#c9a667" stroke-width="2"/>
+              <circle cx="52" cy="64" r="31.5" fill="none" stroke="#e9d29c45" stroke-width="1.2" stroke-dasharray="1.5 5.1"/>
+              <g id="altNeedle" transform="rotate(354 52 64)">
+                <line x1="52" y1="69" x2="52" y2="33" stroke="#f0d592" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="52" cy="64" r="3.6" fill="#d9b46e" stroke="#23190c" stroke-width="1"/>
+              </g>
+            </svg>
+            <div class="dial-readout dial-readout--alt">
+              <b id="height">984</b>
+              <span class="dial-unit">ft</span>
+            </div>
+          </div>
+        </div>
+        <div id="damagePlate" class="damage-silhouette-wrap" hidden>
+          <svg id="damageSilhouette" viewBox="0 0 64 56" width="54" height="47" aria-label="Aircraft condition">
+            <rect id="dmgWingLeft" x="2" y="19" width="25" height="9" rx="3" class="dmg-part"/>
+            <rect id="dmgWingRight" x="37" y="19" width="25" height="9" rx="3" class="dmg-part"/>
+            <rect id="dmgEngine" x="26" y="4" width="12" height="12" rx="4" class="dmg-part"/>
             <rect id="dmgGuns" x="29" y="14" width="6" height="5" rx="1" class="dmg-part"/>
-            <rect id="dmgFuel" x="27" y="19" width="10" height="10" rx="1" class="dmg-part"/>
-            <rect id="dmgStructure" x="28" y="29" width="8" height="13" rx="1" class="dmg-part"/>
+            <rect id="dmgFuel" x="27" y="19" width="10" height="10" rx="1.5" class="dmg-part"/>
+            <rect id="dmgStructure" x="28" y="29" width="8" height="13" rx="1.5" class="dmg-part"/>
             <polygon id="dmgTail" points="21,45 43,45 36,52 28,52" class="dmg-part"/>
           </svg>
-          <div class="pilot-cell"><small>Pilot</small><span class="pilot-track"><span id="pilotHealthBar"></span></span><b id="damageStatus">Intact</b></div>
+          <div class="pilot-cell">
+            <span class="pilot-track"><span id="pilotHealthBar"></span></span>
+            <b id="damageStatus">Intact</b>
+          </div>
         </div>
       </div>
-      <div class="plate"><div><small>Throttle</small><b id="power">64</b> %</div>
-      <div><small>Leveling</small><b id="level">On</b></div>
-      <div id="gunCell" data-state="cool"><small>Guns</small><div class="heat-row"><span class="heat-track"><span id="gunHeatBar"></span></span><b id="gunState">Ready</b></div></div></div>
+      <div class="footer-right">
+        <div id="gunCell" class="gun-badge" data-state="cool">
+          <svg class="gun-ring-mini" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
+            <circle cx="18" cy="18" r="14" fill="#17231ed8" stroke="#c8a46466" stroke-width="2.5"/>
+            <circle id="gunHeatArc" cx="18" cy="18" r="14" fill="none" stroke="#e8cf8e" stroke-width="3" stroke-linecap="round" stroke-dasharray="88" stroke-dashoffset="88" transform="rotate(-90 18 18)"/>
+          </svg>
+          <div class="gun-meta">
+            <small>Guns</small>
+            <b id="gunState">Ready</b>
+            <span class="heat-track"><span id="gunHeatBar"></span></span>
+          </div>
+        </div>
+      </div>
     </footer>
     <div id="touch" hidden>
-      <div class="touch-actions">
-        <button id="focusBtn" data-key="KeyT" aria-label="Focus enemy" hidden>FOCUS</button>
-        <button id="fire" data-key="KeyF" aria-label="Fire machine guns">FIRE</button>
+      <div class="touch-right">
+        <button id="cycle" class="brass-circle-btn brass-circle-btn--sm" type="button" aria-label="Cycle target" hidden>Target</button>
+        <button id="orders" class="brass-circle-btn brass-orders-btn" type="button" aria-label="Wingman orders" hidden>
+          <svg viewBox="0 0 36 16" width="28" height="13" aria-hidden="true"><path fill="currentColor" d="M18 3l2 4h13c-1 2.2-3 3.2-6 3.5h-5l-4 3.5-4-3.5H9C6 10.2 4 9.2 3 7h13l2-4z"/></svg>
+          <span>ORDERS</span>
+        </button>
+        <button id="focusBtn" class="brass-circle-btn brass-focus-btn" type="button" data-key="KeyT" aria-label="Focus enemy" hidden>FOCUS</button>
+        <button id="brakeBtn" class="brass-circle-btn brass-brake-btn" type="button" data-key="ShiftLeft" aria-label="Brake" hidden>Brake</button>
+        <button id="fire" class="brass-fire-btn" type="button" data-key="KeyF" aria-label="Fire machine guns">
+          <svg class="fire-heat-svg" viewBox="0 0 88 88" aria-hidden="true">
+            <circle cx="44" cy="44" r="40" fill="none" stroke="#c8a46455" stroke-width="4.5"/>
+            <circle id="fireHeatRing" cx="44" cy="44" r="40" fill="none" stroke="#f0c86d" stroke-width="5" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3" transform="rotate(-90 44 44)"/>
+          </svg>
+          <span>FIRE</span>
+        </button>
       </div>
-      <div class="touch-stack"><button data-key="KeyE">+ Throttle</button><button data-key="KeyQ">− Throttle</button><button id="cycle" hidden>Target</button><button id="orders" hidden>Orders</button><button data-key="ShiftLeft">Brake</button><button id="aid">Aid</button><button id="cameraBtn" type="button" aria-label="Toggle cockpit view" aria-pressed="false">Cockpit</button></div>
     </div>
     <div id="dogfightObserve" role="status" aria-live="polite" hidden>
       <span id="dogfightObserveTitle">Fokker Dr.I Down</span>

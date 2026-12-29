@@ -49,9 +49,14 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
     await step(1)
     await expect(page.locator('#gunCell')).toBeInViewport({ ratio: 1 })
     await expect(button('Brake')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#throttleControl')).toBeInViewport({ ratio: 1 })
     const pause = (await page.locator('#pause').boundingBox())!
-    const throttle = (await button('+ Throttle').boundingBox())!
+    const throttle = (await page.locator('#throttleControl').boundingBox())!
+    const dial = (await page.locator('#airspeedDial').boundingBox())!
+    const touchCluster = (await page.locator('#touch').boundingBox())!
     expect(throttle.y).toBeGreaterThanOrEqual(pause.y + pause.height)
+    expect(throttle.y + throttle.height).toBeLessThanOrEqual(dial.y + 4)
+    expect(touchCluster.y).toBeGreaterThanOrEqual(pause.y + pause.height)
     await screenshot('flight-' + width)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
