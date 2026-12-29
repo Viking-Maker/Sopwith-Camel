@@ -2,7 +2,7 @@
 
 ## Astra18 · In review
 
-From develop d79e490, [Mission Orders](CAMPAIGN.md#astra18--mission-orders) connects headquarters to three ground-start operations. The flight can return, service, relaunch and file a single turn for the crew. Automatic tests cover live combat, landing, inventory, pilot replacement and v1 to v2 continuity. Physical device checks remain pending.
+From develop d79e490, [Mission Orders](CAMPAIGN.md#astra18--mission-orders) connects headquarters to three ground-start operations. The flight can return, service, relaunch and file a single turn for the crew. The briefing (DS10), post-sortie reports (DS11) and mission log (DS12) use the same campaign records. Automatic tests cover live combat, landing, inventory, pilot replacement and v1 to v2 continuity. Physical device checks remain pending.
 
 ## DS09 · In review
 

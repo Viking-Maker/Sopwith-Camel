@@ -46,7 +46,7 @@ The last committed posting is the reload point. There is no mid-flight resume. O
 
 Run `npx vitest run src/campaign/mission.test.ts` for fixed-step combat, scripted losses, service, return and progression. Run `npm run build` and `npm run test:e2e -- campaign-missions.spec.ts` for a keyboard and touch flight from posting to the next sortie. Physical Xbox Series X, Android and iPad mini 4 checks remain pending.
 
-[Orders](screenshots/astra18/orders.jpg) · [Briefing](screenshots/astra18/briefing.jpg) · [Phone](screenshots/astra18/phone.jpg) · [Landscape](screenshots/astra18/landscape.jpg) · [Runway](screenshots/astra18/runway.jpg) · [Return](screenshots/astra18/return.jpg) · [Landing](screenshots/astra18/landed.jpg) · [Report](screenshots/astra18/report.jpg) · [Portrait cockpit](screenshots/astra18/flight-390.jpg) · [Landscape cockpit](screenshots/astra18/flight-844.jpg) · [Tablet cockpit](screenshots/astra18/flight-1024.jpg)
+[Orders](screenshots/astra18/orders.jpg) · [Briefing](screenshots/astra18/briefing.jpg) · [Phone](screenshots/astra18/phone.jpg) · [Landscape](screenshots/astra18/landscape.jpg) · [Runway](screenshots/astra18/runway.jpg) · [Return](screenshots/astra18/return.jpg) · [Landing](screenshots/astra18/landed.jpg) · [Report](screenshots/astra18/report.jpg) · [Mission log after reload](screenshots/astra18/log.jpg) · [Portrait cockpit](screenshots/astra18/flight-390.jpg) · [Landscape cockpit](screenshots/astra18/flight-844.jpg) · [Tablet cockpit](screenshots/astra18/flight-1024.jpg)
 
 ## Longer-term design
 

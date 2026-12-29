@@ -505,7 +505,7 @@ test('fresh campaign shows an empty log and Back/Escape return focus to Mission 
   const logButton = missionLogButton(page)
   await expect(rollButton).toBeFocused()
   expect(await page.locator('.campaign-paper > footer > button').allTextContents()).toEqual([
-    'Squadron roll', 'Latest newspaper', 'Aircraft', 'Mission log', 'Back',
+    'Squadron roll', 'Latest newspaper', 'Aircraft', 'Mission log', 'Mission Orders', 'Back',
   ])
 
   await logButton.click()
