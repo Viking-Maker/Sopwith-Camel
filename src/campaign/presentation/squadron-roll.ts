@@ -1,3 +1,4 @@
+import { formatCampaignDate } from './campaign-date'
 import './squadron-roll.css'
 
 export type SquadronRollRole = 'player' | 'wingman'
@@ -6,6 +7,7 @@ export type SquadronRollStatus = 'active' | 'killed' | 'captured'
 /**
  * Local read-only structural input matching the Pilot fields owned by the
  * campaign. Campaign/storage modules stay independent until integration.
+ * `health` and `posted` are optional so legacy callers can omit them.
  */
 export interface SquadronRollPilot {
   readonly id: string
@@ -17,6 +19,8 @@ export interface SquadronRollPilot {
   readonly victories: number
   readonly sorties: number
   readonly medals: readonly string[]
+  readonly health?: number
+  readonly posted?: string
 }
 
 const ROLE_LABELS: Record<SquadronRollRole, string> = {
@@ -40,6 +44,29 @@ type GroupKey = (typeof GROUPS)[number]['key']
 
 function pilotCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'pilot' : 'pilots'}`
+}
+
+type HealthState = 'unknown' | 'uninjured' | 'injured' | 'critical'
+
+interface HealthDisplay {
+  readonly label: string
+  readonly state: HealthState
+}
+
+const NOT_RECORDED = 'Not recorded'
+
+function isFraction(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+}
+
+function healthDisplay(health: number | undefined): HealthDisplay {
+  if (!isFraction(health)) return { label: NOT_RECORDED, state: 'unknown' }
+  const percent = `${Math.round(health * 100)}%`
+  if (health >= 1) return { label: `Uninjured (${percent})`, state: 'uninjured' }
+  return {
+    label: `Injured (${percent})`,
+    state: health < 0.5 ? 'critical' : 'injured',
+  }
 }
 
 let rollSequence = 0
@@ -98,7 +125,7 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
   const details = document.createElement('dl')
   details.className = 'squadron-roll__details'
 
-  function detail(field: string, labelText: string, valueText: string): HTMLElement {
+  function detail(field: string, labelText: string, valueText: string, state?: string): HTMLElement {
     const row = document.createElement('div')
     row.className = 'squadron-roll__row'
     row.dataset.field = `${field}-row`
@@ -110,6 +137,7 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
     const value = document.createElement('dd')
     value.className = 'squadron-roll__value'
     value.dataset.field = field
+    if (state) value.dataset.state = state
     value.textContent = valueText
 
     row.append(label, value)
@@ -119,8 +147,15 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
 
   detail('origin', 'Origin', pilot.origin)
   detail('role', 'Role', ROLE_LABELS[pilot.role] ?? pilot.role)
+  detail('posted', 'Posted', formatCampaignDate(pilot.posted ?? ''))
   detail('sorties', 'Sorties', String(pilot.sorties))
   detail('victories', 'Victories', String(pilot.victories))
+  if (pilot.status === 'active') {
+    // Saved health is only meaningful for serving pilots. Missing or invalid
+    // values stay unknown, and zero is reported as injury rather than death.
+    const health = healthDisplay(pilot.health)
+    detail('health', 'Health', health.label, health.state)
+  }
 
   const medalsRow = document.createElement('div')
   medalsRow.className = 'squadron-roll__row squadron-roll__row--medals'
