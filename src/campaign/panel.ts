@@ -7,6 +7,7 @@ import { formatPilotName } from './presentation/pilot-name'
 import { buildSquadronNews, createSquadronNews } from './presentation/squadron-news'
 import { createSquadronRoll } from './presentation/squadron-roll'
 import { createAircraftBoard } from './presentation/aircraft-board'
+import { createMissionLog } from './presentation/mission-log'
 import './panel.css'
 
 function button(label: string, action: () => void) {
@@ -28,7 +29,12 @@ export function campaignPanel(exit: () => void) {
   function sheet(title: string | null, date: string, previous: () => void) {
     stopPaging?.()
     stopPaging = undefined
-    panel.classList.remove('campaign-paper--roll', 'campaign-paper--news', 'campaign-paper--aircraft')
+    panel.classList.remove(
+      'campaign-paper--roll',
+      'campaign-paper--news',
+      'campaign-paper--aircraft',
+      'campaign-paper--mission-log',
+    )
     back = previous
     panel.innerHTML = `<header><span>Royal Air Force &nbsp; · &nbsp; Western Front</span><time></time></header>
       ${title === null ? '' : '<h2></h2>'}<div class="paper-body"></div><footer></footer>`
@@ -199,7 +205,7 @@ export function campaignPanel(exit: () => void) {
     focusFirst()
   }
 
-  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' | 'aircraft' = 'roll') {
+  function headquarters(c: Campaign, focus: 'roll' | 'newspaper' | 'aircraft' | 'log' = 'roll') {
     const { body, footer } = sheet('Squadron Headquarters', c.date, desk)
     const p = currentPilot(c)
     const field = c.battlefield
@@ -210,20 +216,6 @@ export function campaignPanel(exit: () => void) {
     lines[0]!.textContent = `${p.origin} · Age ${p.age} · ${p.sorties} sorties · ${p.victories} victories`
     lines[1]!.textContent = `${c.squadron.name} · ${field.home} · ${field.operational ? 'Operational' : 'Closed'}`
     lines[2]!.textContent = `${field.sector} · Allied control ${field.control}% · Awaiting orders`
-    function ledger(title: string, entries: string[], offset = 0) {
-      const page = sheet(title, c.date, () => headquarters(c))
-      const limit = 4
-      for (const entry of entries.slice(offset, offset + limit)) {
-        const line = document.createElement('p')
-        line.textContent = entry
-        page.body.append(line)
-      }
-      if (!entries.length) page.body.textContent = 'No sorties recorded.'
-      if (offset > 0) page.footer.append(button('Previous', () => ledger(title, entries, offset - limit)))
-      if (offset + limit < entries.length) page.footer.append(button('Next', () => ledger(title, entries, offset + limit)))
-      page.footer.append(button('Back', back))
-      focusFirst()
-    }
     function rollView() {
       const { body: rollBody, footer: rollFooter } = sheet(null, c.date, () => headquarters(c))
       panel.classList.add('campaign-paper--roll')
@@ -259,18 +251,27 @@ export function campaignPanel(exit: () => void) {
       attachPaging(aircraftBody, aircraftFooter, backButton)
       focusFirst()
     }
+    function missionLogView() {
+      const { body: logBody, footer: logFooter } = sheet(null, c.date, () => headquarters(c, 'log'))
+      panel.classList.add('campaign-paper--mission-log')
+      logBody.append(createMissionLog(c))
+      const backButton = button('Back', () => headquarters(c, 'log'))
+      logFooter.append(backButton)
+      attachPaging(logBody, logFooter, backButton)
+      focusFirst()
+    }
     const rollButton = button('Squadron roll', rollView)
     const newsButton = button('Latest newspaper', newsView)
     const aircraftButton = button('Aircraft', aircraftView)
+    const missionLogButton = button('Mission log', missionLogView)
     footer.append(
       rollButton,
       newsButton,
       aircraftButton,
-      button('Mission log', () => ledger('Mission log', c.history.slice().reverse().map(h =>
-        `${formatCampaignDate(h.date)} · ${h.pilotId} ${h.fate} · ${h.aircraftId} ${h.condition} · ${h.victories} victories`))),
+      missionLogButton,
       button('Back', desk),
     )
-    const initialFocus = focus === 'newspaper' ? newsButton : focus === 'aircraft' ? aircraftButton : rollButton
+    const initialFocus = focus === 'newspaper' ? newsButton : focus === 'aircraft' ? aircraftButton : focus === 'log' ? missionLogButton : rollButton
     initialFocus.focus({ preventScroll: true })
   }
 

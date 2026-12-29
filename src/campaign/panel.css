@@ -114,10 +114,11 @@
 }
 .campaign-paper [role=alert]:not(:empty) { margin-top: 1em; color: #852720 }
 
-/* Squadron roll, newspaper and aircraft sheets: keep header, footer and controls fixed while content scrolls. */
+/* Squadron roll, newspaper, aircraft and mission log sheets: keep header, footer and controls fixed while content scrolls. */
 .campaign-paper.campaign-paper--roll,
 .campaign-paper.campaign-paper--news,
-.campaign-paper.campaign-paper--aircraft {
+.campaign-paper.campaign-paper--aircraft,
+.campaign-paper.campaign-paper--mission-log {
   display: flex;
   flex-direction: column;
   width: min(100%, 72rem);
@@ -129,13 +130,16 @@
 .campaign-paper--news > header,
 .campaign-paper--news > footer,
 .campaign-paper--aircraft > header,
-.campaign-paper--aircraft > footer {
+.campaign-paper--aircraft > footer,
+.campaign-paper--mission-log > header,
+.campaign-paper--mission-log > footer {
   flex: 0 0 auto;
 }
 
 .campaign-paper--roll > .paper-body,
 .campaign-paper--news > .paper-body,
-.campaign-paper--aircraft > .paper-body {
+.campaign-paper--aircraft > .paper-body,
+.campaign-paper--mission-log > .paper-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -146,20 +150,23 @@
 
 .campaign-paper--roll .squadron-roll,
 .campaign-paper--news .squadron-news,
-.campaign-paper--aircraft .aircraft-board {
+.campaign-paper--aircraft .aircraft-board,
+.campaign-paper--mission-log .mission-log {
   margin-inline: auto;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
 .campaign-paper--roll > footer button,
 .campaign-paper--news > footer button,
-.campaign-paper--aircraft > footer button {
+.campaign-paper--aircraft > footer button,
+.campaign-paper--mission-log > footer button {
   min-width: 5.2em;
 }
 
 .campaign-paper--roll > footer button:disabled,
 .campaign-paper--news > footer button:disabled,
-.campaign-paper--aircraft > footer button:disabled {
+.campaign-paper--aircraft > footer button:disabled,
+.campaign-paper--mission-log > footer button:disabled {
   opacity: .45;
   cursor: default;
 }
@@ -179,5 +186,6 @@
   .dossier { grid-template-columns: 20% minmax(0,1fr) }
   .campaign-paper--roll > .paper-body,
   .campaign-paper--news > .paper-body,
-  .campaign-paper--aircraft > .paper-body { padding-bottom: 4px }
+  .campaign-paper--aircraft > .paper-body,
+  .campaign-paper--mission-log > .paper-body { padding-bottom: 4px }
 }

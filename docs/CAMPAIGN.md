@@ -14,6 +14,8 @@ The scenario opens on 1 April 1918, the day the RAF formed. The posting to No. 4
 
 **Aircraft** opens the read-only readiness board from the saved inventory. It totals serviceable, damaged and lost aircraft, lists each airframe's serial number, model, recorded condition and sortie count, and orders serviceable aircraft first while preserving source order within each condition. Circles, triangles and diamonds accompany the condition text. If no aircraft is serviceable, the board says so plainly. The board records condition only: it does not reserve aircraft, clear them for takeoff or change the saved campaign. Previous and Next page long inventories; Back, Escape and the controller's B button return focus to Aircraft.
 
+**Mission log** lists the campaign's recorded sorties newest first, keeping later-recorded entries first for the same recorded day. Each entry shows the recorded day, pilot name and ID, aircraft serial, pilot fate, aircraft condition and confirmed victories for that sortie. Former pilots are resolved by ID, and missing or blank pilot names appear as Unknown pilot. New campaigns show an empty log. Previous and Next page long logs; Back, Escape and the controller's B button return focus to Mission log. The log is read-only and never infers, adds or alters history.
+
 ### Save contract
 
 [Storage](../src/campaign/storage.ts) uses IndexedDB database `sopwith-camel.campaigns`, store `slots`, keyed by campaign ID. The device preference reset only touches settings. New postings use add-only writes. Headquarters opens after commit. Storage failures leave the draft available for retry. Unknown versions and malformed slots stay untouched. Clearing browser data can erase local records. No cloud sync, import, backups or migrations yet.
