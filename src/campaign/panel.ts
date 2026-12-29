@@ -227,6 +227,7 @@ export function campaignPanel(exit: () => void) {
           objective: order.objective,
           returnInstructions: 'Stop at idle on the Vert Galant runway or green apron. Pause to file your report. Use the apron for service and relaunch.',
           knownThreats: ['Two Dr.Is approaching from the north.', 'Abandoning your aircraft north of the 1 km line means capture.'],
+          mission: key,
         }))
         const backButton = button('Back', back)
         const launch = button('Launch', () => {
