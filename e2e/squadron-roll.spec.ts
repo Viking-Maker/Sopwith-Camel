@@ -2,7 +2,10 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { build } from 'vite'
-import type { SquadronRollPilot } from '../src/campaign/presentation/squadron-roll'
+import type {
+  SquadronRollHistoryEntry,
+  SquadronRollPilot,
+} from '../src/campaign/presentation/squadron-roll'
 
 test.use({
   hasTouch: true,
@@ -11,12 +14,18 @@ test.use({
 })
 
 const SHOT_DIR = 'docs/screenshots/ds14'
+const DS18_SHOT_DIR = 'docs/screenshots/ds18'
 mkdirSync(SHOT_DIR, { recursive: true })
+mkdirSync(DS18_SHOT_DIR, { recursive: true })
 
 declare global {
   interface Window {
     squadronRollApi: {
-      createSquadronRoll: (pilots: readonly SquadronRollPilot[], playerId: string) => HTMLElement
+      createSquadronRoll: (
+        pilots: readonly SquadronRollPilot[],
+        playerId: string,
+        history?: readonly SquadronRollHistoryEntry[],
+      ) => HTMLElement
     }
     __squadronRollXss?: boolean
   }
@@ -264,18 +273,19 @@ async function openRoll(
   page: Page,
   pilots: readonly SquadronRollPilot[],
   playerId: string,
+  history: readonly SquadronRollHistoryEntry[] = [],
 ): Promise<Locator> {
   await page.setContent(fixtureHtml)
   await page.addStyleTag({ content: rollCss })
   await page.addStyleTag({ content: fixtureCss })
   await page.addScriptTag({ content: bundleScript })
   await page.evaluate(
-    ({ entries, currentId }) => {
+    ({ entries, currentId, historyEntries }) => {
       const stage = document.getElementById('squadron-roll-stage')
       if (!stage) throw new Error('Squadron roll fixture stage is missing')
-      stage.replaceChildren(window.squadronRollApi.createSquadronRoll(entries, currentId))
+      stage.replaceChildren(window.squadronRollApi.createSquadronRoll(entries, currentId, historyEntries))
     },
-    { entries: pilots, currentId: playerId },
+    { entries: pilots, currentId: playerId, historyEntries: history },
   )
   return page.locator('.squadron-roll')
 }
@@ -860,18 +870,29 @@ interface AppPilot {
   portrait: string
 }
 
+interface AppHistory {
+  id: string
+  date: string
+  pilotId: string
+  aircraftId: string
+  fate: 'returned' | 'killed' | 'captured'
+  condition: 'serviceable' | 'damaged' | 'lost'
+  victories: number
+  replacementPilotId?: string
+}
+
 interface AppCampaign {
-  version: 1
+  version: 1 | 2
   chapter: 1918
   id: string
-  revision: 1
-  parentRevision: null
+  revision: number
+  parentRevision: number | null
   seed: number
   date: string
   squadron: { name: string; faction: 'allied'; playerId: string; reputation: number }
   pilots: AppPilot[]
-  aircraft: { id: string; model: 'camel'; status: 'serviceable'; sorties: number }[]
-  history: []
+  aircraft: { id: string; model: 'camel'; status: 'serviceable' | 'damaged' | 'lost'; sorties: number }[]
+  history: AppHistory[]
   battlefield: { sector: string; control: number; home: string; operational: boolean }
 }
 
@@ -956,6 +977,70 @@ function appCampaign(): AppCampaign {
       sorties: 0,
     })),
     history: [],
+    battlefield: { sector: 'Picardy', control: 50, home: 'Vert Galant', operational: true },
+  }
+}
+
+function successionAppCampaign(): AppCampaign {
+  return {
+    version: 1,
+    chapter: 1918,
+    id: 'ds18-succession-slot',
+    revision: 3,
+    parentRevision: 2,
+    seed: 12345,
+    date: '1918-04-02',
+    squadron: { name: 'No. 43 Squadron', faction: 'allied', playerId: 'P4', reputation: 0 },
+    pilots: [
+      appPilot(1, {
+        name: 'Arthur William Bigglesworth',
+        role: 'player',
+        status: 'killed',
+        posted: '1918-04-01',
+        victories: 4,
+        sorties: 9,
+        medals: ['Military Cross'],
+      }),
+      appPilot(2, {
+        name: 'Hugh Fraser Campbell',
+        status: 'captured',
+        posted: '1918-04-01',
+        victories: 2,
+        sorties: 5,
+        medals: ['Croix de Guerre'],
+      }),
+      appPilot(3, {
+        name: 'James Albert Stewart',
+        posted: '1918-04-01',
+        victories: 1,
+        sorties: 3,
+      }),
+      appPilot(4, {
+        name: 'Arthur William Bigglesworth',
+        role: 'player',
+        posted: '1918-04-02',
+      }),
+      appPilot(5, {
+        name: 'Hugh Fraser Campbell',
+        posted: '1918-04-02',
+      }),
+    ],
+    aircraft: ['B7214', 'B7218', 'B7225', 'B7231'].map(id => ({
+      id,
+      model: 'camel' as const,
+      status: 'serviceable' as const,
+      sorties: 0,
+    })),
+    history: [
+      {
+        id: 'h-1', date: '1918-04-01', pilotId: 'P1', aircraftId: 'B7214',
+        fate: 'killed', condition: 'lost', victories: 2, replacementPilotId: 'P4',
+      },
+      {
+        id: 'h-2', date: '1918-04-01', pilotId: 'P2', aircraftId: 'B7218',
+        fate: 'captured', condition: 'lost', victories: 0, replacementPilotId: 'P5',
+      },
+    ],
     battlefield: { sector: 'Picardy', control: 50, home: 'Vert Galant', operational: true },
   }
 }
@@ -1086,6 +1171,266 @@ test('mocked Xbox controller opens the roll with A and returns focus with B with
   expect(await readSave(page)).toEqual([seeded])
 
   await pressPad(page, 1)
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
+})
+
+const PLAYER_OUT = pilot({
+  id: 'p1',
+  name: 'Hugh Fraser Campbell',
+  role: 'player',
+  status: 'captured',
+  posted: '1918-04-01',
+  victories: 5,
+  sorties: 11,
+  medals: ['Military Cross'],
+})
+
+const PLAYER_IN = pilot({
+  id: 'p4',
+  name: 'Hugh Fraser Campbell',
+  role: 'player',
+  posted: '1918-04-02',
+  victories: 0,
+  sorties: 0,
+  medals: [],
+})
+
+const CHAIN_A = pilot({
+  id: 'a1',
+  name: 'Arthur William Bigglesworth',
+  status: 'killed',
+  posted: '1918-04-01',
+  victories: 7,
+  sorties: 14,
+  medals: ['Distinguished Flying Cross'],
+})
+
+const CHAIN_B = pilot({
+  id: 'b2',
+  name: 'Arthur William Bigglesworth',
+  status: 'captured',
+  posted: '1918-04-03',
+  victories: 2,
+  sorties: 3,
+  medals: [],
+})
+
+const CHAIN_C = pilot({
+  id: 'c3',
+  name: 'Arthur William Bigglesworth',
+  posted: '1918-04-09',
+  victories: 0,
+  sorties: 0,
+  medals: [],
+})
+
+const LEGACY_KILLED = pilot({
+  id: 'k1',
+  name: 'Legacy Fallen',
+  status: 'killed',
+  posted: '1918-03-20',
+  victories: 3,
+  sorties: 5,
+  medals: [],
+})
+
+const MISSING_LINK_KILLED = pilot({
+  id: 'k2',
+  name: 'Missing Replacement',
+  status: 'killed',
+  posted: '1918-03-21',
+  victories: 1,
+  sorties: 2,
+  medals: [],
+})
+
+const RETURNED_LOSS = pilot({
+  id: 'r1',
+  name: 'Returned Loss',
+  posted: '1918-04-01',
+  victories: 1,
+  sorties: 2,
+  medals: [],
+})
+
+const SUCCESSION_HISTORY: readonly SquadronRollHistoryEntry[] = [
+  { pilotId: 'p1', date: '1918-04-04', fate: 'captured', replacementPilotId: 'p4' },
+  { pilotId: 'a1', date: '1918-04-03', fate: 'killed', replacementPilotId: 'b2' },
+  { pilotId: 'b2', date: '1918-04-08', fate: 'captured', replacementPilotId: 'c3' },
+  { pilotId: 'k1', date: '1918-04-02', fate: 'killed' },
+  { pilotId: 'k2', date: '1918-04-02', fate: 'killed', replacementPilotId: 'P404' },
+  { pilotId: 'r1', date: '1918-04-06', fate: 'returned', replacementPilotId: 'c3' },
+]
+
+test('succession shows final dates and replacement IDs on both records without merging careers', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const roster = [
+    PLAYER_OUT, PLAYER_IN, CHAIN_A, CHAIN_B, CHAIN_C,
+    LEGACY_KILLED, MISSING_LINK_KILLED, RETURNED_LOSS,
+  ]
+  const roll = await openRoll(page, roster, PLAYER_IN.id, SUCCESSION_HISTORY)
+
+  const playerOut = record(roll, 'p1')
+  await expect(playerOut.locator('[data-field="final-recorded"]')).toHaveText('4 April 1918')
+  await expect(playerOut.locator('[data-field="replaced-by-name"]')).toHaveText('Hugh Fraser Campbell')
+  await expect(playerOut.locator('[data-field="replaced-by-id"]')).toHaveText('p4')
+  await expect(playerOut.locator('[data-field="replaced"]')).toHaveCount(0)
+  await expect(playerOut.locator('[data-field="victories"]')).toHaveText('5')
+  await expect(playerOut.locator('[data-field="sorties"]')).toHaveText('11')
+  await expect(playerOut.locator('[data-field="medals"] li')).toHaveText(['Military Cross'])
+
+  const playerIn = record(roll, 'p4')
+  await expect(playerIn.locator('[data-field="final-recorded"]')).toHaveCount(0)
+  await expect(playerIn.locator('[data-field="replaced-by"]')).toHaveCount(0)
+  await expect(playerIn.locator('[data-field="replaced-name"]')).toHaveText('Hugh Fraser Campbell')
+  await expect(playerIn.locator('[data-field="replaced-id"]')).toHaveText('p1')
+  await expect(playerIn.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(playerIn.locator('[data-field="sorties"]')).toHaveText('0')
+  await expect(playerIn.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+
+  const chainA = record(roll, 'a1')
+  await expect(chainA.locator('[data-field="final-recorded"]')).toHaveText('3 April 1918')
+  await expect(chainA.locator('[data-field="replaced-by-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(chainA.locator('[data-field="replaced-by-id"]')).toHaveText('b2')
+  await expect(chainA.locator('[data-field="replaced"]')).toHaveCount(0)
+  await expect(chainA.locator('[data-field="victories"]')).toHaveText('7')
+  await expect(chainA.locator('[data-field="medals"] li')).toHaveText(['Distinguished Flying Cross'])
+
+  const chainB = record(roll, 'b2')
+  await expect(chainB.locator('[data-field="final-recorded"]')).toHaveText('8 April 1918')
+  await expect(chainB.locator('[data-field="replaced-by-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(chainB.locator('[data-field="replaced-by-id"]')).toHaveText('c3')
+  await expect(chainB.locator('[data-field="replaced-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(chainB.locator('[data-field="replaced-id"]')).toHaveText('a1')
+  await expect(chainB.locator('[data-field="victories"]')).toHaveText('2')
+  await expect(chainB.locator('[data-field="sorties"]')).toHaveText('3')
+  await expect(chainB.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+
+  const chainC = record(roll, 'c3')
+  await expect(chainC.locator('[data-field="final-recorded"]')).toHaveCount(0)
+  await expect(chainC.locator('[data-field="replaced-by"]')).toHaveCount(0)
+  await expect(chainC.locator('[data-field="replaced-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(chainC.locator('[data-field="replaced-id"]')).toHaveText('b2')
+  await expect(chainC.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(chainC.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+
+  for (const id of ['k1', 'k2', 'r1']) {
+    const item = record(roll, id)
+    await expect(item.locator('[data-field="final-recorded"]')).toHaveCount(0)
+    await expect(item.locator('[data-field="replaced-by"]')).toHaveCount(0)
+    await expect(item.locator('[data-field="replaced"]')).toHaveCount(0)
+  }
+  await expect(record(roll, 'k1').locator('[data-field="status"]')).toHaveText('Killed in action')
+  await expect(record(roll, 'k2').locator('[data-field="status"]')).toHaveText('Killed in action')
+  await expect(record(roll, 'r1').locator('[data-field="status"]')).toHaveText('Active')
+  await expectReadOnly(roll)
+  await expectNoHorizontalOverflow(page)
+})
+
+test('legacy two-argument callers still render without succession rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const roll = await openRoll(page, [PLAYER_IN, CHAIN_A], PLAYER_IN.id)
+  await expect(record(roll, 'p4').locator('[data-field="replaced"]')).toHaveCount(0)
+  await expect(record(roll, 'a1').locator('[data-field="replaced-by"]')).toHaveCount(0)
+  await expect(record(roll, 'a1').locator('[data-field="final-recorded"]')).toHaveCount(0)
+  await expect(record(roll, 'a1').locator('[data-field="status"]')).toHaveText('Killed in action')
+})
+
+const LONG_SUCCESSION_OUT = pilot({
+  ...LONG_PLAYER,
+  id: 'long-out',
+  role: 'player',
+  status: 'killed',
+  posted: '1918-03-20',
+  victories: 9,
+  sorties: 20,
+  medals: ['Distinguished Flying Cross'],
+})
+
+const LONG_SUCCESSION_IN = pilot({
+  ...LONG_WINGMAN,
+  id: 'long-in',
+  role: 'player',
+  posted: '1918-04-02',
+  victories: 0,
+  sorties: 0,
+  medals: [],
+})
+
+const LONG_SUCCESSION_HISTORY: readonly SquadronRollHistoryEntry[] = [
+  { pilotId: 'long-out', date: '1918-04-02', fate: 'killed', replacementPilotId: 'long-in' },
+]
+
+for (const viewport of [
+  { width: 1280, height: 720, shot: '01-succession-1280x720.png' },
+  { width: 390, height: 844, shot: '02-succession-390x844.png' },
+  { width: 844, height: 390, shot: '03-succession-844x390.png' },
+]) {
+  test(`long succession names wrap without overflow at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    const roll = await openRoll(
+      page,
+      [LONG_SUCCESSION_OUT, LONG_SUCCESSION_IN],
+      LONG_SUCCESSION_IN.id,
+      LONG_SUCCESSION_HISTORY,
+    )
+    await expect(record(roll, 'long-in').locator('[data-field="replaced-name"]')).toHaveText(LONG_SUCCESSION_OUT.name)
+    await expect(record(roll, 'long-in').locator('[data-field="replaced-id"]')).toHaveText('long-out')
+    await expect(record(roll, 'long-out').locator('[data-field="replaced-by-name"]')).toHaveText(LONG_SUCCESSION_IN.name)
+    await expect(record(roll, 'long-out').locator('[data-field="replaced-by-id"]')).toHaveText('long-in')
+    await expect(record(roll, 'long-out').locator('[data-field="final-recorded"]')).toHaveText('2 April 1918')
+    await expectReadOnly(roll)
+    await expectNoHorizontalOverflow(page)
+    await page.screenshot({ path: `${DS18_SHOT_DIR}/${viewport.shot}` })
+  })
+}
+
+test('headquarters roll reads succession from the saved campaign history and leaves the save unchanged', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const seeded = successionAppCampaign()
+  await openAppCampaign(page, seeded)
+
+  const rollButton = page.getByRole('button', { name: 'Squadron roll', exact: true })
+  await expect(rollButton).toBeFocused()
+  expect(await readSave(page)).toEqual([seeded])
+  await rollButton.tap()
+
+  const roll = page.locator('.squadron-roll')
+  await expect(roll).toBeVisible()
+  const killed = record(roll, 'P1')
+  await expect(killed.locator('[data-field="final-recorded"]')).toHaveText('1 April 1918')
+  await expect(killed.locator('[data-field="replaced-by-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(killed.locator('[data-field="replaced-by-id"]')).toHaveText('P4')
+  await expect(killed.locator('[data-field="victories"]')).toHaveText('4')
+  await expect(killed.locator('[data-field="medals"] li')).toHaveText(['Military Cross'])
+
+  const replacementPlayer = record(roll, 'P4')
+  await expect(replacementPlayer.locator('[data-field="current"]')).toHaveText('Current pilot')
+  await expect(replacementPlayer.locator('[data-field="replaced-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(replacementPlayer.locator('[data-field="replaced-id"]')).toHaveText('P1')
+  await expect(replacementPlayer.locator('[data-field="final-recorded"]')).toHaveCount(0)
+  await expect(replacementPlayer.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(replacementPlayer.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+
+  const captured = record(roll, 'P2')
+  await expect(captured.locator('[data-field="status"]')).toHaveText('Captured')
+  await expect(captured.locator('[data-field="final-recorded"]')).toHaveText('1 April 1918')
+  await expect(captured.locator('[data-field="replaced-by-id"]')).toHaveText('P5')
+  await expect(captured.locator('[data-field="victories"]')).toHaveText('2')
+  await expect(captured.locator('[data-field="medals"] li')).toHaveText(['Croix de Guerre'])
+
+  const replacementWingman = record(roll, 'P5')
+  await expect(replacementWingman.locator('[data-field="replaced-name"]')).toHaveText('Hugh Fraser Campbell')
+  await expect(replacementWingman.locator('[data-field="replaced-id"]')).toHaveText('P2')
+  await expect(replacementWingman.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(replacementWingman.locator('[data-field="medals"]')).toHaveText('No medals recorded')
+  await expectReadOnly(roll)
+  expect(await readSave(page)).toEqual([seeded])
+  await expectNoHorizontalOverflow(page)
+
+  await page.getByRole('button', { name: 'Back', exact: true }).tap()
   await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
   await expect(rollButton).toBeFocused()
   expect(await readSave(page)).toEqual([seeded])
