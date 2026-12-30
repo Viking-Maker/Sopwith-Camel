@@ -16,7 +16,9 @@ D03 extends the reusable, snapshot-driven visual damage layer from wings and tai
   - `guns` → punctures and dark bent-metal mount debris around the synchronized gun breeches/mounts, kept outside the central sightline.
   - `leftWing` / `rightWing` / `tail` → D02 bullet holes, torn fabric, ribs and strips, unchanged; `wingDetached` still hides the lost wing bay and shows maximum critical wear.
 - **Snapshot truth:** fuel stains are gated by the actual `leakingFuel` field as well as the fuel threshold. Fabric holes or tears alone never add leak or fire marks, and `onFire` does not add static flame marks in this slice (animated fire/smoke stays with `DamageEffects` for a later slice).
-- **Not covered yet:** pilot posture/injury rig, animated cowl-side fire/smoke tuning, audio, gun-behavior changes, loss of the old `#damagePlate` panel, crash/down variants, and physical-device tuning beyond documented budgets.
+- **Pilot posture (D05):** see [Pilot Posture](PILOT_POSTURE.md) for the separate articulated Camel pilot/wingman injury rig (upright/wounded/critical/zero-only incapacitated poses, 0.4 s blend, optional subtle marks via Full/Reduced/Off). It reads only pilot health and does not alter the section thresholds or decals here.
+- **D04 smoke/fire/leak:** implemented in [Damage Effects](DAMAGE_EFFECTS.md) from the same snapshot, with short cowl-side flames and fuel vapour; this page remains the static airframe decal slice.
+- **Not covered yet:** audio, gun-behavior changes, loss of the old `#damagePlate` panel (D06), crash/down variants, Fokker pilot articulation, and physical-device tuning beyond documented budgets.
 
 ## Threshold mapping
 
@@ -120,6 +122,6 @@ Known readability limitation: at exact level chase directly behind the Camel, th
 
 ## Next slices (from PR #85)
 
-1. Pilot posture/injury rig and cockpit readability separate from airframe state.
-2. **D04 implemented** — player smoke/fire tuning and cowl-side flame anchors reusing `DamageEffects`; see [DAMAGE_EFFECTS.md](DAMAGE_EFFECTS.md). Still no fire marks derived from holes/fabric.
-3. Down/crash variants, HUD damage-plate removal once all sections are readable in-world, and a physical-device performance pass on the required hardware matrix.
+1. **D04 implemented** - player smoke/fire tuning and cowl-side flame anchors reusing `DamageEffects`; see [DAMAGE_EFFECTS.md](DAMAGE_EFFECTS.md). Still no fire marks derived from holes/fabric.
+2. Down/crash variants, HUD damage-plate removal once all sections are readable in-world (D06), and a physical-device performance pass on the required hardware matrix.
+3. Fokker Dr.I articulated pilot posture if the low-detail opponent budget allows; Camel posture is covered by D05 (see [Pilot Posture](PILOT_POSTURE.md)).

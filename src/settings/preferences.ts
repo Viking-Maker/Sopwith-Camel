@@ -1,4 +1,5 @@
 import type { Difficulty } from '../ai'
+import type { InjuryEffects } from '../aircraft/pilot-posture'
 import type { CameraMode } from '../flight/camera'
 import { hudPresets, sanitizeHud, type HudOptions } from './hud'
 
@@ -35,6 +36,8 @@ export interface GamePreferences extends HudOptions {
   reducedMenuAnimation: boolean
   /** Allow the left analog stick to navigate menu focus alongside the D-pad. */
   controllerStickNavigation: boolean
+  /** D05 pilot injury presentation: Full (pose + subtle marks), Reduced (pose only) or Off. */
+  injuryEffects: InjuryEffects
 }
 
 export interface StorageLike {
@@ -73,6 +76,7 @@ export function createDefaultPreferences(prefersReducedMotion = false): GamePref
     showFps: false,
     reducedMenuAnimation: prefersReducedMotion,
     controllerStickNavigation: true,
+    injuryEffects: 'Full',
   }
 }
 
@@ -129,6 +133,10 @@ export function sanitizePreferences(
       typeof data.controllerStickNavigation === 'boolean'
         ? data.controllerStickNavigation
         : fallback.controllerStickNavigation,
+    injuryEffects:
+      data.injuryEffects === 'Full' || data.injuryEffects === 'Reduced' || data.injuryEffects === 'Off'
+        ? data.injuryEffects
+        : fallback.injuryEffects,
   }
 }
 
