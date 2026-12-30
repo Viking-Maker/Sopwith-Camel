@@ -3,6 +3,7 @@ import './tactical-map.css'
 import {
   BRIEFING_MAP_FRAME,
   buildAirfieldLayer,
+  buildBattlefieldFeaturesLayer,
   buildCaptureLineLayer,
   buildLandmarksLayer,
   buildNeatlineAndGrid,
@@ -635,6 +636,7 @@ export function renderTacticalMap(
   interior.append(riverGroup)
 
   interior.append(
+    buildBattlefieldFeaturesLayer(world),
     buildLandmarksLayer(world),
     buildCaptureLineLayer(snapshot.captureLineZ),
     buildAirfieldLayer(world, snapshot.homeAirfieldLabel),

@@ -40,6 +40,19 @@ test('home opens countryside world preview and interactive controls work cleanly
   await expect(page.getByRole('button', { name: 'High Altitude' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'River & Bridge' }).click()
   await expect(page.getByRole('button', { name: 'River & Bridge' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Front Trenches' }).click()
+  await expect(page.getByRole('button', { name: 'Front Trenches' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Supply Depot' }).click()
+  await expect(page.getByRole('button', { name: 'Supply Depot' })).toHaveAttribute('aria-pressed', 'true')
+
+  // Cycle sector preset (8 km expanded -> 4 km baseline -> 20 km experiment -> 8 km)
+  await expect(page.getByRole('button', { name: 'Sector: 8 km' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sector: 8 km' }).click()
+  await expect(page.getByRole('button', { name: 'Sector: 4 km' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sector: 4 km' }).click()
+  await expect(page.getByRole('button', { name: 'Sector: 20 km (Exp)' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sector: 20 km (Exp)' }).click()
+  await expect(page.getByRole('button', { name: 'Sector: 8 km' })).toBeVisible()
 
   // Switch quality preset to Low and confirm triangle count drops measurably
   await page.getByRole('button', { name: 'Low', exact: true }).click()
