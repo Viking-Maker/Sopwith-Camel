@@ -288,13 +288,20 @@ export function campaignPanel(exit: () => void) {
       focusFirst()
     }
     function newsView() {
-      const day = c.history.length > 0 ? c.history[c.history.length - 1]!.date : c.date
+      // The edition belongs to the latest filed sortie day, even after the
+      // campaign clock has advanced to the next posting day.
+      const latestSortieDay = c.history.reduce(
+        (latest, outcome) => outcome.date > latest ? outcome.date : latest,
+        '',
+      )
+      const day = latestSortieDay || c.date
       const issue = buildSquadronNews({
         day,
         displayDate: formatCampaignDate(day),
         squadronName: c.squadron.name,
         pilots: c.pilots.map(p => ({ id: p.id, name: p.name })),
         history: c.history,
+        sectorTurns: c.sectorTurns,
       })
       const { body: newsBody, footer: newsFooter } = sheet(null, c.date, () => headquarters(c, 'newspaper'))
       panel.classList.add('campaign-paper--news')

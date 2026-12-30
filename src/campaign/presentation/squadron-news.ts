@@ -1,9 +1,11 @@
+import { sectorRules } from '../sector'
 import './squadron-news.css'
 
 export type SquadronNewsFate = 'returned' | 'killed' | 'captured'
 export type SquadronNewsCondition = 'serviceable' | 'damaged' | 'lost'
 export type SquadronNewsMission = 'patrol' | 'intercept' | 'defence'
 export type SquadronNewsObjective = 'completed' | 'failed' | 'withdrawn'
+export type SquadronNewsEnemySupply = 'delivered' | 'denied' | 'unchanged'
 
 export interface SquadronNewsPilot {
   readonly id: string
@@ -26,6 +28,25 @@ export interface SquadronNewsHistoryRow {
   readonly missionId?: string
   readonly mission?: SquadronNewsMission
   readonly objective?: SquadronNewsObjective
+  readonly replacementPilotId?: string
+}
+
+/**
+ * Local read-only structural copy of a Campaign.sectorTurns row. Turns are
+ * matched strictly by missionId, never by array position or latest turn.
+ */
+export interface SquadronNewsSectorTurn {
+  readonly missionId: string
+  readonly mission: SquadronNewsMission
+  readonly objective: SquadronNewsObjective
+  readonly failureReason?: string
+  readonly startControl: number
+  readonly endControl: number
+  readonly controlChangeRequested: number
+  readonly enemySupply: SquadronNewsEnemySupply
+  readonly startStage: number
+  readonly endStage: number
+  readonly emergencySerial?: string
 }
 
 export interface SquadronNewsInput {
@@ -36,6 +57,8 @@ export interface SquadronNewsInput {
   readonly squadronName: string
   readonly pilots: readonly SquadronNewsPilot[]
   readonly history: readonly SquadronNewsHistoryRow[]
+  /** Optional strategic turns; legacy v1/v2 inputs omit this list. */
+  readonly sectorTurns?: readonly SquadronNewsSectorTurn[]
 }
 
 export interface SquadronNewsEntry {
@@ -46,6 +69,8 @@ export interface SquadronNewsEntry {
   readonly fate: SquadronNewsFate
   readonly condition: SquadronNewsCondition
   readonly victories: number
+  readonly replacementPilotId?: string
+  readonly replacementPilotName?: string
 }
 
 export type SquadronNewsItemKind = 'losses' | 'victories' | 'returns' | 'quiet'
@@ -57,6 +82,39 @@ export interface SquadronNewsItem {
 }
 
 export type SquadronNewsRecordState = 'recorded' | 'incomplete' | 'contradictory'
+export type SquadronNewsStrategicState = 'recorded' | 'historical' | 'contradictory'
+
+export interface SquadronNewsReplacement {
+  readonly forPilotId: string
+  readonly forPilotName: string
+  readonly pilotId: string
+  readonly pilotName: string
+}
+
+/** Read-only interpretation of one recorded sector turn, matching DS24. */
+export interface SquadronNewsSectorFact {
+  readonly startControl: number
+  readonly endControl: number
+  readonly requestedChange: number
+  /** Actual displayed change: endControl - startControl, so clamping is respected. */
+  readonly actualChange: number
+  readonly clamped: boolean
+  readonly rangeText: string
+  readonly changeText: string
+  readonly boundNote?: string
+  readonly enemySupply: { readonly value: SquadronNewsEnemySupply; readonly label: string }
+  readonly startStage: number
+  readonly endStage: number
+  readonly maxStage: number
+  readonly changeMetres: number
+  readonly atForwardCap: boolean
+  readonly atMinimum: boolean
+  readonly stageRangeText: string
+  readonly movementText: string
+  readonly failureReason?: string
+  readonly emergencySerial?: string
+  readonly summary: string
+}
 
 /**
  * One grouped Astra18 operation, keyed by missionId after date filtering and
@@ -71,6 +129,11 @@ export interface SquadronNewsOperation {
   readonly recordState: SquadronNewsRecordState
   readonly account: string
   readonly crew: readonly SquadronNewsEntry[]
+  readonly replacements: readonly SquadronNewsReplacement[]
+  readonly historical: boolean
+  readonly strategicState: SquadronNewsStrategicState
+  readonly strategic?: SquadronNewsSectorFact
+  readonly strategicNote?: string
   readonly aircraftLost: number
   readonly killed: number
   readonly captured: number
@@ -125,6 +188,18 @@ const OBJECTIVE_LABELS: Record<SquadronNewsObjective, string> = {
   withdrawn: 'Withdrawn',
 }
 
+const SUPPLY_LABELS: Record<SquadronNewsEnemySupply, string> = {
+  delivered: 'Delivered',
+  denied: 'Denied',
+  unchanged: 'Unchanged',
+}
+
+const SUPPLY_SENTENCES: Record<SquadronNewsEnemySupply, string> = {
+  delivered: 'Enemy supply was delivered.',
+  denied: 'Enemy supply was denied.',
+  unchanged: 'Enemy supply was unchanged.',
+}
+
 const NUMBER_WORDS = [
   'no',
   'one',
@@ -151,6 +226,127 @@ function isObjective(value: unknown): value is SquadronNewsObjective {
 
 function isNonBlank(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
+}
+
+function isEnemySupply(value: unknown): value is SquadronNewsEnemySupply {
+  return value === 'delivered' || value === 'denied' || value === 'unchanged'
+}
+
+function isControlValue(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100
+}
+
+function isStageValue(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= sectorRules.maxStage
+}
+
+function isValidSectorTurn(turn: SquadronNewsSectorTurn): boolean {
+  if (!isNonBlank(turn.missionId) || !isMission(turn.mission) || !isObjective(turn.objective)) return false
+  if (!isControlValue(turn.startControl) || !isControlValue(turn.endControl)) return false
+  if (!Number.isSafeInteger(turn.controlChangeRequested)) return false
+  if (!isEnemySupply(turn.enemySupply)) return false
+  if (!isStageValue(turn.startStage) || !isStageValue(turn.endStage)) return false
+  if (turn.failureReason !== undefined && (turn.objective !== 'failed' || !isNonBlank(turn.failureReason))) return false
+  if (turn.emergencySerial !== undefined && !isNonBlank(turn.emergencySerial)) return false
+  return true
+}
+
+function sameSectorTurn(a: SquadronNewsSectorTurn, b: SquadronNewsSectorTurn): boolean {
+  return a.missionId.trim() === b.missionId.trim() &&
+    a.mission === b.mission &&
+    a.objective === b.objective &&
+    (a.failureReason ?? '') === (b.failureReason ?? '') &&
+    a.startControl === b.startControl &&
+    a.endControl === b.endControl &&
+    a.controlChangeRequested === b.controlChangeRequested &&
+    a.enemySupply === b.enemySupply &&
+    a.startStage === b.startStage &&
+    a.endStage === b.endStage &&
+    (a.emergencySerial ?? '') === (b.emergencySerial ?? '')
+}
+
+export function formatSignedPoints(value: number): string {
+  return value > 0 ? `+${value} pp` : `${value} pp`
+}
+
+function sectorFact(turn: SquadronNewsSectorTurn): SquadronNewsSectorFact {
+  const start = turn.startControl
+  const end = turn.endControl
+  const requestedChange = turn.controlChangeRequested
+  const actualChange = end - start
+  const clamped = actualChange !== requestedChange
+  const boundNote = clamped
+    ? `recorded request ${formatSignedPoints(requestedChange)}; bounded at the ${end}% limit`
+    : undefined
+  const maxStage = sectorRules.maxStage
+  const startStage = turn.startStage
+  const endStage = turn.endStage
+  const changeMetres = (endStage - startStage) * sectorRules.metresPerStage
+  const atForwardCap = startStage === maxStage && endStage === maxStage
+  const atMinimum = startStage === 0 && endStage === 0
+  let stageRangeText = `${startStage} \u2192 ${endStage} of ${maxStage}`
+  if (atForwardCap) stageRangeText += ' (at cap)'
+  else if (atMinimum) stageRangeText += ' (at minimum)'
+  let movementText: string
+  if (changeMetres > 0) {
+    movementText = `${changeMetres} m closer to Vert Galant`
+  } else if (changeMetres < 0) {
+    movementText = `${Math.abs(changeMetres)} m further from Vert Galant`
+  } else if (turn.enemySupply === 'delivered' && atForwardCap) {
+    movementText = `No change \u2014 already at the forward cap (${maxStage} of ${maxStage})`
+  } else if (turn.enemySupply === 'denied' && atMinimum) {
+    movementText = `No change \u2014 already at the minimum stage (0 of ${maxStage})`
+  } else {
+    movementText = 'No change'
+  }
+  const failureReason = turn.objective === 'failed' && isNonBlank(turn.failureReason)
+    ? turn.failureReason
+    : undefined
+  const emergencySerial = isNonBlank(turn.emergencySerial) ? turn.emergencySerial : undefined
+  const summaryParts: string[] = []
+  if (failureReason) summaryParts.push(`Failure reason: ${failureReason}.`)
+  summaryParts.push(
+    `Allied control moved from ${start}% to ${end}% (${formatSignedPoints(actualChange)}` +
+    `${boundNote ? `; ${boundNote}` : ''}).`,
+  )
+  summaryParts.push(SUPPLY_SENTENCES[turn.enemySupply])
+  summaryParts.push(`Enemy forward stage: ${stageRangeText}; ${movementText}.`)
+  if (emergencySerial) summaryParts.push(`Emergency Camel ${emergencySerial} was issued.`)
+  return {
+    startControl: start,
+    endControl: end,
+    requestedChange,
+    actualChange,
+    clamped,
+    rangeText: `${start}% \u2192 ${end}%`,
+    changeText: formatSignedPoints(actualChange),
+    ...(boundNote ? { boundNote } : {}),
+    enemySupply: { value: turn.enemySupply, label: SUPPLY_LABELS[turn.enemySupply] },
+    startStage,
+    endStage,
+    maxStage,
+    changeMetres,
+    atForwardCap,
+    atMinimum,
+    stageRangeText,
+    movementText,
+    ...(failureReason ? { failureReason } : {}),
+    ...(emergencySerial ? { emergencySerial } : {}),
+    summary: summaryParts.join(' '),
+  }
+}
+
+function stableHash(value: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function chooseHeadline(seed: string, variants: readonly string[]): string {
+  return variants[stableHash(seed) % variants.length]!
 }
 
 function collectRecorded<T>(
@@ -226,14 +422,35 @@ interface MissionGroupRow {
 
 function buildOperations(
   groups: ReadonlyMap<string, readonly MissionGroupRow[]>,
+  turnsByMission: ReadonlyMap<string, readonly SquadronNewsSectorTurn[]>,
 ): SquadronNewsOperation[] {
   const operations: SquadronNewsOperation[] = []
   for (const [missionId, rows] of groups) {
     const crew = rows.map(row => row.entry)
     const missionRecord = collectRecorded(rows.map(row => row.mission), isMission)
     const objectiveRecord = collectRecorded(rows.map(row => row.objective), isObjective)
-    const mission = missionRecord.value
-    const objective = objectiveRecord.value
+    const rawTurns = turnsByMission.get(missionId) ?? []
+    const validTurns = rawTurns.filter((turn): turn is SquadronNewsSectorTurn =>
+      typeof turn === 'object' && turn !== null && isValidSectorTurn(turn),
+    )
+    const invalidTurnPresent = validTurns.length !== rawTurns.length
+    let turn: SquadronNewsSectorTurn | undefined
+    let strategicState: SquadronNewsStrategicState
+    if (validTurns.length > 0) {
+      const first = validTurns[0]!
+      if (!invalidTurnPresent && validTurns.every(candidate => sameSectorTurn(candidate, first))) {
+        turn = first
+        strategicState = 'recorded'
+      } else {
+        strategicState = 'contradictory'
+      }
+    } else {
+      strategicState = invalidTurnPresent ? 'contradictory' : 'historical'
+    }
+
+    // A matching recorded turn is the mission record, as in the combat report.
+    const mission = turn ? turn.mission : missionRecord.value
+    const objective = turn ? turn.objective : objectiveRecord.value
     const title = mission ? MISSION_TITLES[mission] : 'Operation'
     const outcomeLabel = objective
       ? OBJECTIVE_LABELS[objective]
@@ -257,6 +474,21 @@ function buildOperations(
       victories += entry.victories
     }
 
+    const replacements: SquadronNewsReplacement[] = []
+    const seenReplacements = new Set<string>()
+    for (const entry of crew) {
+      if (!entry.replacementPilotId) continue
+      const key = `${entry.id}:${entry.replacementPilotId}`
+      if (seenReplacements.has(key)) continue
+      seenReplacements.add(key)
+      replacements.push({
+        forPilotId: entry.pilotId,
+        forPilotName: entry.pilotName,
+        pilotId: entry.replacementPilotId,
+        pilotName: entry.replacementPilotName ?? UNKNOWN_PILOT,
+      })
+    }
+
     const names = joinNames(crew.map(entry => entry.pilotName))
     let missionClause: string
     if (mission) {
@@ -276,6 +508,33 @@ function buildOperations(
       outcomeClause = 'The objective outcome was not recorded.'
     }
 
+    const strategic = turn ? sectorFact(turn) : undefined
+    const strategicNote = strategicState === 'historical'
+      ? 'No strategic record was filed for this earlier sortie.'
+      : strategicState === 'contradictory'
+        ? 'The strategic records for this operation disagree.'
+        : undefined
+    const accountParts = [
+      missionClause,
+      outcomeClause,
+      aircraftLossSentence(aircraftLost),
+      casualtySentence(killed, captured),
+    ]
+    for (const entry of crew) {
+      if (entry.victories <= 0) continue
+      accountParts.push(
+        `${entry.pilotName} was credited with ${entry.victories} confirmed ` +
+        `${entry.victories === 1 ? 'victory' : 'victories'}.`,
+      )
+    }
+    for (const replacement of replacements) {
+      accountParts.push(
+        `${replacement.pilotName} was posted as replacement for ${replacement.forPilotName}.`,
+      )
+    }
+    if (strategic) accountParts.push(strategic.summary)
+    else if (strategicNote) accountParts.push(strategicNote)
+
     operations.push({
       missionId,
       mission,
@@ -283,13 +542,13 @@ function buildOperations(
       title,
       outcomeLabel,
       recordState,
-      account: [
-        missionClause,
-        outcomeClause,
-        aircraftLossSentence(aircraftLost),
-        casualtySentence(killed, captured),
-      ].join(' '),
+      account: accountParts.join(' '),
       crew,
+      replacements,
+      historical: strategicState === 'historical',
+      strategicState,
+      ...(strategic ? { strategic } : {}),
+      ...(strategicNote ? { strategicNote } : {}),
       aircraftLost,
       killed,
       captured,
@@ -318,6 +577,9 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
     if (row.date !== input.day) continue
     if (seen.has(row.id)) continue
     seen.add(row.id)
+    const replacementPilotId = isNonBlank(row.replacementPilotId)
+      ? row.replacementPilotId.trim()
+      : undefined
     const entry: SquadronNewsEntry = {
       id: row.id,
       pilotId: row.pilotId,
@@ -326,6 +588,12 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
       fate: row.fate,
       condition: row.condition,
       victories: row.victories,
+      ...(replacementPilotId
+        ? {
+            replacementPilotId,
+            replacementPilotName: pilotNameFor(directory, replacementPilotId),
+          }
+        : {}),
     }
     entries.push(entry)
     if (isNonBlank(row.missionId)) {
@@ -334,6 +602,15 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
       group.push({ entry, mission: row.mission, objective: row.objective })
       missionGroups.set(missionId, group)
     }
+  }
+
+  const turnsByMission = new Map<string, SquadronNewsSectorTurn[]>()
+  for (const candidate of input.sectorTurns ?? []) {
+    if (!candidate || typeof candidate !== 'object' || !isNonBlank(candidate.missionId)) continue
+    const missionId = candidate.missionId.trim()
+    const list = turnsByMission.get(missionId) ?? []
+    list.push(candidate)
+    turnsByMission.set(missionId, list)
   }
 
   let killed = 0
@@ -400,11 +677,85 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
     })
   }
 
-  const headline = lossEntries.length > 0
-    ? (pilotsLostOrCaptured > 0 ? 'Losses and captures' : 'Aircraft losses')
-    : victoryEntries.length > 0
-      ? 'Confirmed victories'
-      : 'Pilots return'
+  const operations = buildOperations(missionGroups, turnsByMission)
+  const hasCompleted = operations.some(operation => operation.objective === 'completed')
+  const hasFailed = operations.some(operation => operation.objective === 'failed')
+  const hasWithdrawn = operations.some(operation => operation.objective === 'withdrawn')
+  const headlineSeed = [
+    input.day,
+    input.squadronName,
+    ...entries
+      .map(entry => [entry.id, entry.pilotId, entry.fate, entry.condition, entry.victories].join(':'))
+      .sort(),
+    ...operations
+      .map(operation => [
+        operation.missionId,
+        operation.mission ?? '',
+        operation.objective ?? '',
+        operation.strategicState,
+      ].join(':'))
+      .sort(),
+  ].join('|')
+  let headline: string
+  if (missionGroups.size === 0) {
+    // Legacy rows without mission IDs keep the original deterministic headlines.
+    headline = lossEntries.length > 0
+      ? (pilotsLostOrCaptured > 0 ? 'Losses and captures' : 'Aircraft losses')
+      : victoryEntries.length > 0
+        ? 'Confirmed victories'
+        : 'Pilots return'
+  } else if (lossEntries.length > 0) {
+    if (pilotsLostOrCaptured > 0 && aircraftLost > 0) {
+      headline = chooseHeadline(headlineSeed, [
+        'Losses and captures',
+        'Pilots lost and aircraft down',
+        'Setback for the Squadron',
+      ])
+    } else if (pilotsLostOrCaptured > 0) {
+      headline = chooseHeadline(headlineSeed, [
+        'Losses and captures',
+        'Casualties reported',
+        'Pilots lost or captured',
+      ])
+    } else {
+      headline = chooseHeadline(headlineSeed, [
+        'Aircraft losses',
+        'Aircraft lost on sortie',
+        'Airframe losses',
+      ])
+    }
+  } else if (victoryEntries.length > 0) {
+    headline = chooseHeadline(
+      headlineSeed,
+      hasCompleted
+        ? ['Confirmed victories', 'Victories and success', 'Squadron triumphs in the air']
+        : ['Confirmed victories', 'Pilots credit victories', 'Victories reported'],
+    )
+  } else if (hasCompleted) {
+    headline = chooseHeadline(headlineSeed, [
+      'Objectives achieved',
+      'Squadron reports success',
+      'Sorties succeed',
+    ])
+  } else if (hasFailed) {
+    headline = chooseHeadline(headlineSeed, [
+      'Setback for the Squadron',
+      'Objective fails',
+      'Hard sortie for the Squadron',
+    ])
+  } else if (hasWithdrawn) {
+    headline = chooseHeadline(headlineSeed, [
+      'Operation withdrawn',
+      'Squadron breaks off',
+      'Withdrawal reported',
+    ])
+  } else {
+    headline = chooseHeadline(headlineSeed, [
+      'Pilots return',
+      'All pilots return',
+      'Squadron returns safely',
+    ])
+  }
 
   const issue: SquadronNewsIssue = {
     day: input.day,
@@ -415,20 +766,31 @@ export function buildSquadronNews(input: SquadronNewsInput): SquadronNewsIssue {
     totals,
     items,
   }
-  const operations = buildOperations(missionGroups)
   return operations.length > 0 ? { ...issue, operations } : issue
 }
 
 function entryText(kind: SquadronNewsItemKind, entry: SquadronNewsEntry): string {
   const condition = CONDITION_WORDS[entry.condition] ?? entry.condition
   if (kind === 'victories') {
-    return `${entry.pilotName} — ${entry.victories} confirmed ${entry.victories === 1 ? 'victory' : 'victories'}.`
+    return `${entry.pilotName} \u2014 ${entry.victories} confirmed ${entry.victories === 1 ? 'victory' : 'victories'}.`
   }
   if (kind === 'returns') {
-    return `${entry.pilotName} — returned; aircraft ${entry.aircraftId} ${condition}.`
+    return `${entry.pilotName} \u2014 returned; aircraft ${entry.aircraftId} ${condition}.`
   }
   const fate = FATE_WORDS[entry.fate] ?? entry.fate
-  return `${entry.pilotName} — ${fate}; aircraft ${entry.aircraftId} ${condition}.`
+  return `${entry.pilotName} \u2014 ${fate}; aircraft ${entry.aircraftId} ${condition}.`
+}
+
+function operationCrewText(entry: SquadronNewsEntry): string {
+  const fate = FATE_WORDS[entry.fate] ?? entry.fate
+  const condition = CONDITION_WORDS[entry.condition] ?? entry.condition
+  const credit = entry.victories > 0
+    ? `; ${entry.victories} confirmed ${entry.victories === 1 ? 'victory' : 'victories'}`
+    : ''
+  const replacement = entry.replacementPilotId
+    ? ` Replacement: ${entry.replacementPilotName ?? UNKNOWN_PILOT}.`
+    : ''
+  return `${entry.pilotName} \u2014 ${fate}${credit}; aircraft ${entry.aircraftId} ${condition}.${replacement}`
 }
 
 function createOperationsSection(issue: SquadronNewsIssue, baseId: string): HTMLElement {
@@ -452,6 +814,19 @@ function createOperationsSection(issue: SquadronNewsIssue, baseId: string): HTML
     block.dataset.mission = operation.mission ?? 'unknown'
     block.dataset.objective = operation.objective ?? 'unknown'
     block.dataset.recordState = operation.recordState
+    block.dataset.strategicState = operation.strategicState
+    if (operation.strategic) {
+      block.dataset.controlStart = String(operation.strategic.startControl)
+      block.dataset.controlEnd = String(operation.strategic.endControl)
+      block.dataset.controlChange = String(operation.strategic.actualChange)
+      block.dataset.enemySupply = operation.strategic.enemySupply.value
+      block.dataset.stageStart = String(operation.strategic.startStage)
+      block.dataset.stageEnd = String(operation.strategic.endStage)
+      block.dataset.changeMetres = String(operation.strategic.changeMetres)
+      if (operation.strategic.emergencySerial) {
+        block.dataset.emergencySerial = operation.strategic.emergencySerial
+      }
+    }
     const blockTitleId = `${baseId}-operation-${index}`
     block.setAttribute('aria-labelledby', blockTitleId)
 
@@ -479,6 +854,25 @@ function createOperationsSection(issue: SquadronNewsIssue, baseId: string): HTML
     account.textContent = operation.account
 
     block.append(head, account)
+    if (operation.crew.length > 0) {
+      const crew = document.createElement('ul')
+      crew.className = 'squadron-news__operation-crew'
+      crew.dataset.field = 'operation-crew'
+      crew.setAttribute('aria-label', 'Pilot records')
+      for (const entry of operation.crew) {
+        const line = document.createElement('li')
+        line.dataset.field = 'operation-crew-entry'
+        line.dataset.pilotId = entry.pilotId
+        line.dataset.aircraftId = entry.aircraftId
+        line.dataset.fate = entry.fate
+        line.dataset.condition = entry.condition
+        line.dataset.victories = String(entry.victories)
+        if (entry.replacementPilotId) line.dataset.replacementPilotId = entry.replacementPilotId
+        line.textContent = operationCrewText(entry)
+        crew.append(line)
+      }
+      block.append(crew)
+    }
     list.append(block)
   }
 

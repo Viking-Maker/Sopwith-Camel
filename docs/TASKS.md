@@ -1,5 +1,9 @@
 # Work queue
 
+## DS25 - Report campaign developments in the squadron newspaper - In review
+
+Synced with `develop` (`17036db`) on `deepseek/ds25` (PR #112). The squadron newspaper reports the latest saved sortie day with one strategic item per operation, individual pilot records, supported victories, losses, replacements and sector-turn consequences matched by mission ID, deterministic headlines, legacy/quiet fallbacks and read-only storage behavior. See [Campaign](CAMPAIGN.md#astra16--first-posting), `docs/screenshots/ds25/` and `src/campaign/presentation/squadron-news.ts`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.
+
 ## D05 - Pilot injury posture and animation - In review
 
 Implemented on `deepseek/d05` (synced with `develop` `4d1761b` including D03 #95, D04 #98 and DS26 #108): see [Pilot Posture](PILOT_POSTURE.md) and `docs/screenshots/d05/`. Maps the existing pilot health bands (`>=0.72` upright, `0.35-<0.72` wounded, `>0-<0.35` critical, zero-only incapacitated) to articulated torso/head/arm/scarf poses blended over 0.4 s on the Camel pilot and wingman. Injury marks are subtle and optional via the shared **Injury effects** preference (Full/Reduced/Off) in Settings and pause. Airframe-only damage and structural loss leave a healthy pilot upright; the shared visibility policy keeps both player and wingman models visible for zero-health `uncontrolled-descent` so the limp pose renders, while other destroyed outcomes remain hidden. Treatment, transfer of the same pilot and healthy-recruit replacement are covered by unit tests. Camel remains inside the High/Low draw-call ceilings (`<=50`/`<=44`); low-detail actual render cost is 112 intact -> 113 calls / +72 triangles with Full marks -> 112 calls in Reduced. The old `#damagePlate` panel stays for comparison until D06. Physical Xbox Series X Edge, Android phone and iPad mini 4 verification remains pending.

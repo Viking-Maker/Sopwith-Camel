@@ -228,6 +228,25 @@
   overflow-wrap: anywhere;
 }
 
+.squadron-news__operation-crew {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  margin: 0.34rem 0 0;
+  padding: 0.28rem 0 0;
+  border-top: 1px dotted rgba(60, 48, 34, 0.45);
+  list-style: none;
+}
+
+.squadron-news__operation-crew li {
+  min-width: 0;
+  padding-left: 0.62rem;
+  border-left: 2px solid rgba(107, 91, 69, 0.55);
+  font: 400 0.82em/1.36 Georgia, 'Times New Roman', serif;
+  color: #2c2219;
+  overflow-wrap: anywhere;
+}
+
 .squadron-news__items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
