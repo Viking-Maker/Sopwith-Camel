@@ -24,7 +24,8 @@ A failed objective lets one shipment through. The enemy spends it immediately
 rebuilding a forward strip by one stage, up to two. A completed objective denies
 supply and reduces readiness by one stage, down to zero. There is no stockpile.
 Each stage puts the pair of Dr.Is 75 m closer to Vert Galant at the next launch.
-Pause on the runway to see the offset. Patrol waypoint, timers, enemy count and
+Pause on the runway to see the offset alongside the orders. The compass
+continues to show the current objective, bearing and distance. Patrol waypoint, timers, enemy count and
 aircraft performance stay fixed. Tune points and distance in
 [sectorRules](../src/campaign/sector.ts). The two-stage cap and recovery
 transitions are part of the v3 save contract.
@@ -38,6 +39,12 @@ requires a completed ground job. If no serviceable machine has fuel after filing
 HQ adds one emergency Camel under a fresh serial. Damaged and lost records remain.
 With only one ready machine the next operation is solo.
 
+A wingman holding, landing, taxiing or parking never commits a turn. Filing
+uses the observed pilot and airframe outcomes, even if the wingman is still
+airborne. A surviving pilot counted as returned has no implied touchdown.
+Losing the wingman affects the roster and inventory without a second control
+penalty.
+
 ## Persistence and UI handoff
 
 - Call `saveMission` with the launch revision and stable mission ID. IndexedDB
@@ -50,7 +57,8 @@ With only one ready machine the next operation is solo.
   that only understand v1/v2 cannot open an upgraded slot.
 - `history` retains one row per pilot. `sectorTurns` holds one record per new
   mission, joined by `missionId`. The mission and objective explain the requested
-  change. Display the actual change as `endControl - startControl` to account
+  change. The optional `failureReason` preserves the flight's pause explanation
+  when available. Existing records without this field remain readable. Display the actual change as `endControl - startControl` to account
   for clamping. Use `enemySupply`, `startStage`, `endStage` and optional
   `emergencySerial` for consequences.
 - Import `sectorSummary(campaign)` from `src/campaign/sector.ts` for a typed
@@ -61,7 +69,7 @@ With only one ready machine the next operation is solo.
 ## Verification
 
 Run `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` and
-`npm run test:e2e -- campaign-missions.spec.ts campaign.spec.ts`.
+`npm run test:e2e -- campaign-missions.spec.ts campaign-wingman.spec.ts campaign.spec.ts`.
 For a manual check launch Airfield Defence, cross the 1 km perimeter, return,
 stop at idle and file. From a fresh posting expect 35% on 2 April, including
 after reload. Launch Combat Patrol and pause on the runway to check the 75 m notice.

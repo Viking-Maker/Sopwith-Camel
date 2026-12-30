@@ -1,5 +1,17 @@
 # Project status
 
+## DS20 · In review
+
+From latest develop `8a998ba` including the #87 campaign HUD, DS20 connects a living campaign wingman's **Return to Base** order to the accepted DS19 controller through a single fixed-step simulation owner. The wingman takes over its actual pose, speed, rates, throttle, damage, fuel and ammunition, uses live runway occupancy with player final priority, goes around when blocked, taxes clear with ordinary ground controls to an east-side safe spot and reports `Landing`, `Holding`, `Going around`, `Taxiing`, `Parked` or `Unable to land` in the existing No. 2 readout. Off-field or damaged/fuel-starved outcomes follow real `Flight.tick` physics; no teleport, despawn, invented landing event or extra old-style save transaction occurs. See [WINGMAN_RETURN.md](WINGMAN_RETURN.md) for the replay, Chromium evidence, before/after cost and limits. Unit, campaign integration and dedicated Playwright checks passed; physical Xbox, Android and iPad checks remain pending. Astra19 #77 shared files were rechecked before submission.
+
+## D02 · In-world visual damage prototype — In review
+
+From develop `8a998ba` on `deepseek/d02-visual-damage`, implements the first slice of the approved [D01 design](DAMAGE_VISUALS.md): a reusable snapshot-driven visual damage system for independent left wing, right wing and tail sections on both the Camel and Fokker Dr.I. Progressive bullet holes, torn fabric, exposed ribs and fabric strips follow the existing `0.72`/`0.35` thresholds, stay localized and deterministic, and clear on repair, restart or aircraft replacement. Draw cost is 0 calls while intact and at most 3 shared instanced calls per damaged aircraft; the old damage panel is retained for comparison. See [Damage Visuals](DAMAGE_VISUALS.md) and the four 1280×720 chase-distance `docs/screenshots/d02/` captures. Typecheck, lint, 327 unit tests, build, dedicated Playwright suite and relevant combat/flight browser regressions passed. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## Campaign flight fixes · In review (#83, #84)
+
+Operational flights skip the practice range. The compass shows the current task, return status or filing prompt. Pause explains failed objectives. Mission rules and saves remain unchanged. Physical Xbox, Android and iPad checks are pending.
+
 ## Clear-Sky Flight HUD · Ready for merge
 
 Based on develop `b893b4d` on `antigravity/hud-clear-sky`, moves the winged brass compass bezel (mode wing, heading tape, enemy range/hits) from the top edge to the bottom-center footer between the Camel damage silhouette and `GUNS Ready` so the upper sky stays unobstructed for spotting enemies, stacks **Pause** above **Flight Tools** vertically along the top-right edge, moves the **View** (`#cameraBtn`) toggle into the left-opening Tools popover (preserving Xbox `Y` and keyboard `V`), lifts `#wingStatus` above the bottom bezel, and relaxes the upper off-screen enemy cue margin. Verified with typecheck, lint, 299 unit tests, production build, and Chromium Playwright HUD/cockpit/flight suites across phone, iPad, and 1280×720 TV viewports. Physical Xbox, Android phone, and iPad mini verification remain pending.

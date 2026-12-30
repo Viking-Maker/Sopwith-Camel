@@ -67,6 +67,7 @@ function validSector(c: Campaign) {
     const crew = missions[i]
     if (!crew || crew.length > 2 || crew.some(h => h.missionId !== t.missionId ||
         h.mission !== t.mission || h.objective !== t.objective || h.date !== crew[0]!.date)) return false
+    if (t.failureReason !== undefined && (t.objective !== 'failed' || !label(t.failureReason))) return false
     if (t.startControl !== control || t.startStage !== stage || !Number.isSafeInteger(t.controlChangeRequested) ||
         (t.emergencySerial !== undefined && !c.aircraft.some(a => a.id === t.emergencySerial))) return false
     control = Math.max(0, Math.min(100, control + t.controlChangeRequested))

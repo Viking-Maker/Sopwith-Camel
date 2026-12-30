@@ -76,6 +76,24 @@ test('a v2 restart retains old control and crew without replaying pre-sector mis
   expect(sectorSummary(await reload(c.id))).toMatchObject({ control: 37, enemyAdvanceMetres: 75 })
 })
 
+test('a late retry after recovery keeps both turns and the current checkpoint', async () => {
+  const c = create('late-retry')
+  await saveNew(c)
+  const failure = report(c, 'intercept', 'failed')
+  const failed = await saveMission(c.id, 1, failure)
+  expect(isCampaign(failed)).toBe(true) // Earlier v3 records have no failure detail.
+  const success = report(failed, 'defence', 'completed')
+  const recovered = await saveMission(c.id, 2, success)
+  expect(await saveMission(c.id, 1, failure)).toEqual(recovered)
+  const saved = await reload(c.id)
+  expect(saved).toMatchObject({ revision: 3, date: '1918-04-03', battlefield: { control: 61 } })
+  expect(saved.sectorTurns).toMatchObject([
+    { missionId: failure.id, endStage: 1 }, { missionId: success.id, startStage: 1, endStage: 0 },
+  ])
+  const invalid = saved.sectorTurns!.map(t => ({ ...t, failureReason: 'Aircraft lost' }))
+  expect(isCampaign({ ...saved, sectorTurns: invalid })).toBe(false)
+})
+
 test('abort after queuing a write rolls back the turn and emergency issue, retry commits once', async () => {
   const c = create('abort')
   c.aircraft = c.aircraft.slice(0, 2)

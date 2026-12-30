@@ -23,6 +23,139 @@ export interface SquadronRollPilot {
   readonly posted?: string
 }
 
+/**
+ * Read-only structural subset of Campaign.history used to link a fallen or
+ * captured pilot to an explicitly recorded replacement. Legacy callers may
+ * omit this argument entirely.
+ */
+export interface SquadronRollHistoryEntry {
+  readonly pilotId: string
+  readonly date: string
+  readonly fate: 'returned' | SquadronRollStatus
+  readonly replacementPilotId?: string
+}
+
+export interface SquadronRollSuccessionLink {
+  readonly outgoingId: string
+  readonly incomingId: string
+  readonly date: string
+}
+
+interface SuccessionCandidate {
+  readonly incomingId: string
+  readonly date: string
+  readonly index: number
+}
+
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+function isLaterCandidate(
+  candidate: SuccessionCandidate,
+  existing: SuccessionCandidate | undefined,
+): boolean {
+  if (!existing) return true
+  if (candidate.date !== existing.date) return candidate.date > existing.date
+  return candidate.index > existing.index
+}
+
+/**
+ * Builds proven replacement links from explicit killed/captured history rows.
+ * Self-links, returned outcomes, missing or duplicate pilots, role mismatches,
+ * conflicting claims and cycles are omitted rather than guessed.
+ */
+export function buildSuccessionLinks(
+  pilots: readonly SquadronRollPilot[],
+  history: readonly SquadronRollHistoryEntry[] = [],
+): readonly SquadronRollSuccessionLink[] {
+  const pilotById = new Map<string, SquadronRollPilot>()
+  const duplicateIds = new Set<string>()
+  for (const pilot of pilots) {
+    if (!isNonBlank(pilot.id)) continue
+    if (pilotById.has(pilot.id)) duplicateIds.add(pilot.id)
+    else pilotById.set(pilot.id, pilot)
+  }
+
+  const raw = new Map<string, Map<string, SuccessionCandidate>>()
+  history.forEach((row, index) => {
+    if (!row || (row.fate !== 'killed' && row.fate !== 'captured')) return
+    if (!isNonBlank(row.pilotId) || !isNonBlank(row.replacementPilotId)) return
+    if (row.pilotId === row.replacementPilotId) return
+    if (duplicateIds.has(row.pilotId) || duplicateIds.has(row.replacementPilotId)) return
+    const outgoing = pilotById.get(row.pilotId)
+    const incoming = pilotById.get(row.replacementPilotId)
+    if (!outgoing || !incoming) return
+    const fate = row.fate
+    if (outgoing.status !== fate) return
+    if (outgoing.role !== incoming.role) return
+    const candidate: SuccessionCandidate = {
+      incomingId: incoming.id,
+      date: typeof row.date === 'string' ? row.date : '',
+      index,
+    }
+    const byIncoming = raw.get(outgoing.id) ?? new Map<string, SuccessionCandidate>()
+    const existing = byIncoming.get(incoming.id)
+    if (!existing || isLaterCandidate(candidate, existing)) byIncoming.set(incoming.id, candidate)
+    raw.set(outgoing.id, byIncoming)
+  })
+
+  // Conflicting replacement IDs for one outgoing pilot are omitted, not guessed.
+  const candidates = new Map<string, SuccessionCandidate>()
+  for (const [outgoingId, byIncoming] of raw) {
+    if (byIncoming.size !== 1) continue
+    candidates.set(outgoingId, [...byIncoming.values()][0]!)
+  }
+
+  // A single incoming recruit cannot be the proven replacement for two different pilots.
+  const incomingOwners = new Map<string, Set<string>>()
+  for (const [outgoingId, candidate] of candidates) {
+    const owners = incomingOwners.get(candidate.incomingId) ?? new Set<string>()
+    owners.add(outgoingId)
+    incomingOwners.set(candidate.incomingId, owners)
+  }
+  for (const [outgoingId, candidate] of [...candidates]) {
+    if ((incomingOwners.get(candidate.incomingId)?.size ?? 0) > 1) candidates.delete(outgoingId)
+  }
+
+  const links = new Map<string, SquadronRollSuccessionLink>()
+  for (const [outgoingId, candidate] of candidates) {
+    links.set(outgoingId, {
+      outgoingId,
+      incomingId: candidate.incomingId,
+      date: candidate.date,
+    })
+  }
+
+  // Break any impossible succession cycle instead of displaying circular claims.
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const start of [...links.keys()]) {
+      const path = new Set<string>()
+      let current: string | undefined = start
+      while (current && links.has(current)) {
+        if (path.has(current)) {
+          const cycle: string[] = []
+          let node = current
+          do {
+            cycle.push(node)
+            node = links.get(node)!.incomingId
+          } while (node !== current)
+          for (const id of cycle) if (links.delete(id)) changed = true
+          break
+        }
+        path.add(current)
+        current = links.get(current)!.incomingId
+      }
+    }
+  }
+
+  return pilots
+    .map(pilot => links.get(pilot.id))
+    .filter((link): link is SquadronRollSuccessionLink => Boolean(link))
+}
+
 const ROLE_LABELS: Record<SquadronRollRole, string> = {
   player: 'Player',
   wingman: 'Wingman',
@@ -71,7 +204,19 @@ function healthDisplay(health: number | undefined): HealthDisplay {
 
 let rollSequence = 0
 
-function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string, index: number): HTMLLIElement {
+interface PilotSuccession {
+  readonly replacedBy?: SquadronRollSuccessionLink
+  readonly replaced?: SquadronRollSuccessionLink
+}
+
+function createRecord(
+  pilot: SquadronRollPilot,
+  playerId: string,
+  baseId: string,
+  index: number,
+  pilotById: ReadonlyMap<string, SquadronRollPilot>,
+  succession?: PilotSuccession,
+): HTMLLIElement {
   const current = pilot.id === playerId
   const item = document.createElement('li')
   item.className = 'squadron-roll__item'
@@ -125,9 +270,16 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
   const details = document.createElement('dl')
   details.className = 'squadron-roll__details'
 
-  function detail(field: string, labelText: string, valueText: string, state?: string): HTMLElement {
+  function detail(
+    field: string,
+    labelText: string,
+    valueText: string,
+    state?: string,
+    extraClass?: string,
+  ): HTMLElement {
     const row = document.createElement('div')
     row.className = 'squadron-roll__row'
+    if (extraClass) row.classList.add(extraClass)
     row.dataset.field = `${field}-row`
 
     const label = document.createElement('dt')
@@ -145,6 +297,38 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
     return value
   }
 
+  function successionDetail(field: string, labelText: string, related: SquadronRollPilot): void {
+    const row = document.createElement('div')
+    row.className = 'squadron-roll__row squadron-roll__row--succession'
+    row.dataset.field = `${field}-row`
+
+    const label = document.createElement('dt')
+    label.className = 'squadron-roll__label'
+    label.textContent = labelText
+
+    const value = document.createElement('dd')
+    value.className = 'squadron-roll__value squadron-roll__value--succession'
+    value.dataset.field = field
+
+    const name = document.createElement('span')
+    name.className = 'squadron-roll__succession-name'
+    name.dataset.field = `${field}-name`
+    name.textContent = related.name.trim() !== '' ? related.name : 'Unknown pilot'
+
+    const separator = document.createElement('span')
+    separator.className = 'squadron-roll__succession-separator'
+    separator.textContent = ' · '
+
+    const id = document.createElement('span')
+    id.className = 'squadron-roll__succession-id'
+    id.dataset.field = `${field}-id`
+    id.textContent = related.id
+
+    value.append(name, separator, id)
+    row.append(label, value)
+    details.append(row)
+  }
+
   detail('origin', 'Origin', pilot.origin)
   detail('role', 'Role', ROLE_LABELS[pilot.role] ?? pilot.role)
   detail('posted', 'Posted', formatCampaignDate(pilot.posted ?? ''))
@@ -155,6 +339,25 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
     // values stay unknown, and zero is reported as injury rather than death.
     const health = healthDisplay(pilot.health)
     detail('health', 'Health', health.label, health.state)
+  }
+
+  const replacedBy = succession?.replacedBy
+  if (replacedBy) {
+    const successor = pilotById.get(replacedBy.incomingId)
+    detail(
+      'final-recorded',
+      'Final recorded',
+      formatCampaignDate(replacedBy.date),
+      undefined,
+      'squadron-roll__row--succession',
+    )
+    if (successor) successionDetail('replaced-by', 'Replaced by', successor)
+  }
+
+  const replaced = succession?.replaced
+  if (replaced) {
+    const predecessor = pilotById.get(replaced.outgoingId)
+    if (predecessor) successionDetail('replaced', 'Replaced', predecessor)
   }
 
   const medalsRow = document.createElement('div')
@@ -199,10 +402,24 @@ function createRecord(pilot: SquadronRollPilot, playerId: string, baseId: string
  * Input order is preserved inside each group and the source array is never
  * mutated. The surrounding screen owns all navigation and actions.
  */
-export function createSquadronRoll(pilots: readonly SquadronRollPilot[], playerId: string): HTMLElement {
+export function createSquadronRoll(
+  pilots: readonly SquadronRollPilot[],
+  playerId: string,
+  history: readonly SquadronRollHistoryEntry[] = [],
+): HTMLElement {
   rollSequence += 1
   const baseId = `squadron-roll-${rollSequence}`
   const titleId = `${baseId}-title`
+  const pilotById = new Map<string, SquadronRollPilot>()
+  for (const pilot of pilots) {
+    if (!pilotById.has(pilot.id)) pilotById.set(pilot.id, pilot)
+  }
+  const replacedBy = new Map<string, SquadronRollSuccessionLink>()
+  const replaced = new Map<string, SquadronRollSuccessionLink>()
+  for (const link of buildSuccessionLinks(pilots, history)) {
+    replacedBy.set(link.outgoingId, link)
+    replaced.set(link.incomingId, link)
+  }
 
   const roll = document.createElement('section')
   roll.className = 'squadron-roll'
@@ -275,7 +492,10 @@ export function createSquadronRoll(pilots: readonly SquadronRollPilot[], playerI
     list.className = 'squadron-roll__list'
 
     for (const pilot of members) {
-      list.append(createRecord(pilot, playerId, baseId, recordIndex))
+      list.append(createRecord(pilot, playerId, baseId, recordIndex, pilotById, {
+        replacedBy: replacedBy.get(pilot.id),
+        replaced: replaced.get(pilot.id),
+      }))
       recordIndex += 1
     }
 

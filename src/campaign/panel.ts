@@ -11,6 +11,7 @@ import { buildSquadronNews, createSquadronNews } from './presentation/squadron-n
 import { createSquadronRoll } from './presentation/squadron-roll'
 import { createAircraftBoard } from './presentation/aircraft-board'
 import { createMissionLog } from './presentation/mission-log'
+import { createCampaignSlots } from './presentation/campaign-slot'
 import './panel.css'
 
 function button(label: string, action: () => void) {
@@ -124,14 +125,19 @@ export function campaignPanel(exit: () => void) {
     try {
       const { campaigns, unreadable } = await loadCampaigns()
       if (!body.isConnected) return
-      body.textContent = unreadable ? 'Some records are damaged or from another version. They have been preserved.' : ''
-      if (!campaigns.length && !unreadable) body.textContent = 'No local campaigns yet.'
       const saved = campaigns.find(c => c.id === slot)
       if (saved) return missionId ? report(saved, missionId) : headquarters(saved, 'orders')
       if (campaigns.length === 1 && !unreadable) return headquarters(campaigns[0]!)
-      for (const c of campaigns) {
-        body.append(button(`${currentPilot(c).name} · ${formatCampaignDate(c.date)} · ${c.id.slice(0, 6)}`, () => headquarters(c)))
+      body.replaceChildren()
+      if (unreadable || !campaigns.length) {
+        const notice = document.createElement('p')
+        notice.className = 'campaign-slots__notice'
+        notice.textContent = unreadable
+          ? 'Some records are damaged or from another version. They have been preserved.'
+          : 'No local campaigns yet.'
+        body.append(notice)
       }
+      if (campaigns.length) body.append(createCampaignSlots(campaigns, c => headquarters(c)))
       if (!campaigns.length) footer.prepend(button('New Campaign', enlist))
       focusFirst()
     } catch {
@@ -275,7 +281,7 @@ export function campaignPanel(exit: () => void) {
     function rollView() {
       const { body: rollBody, footer: rollFooter } = sheet(null, c.date, () => headquarters(c))
       panel.classList.add('campaign-paper--roll')
-      rollBody.append(createSquadronRoll(c.pilots, c.squadron.playerId))
+      rollBody.append(createSquadronRoll(c.pilots, c.squadron.playerId, c.history))
       const backButton = button('Back', () => headquarters(c))
       rollFooter.append(backButton)
       attachPaging(rollBody, rollFooter, backButton)

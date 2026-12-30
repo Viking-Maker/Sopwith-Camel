@@ -123,6 +123,7 @@ export interface MissionResult {
   id: string
   mission: Mission
   objective: Objective
+  failureReason?: string
   crew: (Outcome & { health: number })[]
   frames: Aircraft[]
 }

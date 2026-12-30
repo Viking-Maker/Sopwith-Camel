@@ -7,9 +7,11 @@ import {
 import { createFlightState, type FlightState } from '../physics/flight'
 import { CombatLedger, type Loss, type TeamReport } from './combat-ledger'
 import { Sortie, station, type Aircraft, type Controls, type Layout, type Order, type Spawn } from './sortie'
+import { WingmanReturn, type RunwayTraffic, type WingmanReturnOptions, type WingmanReturnSnapshot } from './wingman-return'
 
 export type { AircraftResult, CombatStats, Loss, TeamReport } from './combat-ledger'
 export type { Controls, Layout, Order, Status } from './sortie'
+export type { WingmanReturnOptions, WingmanReturnSnapshot } from './wingman-return'
 
 export const aircraftIds = Object.freeze({
   player: PLAYER_AIRCRAFT_ID, wingman: 'camel-2',
@@ -28,6 +30,8 @@ export interface SessionOptions {
   area?: { x: number, z: number, radius: number }
   friendlyBase?: { x: number, z: number }
   enemyBase?: { x: number, z: number }
+  /** Enables the DS19 landing controller for a living campaign wingman's Return to Base order. */
+  wingmanReturn?: WingmanReturnOptions
 }
 
 export interface Contact {
@@ -84,6 +88,7 @@ export class CombatSession {
   private readonly initial: Spawn[]
   private readonly layout: Layout
   private readonly manual = new Map<string, Controls>()
+  private readonly returnSystem?: WingmanReturn
   private ledger!: CombatLedger
   private selected: string | null = null
   private tracked: Contact[] = []
@@ -96,10 +101,12 @@ export class CombatSession {
     this.sim = new Sortie(terrain, options.area && { ...options.area })
     this.layout = options.layout ? { ...options.layout } : { shape: 'v', spacing: 60 }
     this.initial = opening(terrain, options, this.layout)
+    this.returnSystem = options.wingmanReturn ? new WingmanReturn(options.wingmanReturn) : undefined
     this.restart()
   }
 
   restart() {
+    this.returnSystem?.stop()
     this.sim.reset()
     this.manual.clear()
     this.final = null
@@ -159,7 +166,12 @@ export class CombatSession {
       order: role === 'player' ? null : { ...a.order }, status: role === 'player' ? null : a.status,
       leaderId: a.leaderId, slot: a.slot, stationError: a.stationError,
       avoiding: role !== 'player' && a.avoiding, behavior: role === 'player' ? null : a.pilot.behavior,
+      returningToBase: role === 'wingman' ? this.returnSystem?.snapshot() ?? null : null,
     } as const
+  }
+
+  get wingmanReturn(): WingmanReturnSnapshot | null {
+    return this.returnSystem?.snapshot() ?? null
   }
 
   private get canDirect() {
@@ -207,35 +219,90 @@ export class CombatSession {
     return this.selectTarget(enemies[(index + direction + enemies.length) % enemies.length]!.id)
   }
 
+  // After touchdown ground physics must own the wingman through rollout, taxi and parking.
+  get wingmanLanded() {
+    return !!this.returnSystem?.snapshot()?.touchdown
+  }
+
   formation(layout: Layout) {
-    if (this.solo || !this.canDirect || this.member('wingman').damage.isDestroyed) return false
+    if (this.solo || !this.canDirect || this.wingmanLanded || this.member('wingman').damage.isDestroyed) return false
     this.sim.formation(PLAYER_TEAM, layout)
     return true
   }
 
   command(kind: WingmanCommand) {
-    if (!this.canDirect) return false
+    if (!this.canDirect || this.wingmanLanded) return false
     const wing = aircraftIds.wingman
+    let accepted: boolean
     switch (kind) {
       case 'attack-my-target':
-        return !!this.selected && this.sim.command(wing, { kind, targetId: this.selected })
+        accepted = !!this.selected && this.sim.command(wing, { kind, targetId: this.selected })
+        break
       case 'protect':
       case 'cover-me':
       case 'help-me':
-        return this.sim.command(wing, { kind, allyId: aircraftIds.player })
+        accepted = this.sim.command(wing, { kind, allyId: aircraftIds.player })
+        break
       default:
-        return this.sim.command(wing, { kind })
+        accepted = this.sim.command(wing, { kind })
     }
+    if (!accepted) return false
+    if (kind === 'return-to-base') {
+      const aircraft = this.sim.aircraft.get(wing)
+      if (this.returnSystem && aircraft && !aircraft.damage.isDestroyed) {
+        this.returnSystem.begin({
+          state: aircraft.state,
+          previous: aircraft.previous,
+          throttle: aircraft.throttle,
+          damage: aircraft.damage,
+          hasFuel: aircraft.hasFuel,
+        })
+      }
+    } else {
+      this.returnSystem?.cancel()
+    }
+    return true
   }
 
   step(input: Controls): CombatTick | null {
     if (this.paused || this.final) return null
+    const wingId = aircraftIds.wingman
+    this.manual.delete(wingId)
     this.manual.set(aircraftIds.player, this.resolving ? { ...input, trigger: false } : input)
+    const wing = this.sim.aircraft.get(wingId)
+    if (this.returnSystem?.active) {
+      if (!this.solo && wing && !wing.damage.isDestroyed && wing.order.kind === 'return-to-base') {
+        const traffic: RunwayTraffic[] = []
+        for (const a of this.sim.aircraft.values()) {
+          if (a.id === wingId) continue
+          traffic.push({ id: a.id, state: a.state, destroyed: a.damage.isDestroyed })
+        }
+        this.returnSystem.prepare(traffic, wingId)
+        this.manual.set(wingId, {
+          flight: { throttle: wing.throttle, roll: 0, pitch: 0 },
+          trigger: false,
+          boost: false,
+          leveling: true,
+          advancePose: () => {
+            const live = this.sim.aircraft.get(wingId)!
+            return this.returnSystem!.advance(live)
+          },
+        })
+      } else {
+        this.returnSystem.cancel()
+      }
+    }
     this.sim.step(this.manual)
+    this.manual.delete(wingId)
+    const wingAfter = this.sim.aircraft.get(wingId)
+    if (this.returnSystem?.active &&
+        (!wingAfter || wingAfter.damage.isDestroyed || wingAfter.order.kind !== 'return-to-base' || this.solo)) {
+      this.returnSystem.cancel()
+    }
     const losses = this.ledger.record(this.sim)
     this.refreshContacts()
     if (losses.some(loss => loss.aircraftId === aircraftIds.player)) {
-      this.sim.command(aircraftIds.wingman, { kind: 'engage-freely' })
+      if (!this.wingmanLanded && this.sim.command(aircraftIds.wingman, { kind: 'engage-freely' })) this.returnSystem?.cancel()
     }
 
     const shots: Shot[] = [], impacts: Impact[] = []

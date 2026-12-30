@@ -58,24 +58,31 @@ describe('brass-hud helpers', () => {
     expect(formatCompactClock(125)).toBe('2:05')
 
     expect(parseMissionWing('Defend · 47 s · Base 224° · 263 m', 'Airfield Defence')).toEqual({
-      label: 'Defend 0:47',
+      label: 'Defend 0:47 · 263/1000 m',
       bearingDeg: 224,
       distanceMeters: 263,
     })
     expect(parseMissionWing('Intercept · 142 s · Dr.I 1 · 085° · 410 m', 'Interception')).toEqual({
-      label: 'Intercept 2:22',
+      label: 'Intercept Dr.I 1 · 2:22',
       bearingDeg: 85,
       distanceMeters: 410,
     })
     expect(parseMissionWing('Patrol point 015° · 620 m', 'Front Patrol')).toEqual({
-      label: 'Patrol · 620 m',
+      label: 'Fly to patrol point · 620 m',
       bearingDeg: 15,
       distanceMeters: 620,
     })
     expect(parseMissionWing('completed · Vert Galant 180° · 510 m', 'Airfield Defence')).toEqual({
-      label: 'RTB · 510 m',
+      label: 'Success · Return · 510 m',
       bearingDeg: 180,
       distanceMeters: 510,
+    })
+    expect(parseMissionWing('failed · Vert Galant 180° · 510 m', '').label).toBe('Failed · Return · 510 m')
+    expect(parseMissionWing('withdrawn · Vert Galant 0° · 20 m', '').label).toBe('Withdrawn · Return · 20 m')
+    expect(parseMissionWing('completed · Pause to file report or depart', '').label).toBe('Success · Pause to file')
+    expect(parseMissionWing('failed · Off field · Pause to abandon aircraft', '').label).toBe('Failed · Off field · Pause')
+    expect(parseMissionWing('Patrol point 015° · 620 m · Both down', '')).toEqual({
+      label: 'Both down · Fly to point · 620 m', bearingDeg: 15, distanceMeters: 620,
     })
     expect(parseMissionWing(undefined, 'First Contact')).toEqual({
       label: 'First Contact',

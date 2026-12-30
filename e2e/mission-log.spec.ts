@@ -11,6 +11,8 @@ test.use({
 })
 
 const SHOT_DIR = 'docs/screenshots/ds12'
+const DS17_SHOT_DIR = 'docs/screenshots/ds17'
+mkdirSync(DS17_SHOT_DIR, { recursive: true })
 mkdirSync(SHOT_DIR, { recursive: true })
 
 interface SeedPilot {
@@ -43,10 +45,15 @@ interface SeedHistory {
   fate: 'returned' | 'killed' | 'captured'
   condition: 'serviceable' | 'damaged' | 'lost'
   victories: number
+  missionId?: string
+  mission?: 'patrol' | 'intercept' | 'defence'
+  objective?: 'completed' | 'failed' | 'withdrawn'
+  health?: number
+  replacementPilotId?: string
 }
 
 interface SeedCampaign {
-  version: 1
+  version: 1 | 2
   chapter: 1918
   id: string
   revision: number
@@ -309,6 +316,169 @@ function longHistoryCampaign(): SeedCampaign {
     ],
     history,
     '1918-04-25',
+  )
+}
+
+function withHistory(
+  id: string,
+  pilots: SeedPilot[],
+  history: SeedHistory[],
+  date: string,
+): SeedCampaign {
+  const campaign = makeCampaign(id, pilots, [], date)
+  const missions = history.filter(entry => entry.missionId !== undefined)
+  const turns = history.length - missions.length + new Set(missions.map(entry => entry.missionId)).size
+  campaign.version = missions.length > 0 ? 2 : 1
+  campaign.history = history
+  campaign.revision = turns + 1
+  campaign.parentRevision = turns === 0 ? null : turns
+  return campaign
+}
+
+function missionRow(
+  id: string,
+  date: string,
+  overrides: Partial<SeedHistory> & Pick<SeedHistory, 'pilotId' | 'missionId' | 'mission' | 'objective'>,
+): SeedHistory {
+  return {
+    id,
+    date,
+    aircraftId: 'B7214',
+    fate: 'returned',
+    condition: 'serviceable',
+    victories: 0,
+    health: 1,
+    ...overrides,
+  }
+}
+
+function groupedMissionCampaign(): SeedCampaign {
+  const name = 'Arthur William Bigglesworth'
+  return withHistory(
+    'grouped-mission-log-slot',
+    [
+      makePilot(1, { name, role: 'player', posted: '1918-04-01' }),
+      makePilot(2, { name, posted: '1918-04-01' }),
+      makePilot(3, { name: 'René Paul Fonck', status: 'killed', posted: '1918-04-01' }),
+      makePilot(4, {
+        name,
+        posted: '1918-04-08',
+        sorties: 0,
+        victories: 0,
+      }),
+    ],
+    [
+      {
+        id: 'legacy-old', date: '1918-04-01', pilotId: 'P1', aircraftId: 'B7214',
+        fate: 'returned', condition: 'serviceable', victories: 1,
+      },
+      missionRow('def-1', '1918-04-04', {
+        pilotId: 'P1', aircraftId: 'B7214', missionId: 'mission-defence',
+        mission: 'defence', objective: 'withdrawn', victories: 0,
+      }),
+      missionRow('def-2', '1918-04-04', {
+        pilotId: 'P2', aircraftId: 'B7218', missionId: 'mission-defence',
+        mission: 'defence', objective: 'withdrawn', victories: 1,
+      }),
+      missionRow('int-1', '1918-04-05', {
+        pilotId: 'P1', aircraftId: 'B7225', missionId: 'mission-intercept',
+        mission: 'intercept', objective: 'completed', victories: 2,
+      }),
+      missionRow('same-day-1', '1918-04-06', {
+        pilotId: 'P1', aircraftId: 'B7214', missionId: 'mission-same-day',
+        mission: 'patrol', objective: 'completed', victories: 0,
+      }),
+      missionRow('same-day-2', '1918-04-06', {
+        pilotId: 'P2', aircraftId: 'B7218', missionId: 'mission-same-day-two',
+        mission: 'intercept', objective: 'withdrawn', victories: 0,
+      }),
+      missionRow('fail-1', '1918-04-07', {
+        pilotId: 'P1', aircraftId: 'B7214', missionId: 'mission-failed',
+        mission: 'patrol', objective: 'failed', health: 0.7, victories: 2,
+      }),
+      missionRow('fail-2', '1918-04-07', {
+        pilotId: 'P3', aircraftId: 'B7218', fate: 'killed', condition: 'lost',
+        missionId: 'mission-failed', mission: 'patrol', objective: 'failed',
+        health: 0, victories: 1, replacementPilotId: 'P4',
+      }),
+      {
+        id: 'legacy-new', date: '1918-04-08', pilotId: 'P4', aircraftId: 'B7231',
+        fate: 'returned', condition: 'serviceable', victories: 0,
+      },
+    ],
+    '1918-04-09',
+  )
+}
+
+function longMissionCampaign(): SeedCampaign {
+  const history: SeedHistory[] = []
+  const missions = ['patrol', 'intercept', 'defence'] as const
+  const objectives = ['completed', 'failed', 'withdrawn'] as const
+  const aircraftIds = ['B7214', 'B7218', 'B7225', 'B7231']
+  for (let day = 1; day <= 10; day++) {
+    const dayLabel = String(day).padStart(2, '0')
+    const dayText = `1918-04-${dayLabel}`
+    const missionId = `page-mission-${dayLabel}`
+    history.push(
+      missionRow(`page-crew-${dayLabel}-1`, dayText, {
+        pilotId: 'P1',
+        aircraftId: aircraftIds[(day * 2) % aircraftIds.length]!,
+        missionId,
+        mission: missions[day % missions.length]!,
+        objective: objectives[day % objectives.length]!,
+        victories: day % 3,
+      }),
+      missionRow(`page-crew-${dayLabel}-2`, dayText, {
+        pilotId: 'P2',
+        aircraftId: aircraftIds[(day * 2 + 1) % aircraftIds.length]!,
+        missionId,
+        mission: missions[day % missions.length]!,
+        objective: objectives[day % objectives.length]!,
+        victories: day % 2,
+      }),
+    )
+  }
+  return withHistory(
+    'long-mission-log-slot',
+    [
+      makePilot(1, { name: 'Arthur William Bigglesworth', role: 'player' }),
+      makePilot(2, { name: 'René Paul Fonck' }),
+      makePilot(3, { name: LONG_NAME }),
+      makePilot(4, { name: 'Arthur William Bigglesworth', posted: '1918-04-03' }),
+    ],
+    history,
+    '1918-04-11',
+  )
+}
+
+function conflictCampaign(): SeedCampaign {
+  return withHistory(
+    'conflicting-mission-log-slot',
+    [
+      makePilot(1, { name: 'Arthur William Bigglesworth', role: 'player' }),
+      makePilot(2, { name: 'René Paul Fonck' }),
+    ],
+    [
+      missionRow('conflict-1', '1918-04-02', {
+        pilotId: 'P1', missionId: 'mission-conflict', mission: 'patrol',
+        objective: 'failed', victories: 1,
+      }),
+      missionRow('conflict-2', '1918-04-03', {
+        pilotId: 'P2', missionId: 'mission-conflict', mission: 'intercept',
+        objective: 'completed', victories: 0,
+      }),
+      {
+        id: 'incomplete-1', date: '1918-04-04', pilotId: 'P1', aircraftId: 'B7214',
+        fate: 'returned', condition: 'serviceable', victories: 0,
+        missionId: 'mission-incomplete',
+      },
+      {
+        id: 'blank-mission-legacy', date: '1918-04-05', pilotId: 'P2', aircraftId: 'B7218',
+        fate: 'returned', condition: 'damaged', victories: 2,
+        missionId: '   ',
+      },
+    ],
+    '1918-04-06',
   )
 }
 
@@ -874,5 +1044,274 @@ test('Xbox D-pad opens and pages the long log and B returns focus to Mission log
   await expect(logButton).toBeFocused()
   await expect(page.locator('.campaign-paper > header time')).toHaveText('25 April 1918')
   await expect(log).toHaveCount(0)
+  expect(await readCampaigns(page)).toEqual([seeded])
+})
+
+test('mission rows group strictly by missionId with one operation header and every crew record kept', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const seeded = groupedMissionCampaign()
+  await openSeededCampaign(page, seeded)
+  await missionLogButton(page).click()
+
+  const log = page.locator('.mission-log')
+  await expect(log).toBeVisible()
+  await expect(log.locator('.mission-log__entry')).toHaveCount(9)
+  await expect(log.locator('.mission-log__entries > *')).toHaveCount(9)
+  await expect(log.locator('.mission-log__mission')).toHaveCount(5)
+  await expect(log.locator('[data-field="date"]')).toHaveCount(7)
+  expect(await log.locator('.mission-log__entry').evaluateAll(elements =>
+    elements.map(element => element.getAttribute('data-outcome-id')))).toEqual([
+    'legacy-new',
+    'fail-1',
+    'fail-2',
+    'same-day-2',
+    'same-day-1',
+    'int-1',
+    'def-1',
+    'def-2',
+    'legacy-old',
+  ])
+
+  const legacyNew = entry(page, 'legacy-new')
+  await expect(legacyNew.locator('.mission-log__mission')).toHaveCount(0)
+  await expect(legacyNew.locator('[data-field="date"]')).toHaveText('8 April 1918')
+  await expect(legacyNew.locator('[data-field="pilot-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(legacyNew.locator('[data-field="pilot-id"]')).toHaveText('P4')
+
+  const failedLead = entry(page, 'fail-1')
+  const failedHeader = failedLead.locator('.mission-log__mission')
+  await expect(failedHeader).toHaveCount(1)
+  await expect(failedHeader.locator('[data-field="mission-title"]')).toHaveText('Combat Patrol')
+  await expect(failedHeader.locator('[data-field="date"]')).toHaveText('7 April 1918')
+  await expect(failedHeader.locator('[data-field="mission-outcome"]')).toHaveText('Failed')
+  await expect(failedHeader).toHaveAttribute('data-mission-id', 'mission-failed')
+  await expect(failedHeader).toHaveAttribute('data-objective', 'failed')
+  await expect(failedHeader).toHaveAttribute('data-record-state', 'recorded')
+  await expect(failedLead.locator('[data-field="crew-position"]')).toHaveText('Crew 1 of 2')
+  await expect(failedLead.locator('[data-field="pilot-name"]')).toHaveText('Arthur William Bigglesworth')
+  await expect(failedLead.locator('[data-field="pilot-id"]')).toHaveText('P1')
+  await expect(failedLead.locator('[data-field="aircraft-serial"]')).toHaveText('B7214')
+  await expect(failedLead.locator('[data-field="fate"]')).toHaveText('Returned')
+  await expect(failedLead.locator('[data-field="condition"]')).toHaveText('Serviceable')
+  await expect(failedLead.locator('[data-field="victories"]')).toHaveText('2')
+
+  // A failed operation with a personal victory stays failed and keeps both facts clear.
+  const failedSecond = entry(page, 'fail-2')
+  await expect(failedSecond.locator('.mission-log__mission')).toHaveCount(0)
+  await expect(failedSecond.locator('[data-field="crew-position"]')).toHaveText('Crew 2 of 2')
+  await expect(failedSecond.locator('[data-field="pilot-name"]')).toHaveText('René Paul Fonck')
+  await expect(failedSecond.locator('[data-field="pilot-id"]')).toHaveText('P3')
+  await expect(failedSecond.locator('[data-field="aircraft-serial"]')).toHaveText('B7218')
+  await expect(failedSecond.locator('[data-field="fate"]')).toHaveText('Killed in action')
+  await expect(failedSecond.locator('[data-field="condition"]')).toHaveText('Lost')
+  await expect(failedSecond.locator('[data-field="victories"]')).toHaveText('1')
+  await expect(failedSecond).toHaveAttribute('data-mission-id', 'mission-failed')
+
+  // Two missions on the same calendar day remain separate groups.
+  const sameDayTwo = entry(page, 'same-day-2')
+  await expect(sameDayTwo.locator('.mission-log__mission')).toHaveCount(1)
+  await expect(sameDayTwo.locator('[data-field="mission-title"]')).toHaveText('Interception')
+  await expect(sameDayTwo.locator('[data-field="mission-outcome"]')).toHaveText('Withdrawn')
+  await expect(sameDayTwo.locator('[data-field="date"]')).toHaveText('6 April 1918')
+  const sameDayOne = entry(page, 'same-day-1')
+  await expect(sameDayOne.locator('.mission-log__mission')).toHaveCount(1)
+  await expect(sameDayOne.locator('[data-field="mission-title"]')).toHaveText('Combat Patrol')
+  await expect(sameDayOne.locator('[data-field="mission-outcome"]')).toHaveText('Completed')
+  await expect(sameDayOne.locator('[data-field="date"]')).toHaveText('6 April 1918')
+  await expect(sameDayOne).toHaveAttribute('data-mission-id', 'mission-same-day')
+  await expect(sameDayTwo).toHaveAttribute('data-mission-id', 'mission-same-day-two')
+
+  await expect(entry(page, 'int-1').locator('[data-field="mission-title"]')).toHaveText('Interception')
+  await expect(entry(page, 'int-1').locator('[data-field="mission-outcome"]')).toHaveText('Completed')
+  await expect(entry(page, 'def-1').locator('[data-field="mission-title"]')).toHaveText('Airfield Defence')
+  await expect(entry(page, 'def-1').locator('[data-field="mission-outcome"]')).toHaveText('Withdrawn')
+  const defenceSecond = entry(page, 'def-2')
+  await expect(defenceSecond.locator('.mission-log__mission')).toHaveCount(0)
+  await expect(defenceSecond.locator('[data-field="pilot-id"]')).toHaveText('P2')
+  await expect(defenceSecond.locator('[data-field="fate"]')).toHaveText('Returned')
+  await expect(defenceSecond.locator('[data-field="victories"]')).toHaveText('1')
+
+  const legacyOld = entry(page, 'legacy-old')
+  await expect(legacyOld.locator('.mission-log__mission')).toHaveCount(0)
+  await expect(legacyOld.locator('[data-field="date"]')).toHaveText('1 April 1918')
+  await expect(legacyOld.locator('[data-field="pilot-id"]')).toHaveText('P1')
+  await expect(legacyOld.locator('[data-field="victories"]')).toHaveText('1')
+
+  await expect(log.locator('.mission-log__mission-title')).toHaveText([
+    'Combat Patrol', 'Interception', 'Combat Patrol', 'Interception', 'Airfield Defence',
+  ])
+  await expect(log.locator('.mission-log__mission-outcome')).toHaveText([
+    'Failed', 'Withdrawn', 'Completed', 'Completed', 'Withdrawn',
+  ])
+  await expectReadOnly(log)
+  await expectNoHorizontalOverflow(page)
+  expect(await readCampaigns(page)).toEqual([seeded])
+})
+
+for (const viewport of [
+  { width: 1280, height: 720, shot: '01-grouped-1280x720.png' },
+  { width: 390, height: 844, shot: '02-grouped-390x844.png' },
+  { width: 844, height: 390, shot: '03-grouped-844x390.png' },
+]) {
+  test(`grouped mission log is readable at ${viewport.width}x${viewport.height} with touch Back focus return`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    const seeded = groupedMissionCampaign()
+    await openSeededCampaign(page, seeded)
+    const logButton = missionLogButton(page)
+    await logButton.tap()
+    const log = page.locator('.mission-log')
+    await expect(log).toBeVisible()
+    await expect(log.locator('.mission-log__entry')).toHaveCount(9)
+    await expect(log.locator('.mission-log__mission')).toHaveCount(5)
+    await expect(entry(page, 'fail-1').locator('[data-field="mission-outcome"]')).toHaveText('Failed')
+    await expect(entry(page, 'fail-1').locator('[data-field="victories"]')).toHaveText('2')
+    await expectNoHorizontalOverflow(page)
+    await expectReadOnly(log)
+
+    const sizes = await page.evaluate(() => {
+      const article = document.querySelector<HTMLElement>('.mission-log')!
+      const size = (selector: string) => parseFloat(
+        getComputedStyle(article.querySelector<HTMLElement>(selector)!).fontSize,
+      )
+      return {
+        missionTitle: size('.mission-log__mission-title'),
+        missionKicker: size('.mission-log__mission-kicker'),
+        missionDate: size('.mission-log__mission-date'),
+        missionOutcome: size('.mission-log__mission-outcome'),
+        crewMark: size('.mission-log__crew-mark'),
+        missionLabel: size('.mission-log__mission-label'),
+      }
+    })
+    expect(sizes.missionTitle).toBeGreaterThanOrEqual(16)
+    expect(sizes.missionKicker).toBeGreaterThanOrEqual(11)
+    expect(sizes.missionDate).toBeGreaterThanOrEqual(15)
+    expect(sizes.missionOutcome).toBeGreaterThanOrEqual(11)
+    expect(sizes.crewMark).toBeGreaterThanOrEqual(11)
+    expect(sizes.missionLabel).toBeGreaterThanOrEqual(11)
+
+    await page.screenshot({ path: `${DS17_SHOT_DIR}/${viewport.shot}` })
+    expect(await readCampaigns(page)).toEqual([seeded])
+    await page.getByRole('button', { name: 'Back', exact: true }).tap()
+    await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+    await expect(logButton).toBeFocused()
+    expect(await readCampaigns(page)).toEqual([seeded])
+  })
+}
+
+test('incomplete and conflicting mission data stays neutral and frozen input is untouched', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const campaign = conflictCampaign() as unknown as Campaign
+  const snapshot = structuredClone(campaign)
+  await page.setContent(fixtureHtml)
+  await page.addStyleTag({ content: logCss })
+  await page.addStyleTag({ content: fixtureCss })
+  await page.addScriptTag({ content: bundleScript })
+  const frozenResult = await page.evaluate(input => {
+    const freeze = (value: unknown): void => {
+      if (value && typeof value === 'object') {
+        for (const child of Object.values(value as Record<string, unknown>)) freeze(child)
+        Object.freeze(value)
+      }
+    }
+    freeze(input)
+    const before = JSON.stringify(input)
+    const stage = document.getElementById('mission-log-stage')
+    if (!stage) throw new Error('Mission log fixture stage is missing')
+    stage.replaceChildren(window.missionLogApi.createMissionLog(input))
+    return { before, after: JSON.stringify(input) }
+  }, campaign)
+  expect(frozenResult.after).toBe(frozenResult.before)
+  expect(campaign).toEqual(snapshot)
+
+  const log = page.locator('.mission-log')
+  await expect(log).toBeVisible()
+  await expect(log.locator('.mission-log__entry')).toHaveCount(4)
+  await expect(log.locator('.mission-log__entries > *')).toHaveCount(4)
+  await expect(log.locator('.mission-log__mission')).toHaveCount(2)
+  expect(await log.locator('.mission-log__entry').evaluateAll(elements =>
+    elements.map(element => element.getAttribute('data-outcome-id')))).toEqual([
+    'blank-mission-legacy', 'incomplete-1', 'conflict-1', 'conflict-2',
+  ])
+
+  const legacy = entry(page, 'blank-mission-legacy')
+  await expect(legacy.locator('.mission-log__mission')).toHaveCount(0)
+  await expect(legacy.locator('[data-field="date"]')).toHaveText('5 April 1918')
+  await expect(legacy.locator('[data-field="pilot-id"]')).toHaveText('P2')
+
+  const incomplete = entry(page, 'incomplete-1').locator('.mission-log__mission')
+  await expect(incomplete.locator('[data-field="mission-title"]')).toHaveText('Operation')
+  await expect(incomplete.locator('[data-field="date"]')).toHaveText('4 April 1918')
+  await expect(incomplete.locator('[data-field="mission-outcome"]')).toHaveText('Outcome not recorded')
+  await expect(incomplete).toHaveAttribute('data-record-state', 'incomplete')
+  await expect(incomplete).toHaveAttribute('data-mission', 'unknown')
+  await expect(incomplete).toHaveAttribute('data-objective', 'unknown')
+
+  const conflicting = entry(page, 'conflict-1').locator('.mission-log__mission')
+  await expect(conflicting).toHaveCount(1)
+  await expect(conflicting.locator('[data-field="mission-title"]')).toHaveText('Operation')
+  await expect(conflicting.locator('[data-field="date"]')).toHaveText('Multiple dates recorded')
+  await expect(conflicting.locator('[data-field="mission-outcome"]')).toHaveText('Outcome unclear')
+  await expect(conflicting).toHaveAttribute('data-record-state', 'contradictory')
+  await expect(conflicting).toHaveAttribute('data-mission', 'unknown')
+  await expect(conflicting).toHaveAttribute('data-objective', 'unknown')
+  const conflictSecond = entry(page, 'conflict-2')
+  await expect(conflictSecond.locator('.mission-log__mission')).toHaveCount(0)
+  await expect(conflictSecond.locator('[data-field="crew-position"]')).toHaveText('Crew 2 of 2')
+  await expect(conflictSecond.locator('[data-field="pilot-id"]')).toHaveText('P2')
+  await expect(conflictSecond.locator('[data-field="victories"]')).toHaveText('0')
+  await expect(entry(page, 'conflict-1').locator('[data-field="victories"]')).toHaveText('1')
+  await expectReadOnly(log)
+  await expectNoHorizontalOverflow(page)
+})
+
+test('a long grouped mission log pages by touch and keyboard with stable crew order and Back focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const seeded = longMissionCampaign()
+  await openSeededCampaign(page, seeded)
+  const logButton = missionLogButton(page)
+  await logButton.tap()
+
+  const log = page.locator('.mission-log')
+  await expect(log).toBeVisible()
+  await expect(log.locator('.mission-log__entry')).toHaveCount(20)
+  await expect(log.locator('.mission-log__entries > *')).toHaveCount(20)
+  await expect(log.locator('.mission-log__mission')).toHaveCount(10)
+  await expect(log).toHaveAttribute('data-entry-count', '20')
+  expect(await log.locator('.mission-log__entry').evaluateAll(elements =>
+    elements.map(element => element.getAttribute('data-outcome-id')))).toEqual(
+    Array.from({ length: 10 }, (_, index) => String(10 - index).padStart(2, '0')).flatMap(day => [
+      `page-crew-${day}-1`, `page-crew-${day}-2`,
+    ]),
+  )
+  const next = page.getByRole('button', { name: 'Next', exact: true })
+  const previous = page.getByRole('button', { name: 'Previous', exact: true })
+  await expect(next).toBeFocused()
+  await expect(previous).toBeDisabled()
+  expect(await page.locator('.campaign-paper--mission-log > .paper-body').evaluate(element =>
+    element.scrollHeight > element.clientHeight)).toBe(true)
+  expect(await entryVisible(page, 'page-crew-10-1')).toBe(true)
+  expect(await entryVisible(page, 'page-crew-01-2')).toBe(false)
+  await expectNoHorizontalOverflow(page)
+
+  for (let step = 0; step < 80; step++) {
+    if (await scrollerAtBottom(page)) break
+    await next.tap()
+  }
+  await expect(next).toBeDisabled()
+  await expect(previous).toBeFocused()
+  expect(await entryVisible(page, 'page-crew-01-2')).toBe(true)
+  await expect(entry(page, 'page-crew-01-2').locator('.mission-log__mission')).toHaveCount(0)
+  await expect(entry(page, 'page-crew-01-1').locator('[data-field="mission-title"]')).toHaveText('Interception')
+  await expect(entry(page, 'page-crew-01-2').locator('[data-field="crew-position"]')).toHaveText('Crew 2 of 2')
+  expect(await readCampaigns(page)).toEqual([seeded])
+
+  await page.getByRole('button', { name: 'Back', exact: true }).tap()
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(logButton).toBeFocused()
+  await logButton.press('Enter')
+  await expect(next).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
+  await expect(logButton).toBeFocused()
   expect(await readCampaigns(page)).toEqual([seeded])
 })

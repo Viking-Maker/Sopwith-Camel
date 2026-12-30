@@ -29,6 +29,10 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
   await page.setViewportSize({ width: 1280, height: 720 })
   await button('Launch').tap()
   await page.waitForFunction(() => '__FLIGHT__' in window)
+  const url = new URL(page.url())
+  url.searchParams.set('practice', '1')
+  await page.goto(url.href)
+  await page.waitForFunction(() => '__FLIGHT__' in window)
   const step = (ticks: number) => page.evaluate(count => {
     const api = (window as unknown as { __FLIGHT__: {
       setFrozen(frozen: boolean): void
@@ -39,7 +43,8 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
     api.stepTicks(count)
     return api.getState()
   }, ticks)
-  expect((await step(0)).grounded).toBe(true)
+  const operational = { grounded: true, practiceEnabled: false, practiceRangeVisible: false, targets: [] }
+  expect(await step(0)).toMatchObject(operational)
   await page.keyboard.press('Enter')
   await step(1)
   await expect(button('Brake')).toBeVisible()
@@ -57,6 +62,11 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
     expect(throttle.y).toBeGreaterThanOrEqual(pause.y + pause.height)
     expect(throttle.y + throttle.height).toBeLessThanOrEqual(dial.y + 4)
     expect(touchCluster.y).toBeGreaterThanOrEqual(pause.y + pause.height)
+    const label = (await page.locator('#modeSubtitle').boundingBox())!
+    const compass = (await page.locator('#compass').boundingBox())!
+    expect(label.y + label.height).toBeLessThan(compass.y)
+    expect(Math.abs(label.x + label.width / 2 - compass.x - compass.width / 2)).toBeLessThan(2)
+    await expect(page.locator('#practiceHud')).toBeHidden()
     await screenshot('flight-' + width)
   }
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -73,6 +83,8 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
   await step(340)
   await screenshot('return')
   expect(await step(1110)).toMatchObject({ grounded: true, speed: 0, objective: 'withdrawn' })
+  expect(await step(0)).toMatchObject(operational)
+  await expect(page.locator('#modeSubtitle')).toContainText('Withdrawn')
   await screenshot('landed')
   await page.keyboard.press('p')
   await button('File mission report').click()
@@ -94,6 +106,26 @@ test('orders to Vert Galant, takeoff, withdrawal, landing and next assignment', 
   await button('Interception').tap()
   await button('Launch').tap()
   await page.waitForFunction(() => '__FLIGHT__' in window)
-  expect((await step(0)).grounded).toBe(true)
+  expect(await step(0)).toMatchObject(operational)
   expect(errors).toEqual([])
+})
+
+test('standalone Target Practice still draws and scores balloon hits', async ({ page }) => {
+  await page.goto('/flight/?practice=1')
+  await page.waitForFunction(() => '__FLIGHT__' in window)
+  const result = await page.evaluate(() => {
+    const api = (window as unknown as { __FLIGHT__: {
+      setFrozen(frozen: boolean): void
+      aimAtTarget(id: string, distance: number): boolean
+      stepTicks(n: number, trigger: boolean): void
+      getState(): { practiceRangeVisible: boolean, targetsDestroyed: number }
+    } }).__FLIGHT__
+    api.setFrozen(true)
+    api.aimAtTarget('practice-1', 120)
+    api.stepTicks(45, true)
+    return api.getState()
+  })
+  expect(result.practiceRangeVisible).toBe(true)
+  expect(result.targetsDestroyed).toBeGreaterThan(0)
+  await expect(page.locator('#practiceHud')).toBeVisible()
 })

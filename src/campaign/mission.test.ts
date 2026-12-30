@@ -144,6 +144,32 @@ test('live Camel rounds earn a personal victory independently of the objective',
   expect(next.history[0]!.victories).toBe(1)
 })
 
+test('patrol with both enemies down still guides the player to the point', () => {
+  const { m, flight, advance } = launch('patrol')
+  advance(420, { power: 1, pitch: .2 })
+  flight.state.position.set(0, 300, 0)
+  for (const role of ['enemyLead', 'enemyWing'] as const) m.session.aircraft(role).state.position.y = -10
+  advance(2)
+  expect(m.objective).toBeUndefined()
+  expect(m.guidance()).toMatch(/^Patrol point .*Both down/)
+  flight.state.position.z = -850
+  advance(1)
+  expect(m.objective).toBe('completed')
+  expect(m.guidance()).toMatch(/^completed · Vert Galant/)
+})
+
+test('interception needs the lead, even after the second fighter is down', () => {
+  const { m, advance } = launch('intercept')
+  advance(420, { power: 1, pitch: .2 })
+  m.session.aircraft('enemyWing').state.position.y = -10
+  advance(2)
+  expect(m.objective).toBeUndefined()
+  expect(m.guidance()).toContain('Dr.I 1')
+  m.session.aircraft('enemyLead').state.position.y = -10
+  advance(2)
+  expect(m.objective).toBe('completed')
+})
+
 test('failed defence brings resupplied raiders closer on the next launch after reload', async () => {
   const { m, advance, flight, land } = launch('defence')
   await saveNew(m.campaign)
@@ -152,13 +178,25 @@ test('failed defence brings resupplied raiders closer on the next launch after r
   flight.state.position.y = 300
   advance(1)
   expect(m.objective).toBe('failed')
+  expect(m.pauseGuidance()).toContain('Left the 1 km defence perimeter')
   land()
   expect(m.result().crew[0]!.fate).toBe('returned')
-  await saveMission(m.campaign.id, 1, m.result())
+  const failed = m.result()
+  const filed = await saveMission(m.campaign.id, 1, failed)
+  expect(await saveMission(m.campaign.id, 1, failed)).toEqual(filed)
   const saved = (await loadCampaigns()).campaigns.find(c => c.id === m.campaign.id)!
+  expect(saved.sectorTurns).toMatchObject([{
+    missionId: failed.id, objective: 'failed', failureReason: 'Left the 1 km defence perimeter',
+    startControl: 50, endControl: 35, startStage: 0, endStage: 1,
+  }])
   const next = launch('patrol', saved)
   expect(next.m.session.aircraft('enemyLead').state.position.z).toBe(orders.patrol.z + 75)
-  expect(next.m.guidance()).toContain('75 m closer')
+  expect(next.m.pauseGuidance()).toContain(orders.patrol.objective)
+  expect(next.m.pauseGuidance()).toContain('75 m closer')
+  for (const role of ['enemyLead', 'enemyWing'] as const) next.m.session.aircraft(role).state.position.y = -10
+  next.advance(2)
+  expect(next.m.guidance()).toMatch(/^Patrol point .*Both down$/)
+  expect(next.m.objective).toBeUndefined()
 })
 
 test('at the apron repairs, fuel and ammunition require separate completed jobs', () => {

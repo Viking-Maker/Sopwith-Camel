@@ -1,10 +1,22 @@
 # Work queue
 
+## DS20 · In review
+
+Return to Base now flies a real campaign landing with player runway priority, ground taxi clear and concise No. 2 status feedback. See [WINGMAN_RETURN.md](WINGMAN_RETURN.md). Review the dedicated simulation, campaign integration and Chromium checks; physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
+
+## #83 and #84 · In review
+
+Check campaign range isolation, the compass order and wingman signal spacing during approach and servicing on the required devices.
+
 Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) records completed work. Check GitHub for an active branch or PR before assigning the same ID. This queue describes planned work, not completed features.
 
 ## Astra18 · In review
 
 First playable [campaign missions](CAMPAIGN.md#astra18--mission-orders) connect Astra16 and Astra17. Verify each operation, service under fire, sortie reports, pilot succession and reload on the device matrix. Dynamic fronts, promotions, new aircraft and larger maps remain deferred.
+
+## D02 · Visual damage prototype · In review
+
+First slice of the approved PR #85 design: see [Damage Visuals](DAMAGE_VISUALS.md). Independent left wing, right wing and tail damage uses one reusable snapshot-driven controller, three shared instanced draw calls at most (none while intact), and keeps the old damage panel for comparison. Physical Xbox, Android and iPad verification is pending; later slices cover fuselage/engine/fuel/guns, pilot posture, player fire/smoke tuning and damage-panel removal.
 
 ## Assignment order
 

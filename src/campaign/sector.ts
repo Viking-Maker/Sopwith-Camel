@@ -13,6 +13,7 @@ export interface SectorTurn {
   readonly missionId: string
   readonly mission: Mission
   readonly objective: Objective
+  readonly failureReason?: string
   readonly startControl: number
   readonly endControl: number
   readonly controlChangeRequested: number
@@ -40,12 +41,12 @@ export function enemyRecovery(startStage: number, objective: Objective) {
   } as const
 }
 
-export function sectorTurn(c: Campaign, { id, mission, objective }: MissionResult, emergencySerial?: string): SectorTurn {
+export function sectorTurn(c: Campaign, { id, mission, objective, failureReason }: MissionResult, emergencySerial?: string): SectorTurn {
   const { control, last } = sectorSummary(c)
   const startStage = last?.endStage ?? 0
   const change = sectorRules[mission][objective]
   return {
-    missionId: id, mission, objective, startControl: control, controlChangeRequested: change,
+    missionId: id, mission, objective, failureReason, startControl: control, controlChangeRequested: change,
     endControl: Math.max(0, Math.min(100, control + change)),
     startStage, ...enemyRecovery(startStage, objective),
     emergencySerial,
