@@ -1,5 +1,9 @@
 # Work queue
 
+## DS25 - Report campaign developments in the squadron newspaper - In review
+
+Synced with `develop` (`cede281`) on `deepseek/ds25` (PR #112). The squadron newspaper reports the latest saved sortie day with one strategic item per operation, individual pilot records, supported victories, losses, replacements and sector-turn consequences matched by mission ID, deterministic headlines, legacy/quiet fallbacks and read-only storage behavior. See [Campaign](CAMPAIGN.md#astra16--first-posting), `docs/screenshots/ds25/` and `src/campaign/presentation/squadron-news.ts`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.
+
 ## DS24 - Show battlefield consequences in the combat report - In review
 
 DeepSeek campaign track follow-up to DS23 (#107). The filed mission report begins with one read-only strategic summary matched to the filed `missionId`, showing recorded result, available failure reason, start/end Allied control, actual percentage-point change, supply outcome, enemy forward stage movement including cap/minimum handling, and emergency serial when issued. Historical saves omit unsupported facts; pilot, wingman, replacement and aircraft outcomes stay separate and viewing never writes storage. See `docs/tasks/DS24.md`, `docs/screenshots/ds24/` and PR #110. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.

@@ -6,6 +6,7 @@ import {
   type SquadronNewsHistoryRow,
   type SquadronNewsInput,
   type SquadronNewsPilot,
+  type SquadronNewsSectorTurn,
 } from './squadron-news'
 
 const DAY = '1918-04-03'
@@ -315,7 +316,9 @@ test('two crew rows sharing a missionId form one recorded operation with persona
   expect(operation.account).toBe(
     'Arthur William Bigglesworth and Hugh Fraser Campbell flew a Combat Patrol. ' +
     'The objective was completed. One aircraft was lost. ' +
-    'One pilot was killed; no pilots were captured.',
+    'One pilot was killed; no pilots were captured. ' +
+    'Arthur William Bigglesworth was credited with 1 confirmed victory. ' +
+    'No strategic record was filed for this earlier sortie.',
   )
   expect(issue.totals).toEqual({
     pilotsLostOrCaptured: 1,
@@ -387,9 +390,12 @@ test('withdrawal with a kill keeps the personal credit without claiming mission 
   expect(operation.victories).toBe(1)
   expect(operation.account).toBe(
     'Arthur William Bigglesworth flew an Interception. The objective was withdrawn. ' +
-    'No aircraft were lost. No pilots were killed or captured.',
+    'No aircraft were lost. No pilots were killed or captured. ' +
+    'Arthur William Bigglesworth was credited with 1 confirmed victory. ' +
+    'No strategic record was filed for this earlier sortie.',
   )
-  expect(operation.account).not.toMatch(/victory|victories|completed|failed/i)
+  expect(operation.account).toContain('The objective was withdrawn.')
+  expect(operation.account).not.toMatch(/objective was completed|objective failed|objective was failed/i)
   expect(issue.items.map(item => item.kind)).toEqual(['victories', 'returns'])
   expect(issue.items[0]!.entries[0]).toMatchObject({ id: 'w1', victories: 1 })
   expect(issue.items[1]!.entries[0]).toMatchObject({ id: 'w1', fate: 'returned' })
@@ -472,4 +478,432 @@ test('missing or contradictory mission data stays neutral and missionless rows k
   ]))
   expect(quiet.quiet).toBe(true)
   expect(quiet.operations).toBeUndefined()
+})
+
+function turn(overrides: Partial<SquadronNewsSectorTurn> = {}): SquadronNewsSectorTurn {
+  return {
+    missionId: 'mission-1',
+    mission: 'patrol',
+    objective: 'completed',
+    startControl: 50,
+    endControl: 51,
+    controlChangeRequested: 1,
+    enemySupply: 'denied',
+    startStage: 0,
+    endStage: 0,
+    ...overrides,
+  }
+}
+
+test('DS25 matches sector turns by mission ID and reports supported facts without double-counting crew', () => {
+  const pilots: readonly SquadronNewsPilot[] = [
+    ...PILOTS,
+    { id: 'p5', name: 'Edward George Pearce' },
+    { id: 'p6', name: 'James Albert Stewart' },
+  ]
+  const failedTurn = turn({
+    missionId: 'mission-failed',
+    mission: 'defence',
+    objective: 'failed',
+    failureReason: 'Left the 1 km defence perimeter',
+    startControl: 50,
+    endControl: 35,
+    controlChangeRequested: -15,
+    enemySupply: 'delivered',
+    startStage: 1,
+    endStage: 2,
+    emergencySerial: 'R5',
+  })
+  const victoryTurn = turn({
+    missionId: 'mission-victory',
+    mission: 'patrol',
+    objective: 'completed',
+    startControl: 35,
+    endControl: 36,
+    controlChangeRequested: 1,
+    enemySupply: 'denied',
+    startStage: 2,
+    endStage: 1,
+  })
+  const ignoredFutureTurn = turn({
+    missionId: 'mission-tomorrow',
+    mission: 'intercept',
+    objective: 'completed',
+    startControl: 36,
+    endControl: 41,
+    controlChangeRequested: 5,
+    enemySupply: 'denied',
+    startStage: 1,
+    endStage: 0,
+  })
+  const frozen = deepFreeze(input([
+    row('failed-p1', {
+      pilotId: 'p1', aircraftId: 'B3889', fate: 'returned', condition: 'serviceable', victories: 2,
+      missionId: 'mission-failed', mission: 'defence', objective: 'failed',
+    }),
+    row('failed-p2', {
+      pilotId: 'p2', aircraftId: 'B6289', fate: 'killed', condition: 'lost', victories: 0,
+      missionId: 'mission-failed', mission: 'defence', objective: 'failed',
+      replacementPilotId: 'p5',
+    }),
+    row('victory-p1', {
+      pilotId: 'p3', aircraftId: 'B7214', fate: 'returned', condition: 'damaged', victories: 1,
+      missionId: 'mission-victory', mission: 'patrol', objective: 'completed',
+    }),
+    row('victory-p2', {
+      pilotId: 'p4', aircraftId: 'B7218', fate: 'returned', condition: 'serviceable', victories: 0,
+      missionId: 'mission-victory', mission: 'patrol', objective: 'completed',
+    }),
+  ], {
+    pilots,
+    sectorTurns: [ignoredFutureTurn, failedTurn, failedTurn, victoryTurn],
+  }))
+  const before = JSON.stringify(frozen)
+  const issue = buildSquadronNews(frozen)
+
+  expect(JSON.stringify(frozen)).toBe(before)
+  expect(buildSquadronNews(frozen)).toEqual(issue)
+  expect(issue.operations).toHaveLength(2)
+  const failed = issue.operations![0]!
+  expect(failed).toMatchObject({
+    missionId: 'mission-failed',
+    mission: 'defence',
+    objective: 'failed',
+    title: 'Airfield Defence',
+    outcomeLabel: 'Failed',
+    recordState: 'recorded',
+    historical: false,
+    strategicState: 'recorded',
+    aircraftLost: 1,
+    killed: 1,
+    captured: 0,
+    returned: 1,
+    victories: 2,
+  })
+  expect(failed.crew).toHaveLength(2)
+  expect(failed.crew.map(entry => [entry.pilotId, entry.pilotName, entry.victories])).toEqual([
+    ['p1', 'Arthur William Bigglesworth', 2],
+    ['p2', 'Ren\u00e9 Paul Fonck', 0],
+  ])
+  expect(failed.replacements).toEqual([{
+    forPilotId: 'p2',
+    forPilotName: 'Ren\u00e9 Paul Fonck',
+    pilotId: 'p5',
+    pilotName: 'Edward George Pearce',
+  }])
+  expect(failed.strategic).toMatchObject({
+    startControl: 50,
+    endControl: 35,
+    requestedChange: -15,
+    actualChange: -15,
+    clamped: false,
+    enemySupply: { value: 'delivered', label: 'Delivered' },
+    startStage: 1,
+    endStage: 2,
+    changeMetres: 75,
+    failureReason: 'Left the 1 km defence perimeter',
+    emergencySerial: 'R5',
+  })
+  expect(failed.account).toContain(
+    'Arthur William Bigglesworth and Ren\u00e9 Paul Fonck flew an Airfield Defence. ' +
+    'The objective failed. One aircraft was lost. ' +
+    'One pilot was killed; no pilots were captured.',
+  )
+  expect(failed.account).toContain('Arthur William Bigglesworth was credited with 2 confirmed victories.')
+  expect(failed.account).toContain('Edward George Pearce was posted as replacement for Ren\u00e9 Paul Fonck.')
+  expect(failed.account).toContain('Failure reason: Left the 1 km defence perimeter.')
+  expect(failed.account).toContain('Allied control moved from 50% to 35% (-15 pp).')
+  expect(failed.account).toContain('Enemy supply was delivered.')
+  expect(failed.account).toContain('75 m closer to Vert Galant')
+  expect(failed.account).toContain('Emergency Camel R5 was issued.')
+
+  const victory = issue.operations![1]!
+  expect(victory).toMatchObject({
+    missionId: 'mission-victory',
+    mission: 'patrol',
+    objective: 'completed',
+    title: 'Combat Patrol',
+    outcomeLabel: 'Completed',
+    strategicState: 'recorded',
+    aircraftLost: 0,
+    killed: 0,
+    captured: 0,
+    returned: 2,
+    victories: 1,
+  })
+  expect(victory.strategic).toMatchObject({
+    startControl: 35,
+    endControl: 36,
+    actualChange: 1,
+    enemySupply: { value: 'denied', label: 'Denied' },
+    startStage: 2,
+    endStage: 1,
+    changeMetres: -75,
+  })
+  expect(victory.strategic?.movementText).toBe('75 m further from Vert Galant')
+
+  // Four crew rows across two operations, one replacement who is not crew.
+  expect(issue.totals).toEqual({
+    pilotsLostOrCaptured: 1,
+    killed: 1,
+    captured: 0,
+    aircraftLost: 1,
+    victories: 3,
+    returned: 3,
+  })
+  expect(issue.operations!.flatMap(operation => operation.crew).map(entry => entry.pilotId)).toEqual([
+    'p1', 'p2', 'p3', 'p4',
+  ])
+  expect(JSON.stringify(issue)).not.toContain('James Albert Stewart')
+})
+
+test('DS25 keeps personal credits separate from conflicting mission results and trusts the recorded turn', () => {
+  const issue = buildSquadronNews(input([
+    row('conflict-p1', {
+      pilotId: 'p1', aircraftId: 'B3889', fate: 'returned', condition: 'serviceable', victories: 3,
+      missionId: 'mission-conflict', mission: 'patrol', objective: 'completed',
+    }),
+    row('conflict-p2', {
+      pilotId: 'p2', aircraftId: 'B6289', fate: 'returned', condition: 'serviceable', victories: 0,
+      missionId: 'mission-conflict', mission: 'patrol', objective: 'completed',
+    }),
+  ], {
+    sectorTurns: [turn({
+      missionId: 'mission-conflict',
+      mission: 'intercept',
+      objective: 'failed',
+      failureReason: 'Time expired before Dr.I 1 was down',
+      startControl: 50,
+      endControl: 46,
+      controlChangeRequested: -4,
+      enemySupply: 'delivered',
+      startStage: 0,
+      endStage: 1,
+    })],
+  }))
+
+  const operation = issue.operations![0]!
+  expect(operation).toMatchObject({
+    missionId: 'mission-conflict',
+    mission: 'intercept',
+    objective: 'failed',
+    title: 'Interception',
+    outcomeLabel: 'Failed',
+    recordState: 'recorded',
+    strategicState: 'recorded',
+    victories: 3,
+  })
+  expect(operation.strategic?.failureReason).toBe('Time expired before Dr.I 1 was down')
+  expect(operation.account).toContain('The objective failed.')
+  expect(operation.account).not.toContain('The objective was completed.')
+  expect(operation.account).toContain('Arthur William Bigglesworth was credited with 3 confirmed victories.')
+  expect(operation.account).toContain('Enemy supply was delivered.')
+  expect(operation.crew.map(entry => [entry.pilotId, entry.victories])).toEqual([['p1', 3], ['p2', 0]])
+  expect(operation.recordState).toBe('recorded')
+  expect(operation.outcomeLabel).toBe('Failed')
+})
+
+test('DS25 preserves historical records without turns and omits unsupported consequences', () => {
+  const issue = buildSquadronNews(input([
+    row('historical-p1', {
+      pilotId: 'p1', aircraftId: 'B3889', fate: 'returned', condition: 'damaged', victories: 1,
+      missionId: 'old-mission', mission: 'patrol', objective: 'completed',
+    }),
+    row('legacy-row', {
+      pilotId: 'p2', aircraftId: 'B6289', fate: 'returned', condition: 'serviceable', victories: 0,
+    }),
+  ]))
+
+  const operation = issue.operations![0]!
+  expect(operation).toMatchObject({
+    missionId: 'old-mission',
+    title: 'Combat Patrol',
+    outcomeLabel: 'Completed',
+    historical: true,
+    strategicState: 'historical',
+    strategicNote: 'No strategic record was filed for this earlier sortie.',
+  })
+  expect(operation.strategic).toBeUndefined()
+  expect(operation.replacements).toEqual([])
+  expect(operation.account).toContain(operation.strategicNote!)
+  expect(operation.account).not.toMatch(/Allied control|Enemy supply|forward stage|Emergency Camel/i)
+  expect(issue.operations!.some(candidate => candidate.crew.some(entry => entry.id === 'legacy-row'))).toBe(false)
+
+  const emptyTurns = buildSquadronNews(input([
+    row('old-2', {
+      pilotId: 'p1', missionId: 'old-mission', mission: 'patrol', objective: 'completed',
+    }),
+  ], { sectorTurns: [] }))
+  expect(emptyTurns.operations![0]!.strategicState).toBe('historical')
+
+  const legacyOnly = buildSquadronNews(input([row('legacy-only', { pilotId: 'p1' })]))
+  expect('operations' in legacyOnly).toBe(false)
+  expect(legacyOnly.totals.returned).toBe(1)
+})
+
+test('DS25 handles duplicate, malformed and conflicting turns without double counting or invention', () => {
+  const same = turn({ missionId: 'm-dup', objective: 'completed', mission: 'patrol' })
+  const base = input([
+    row('m-dup-p1', {
+      pilotId: 'p1', missionId: 'm-dup', mission: 'patrol', objective: 'completed', victories: 1,
+    }),
+  ], { sectorTurns: [same, same] })
+  const first = buildSquadronNews(base)
+  expect(first.operations).toHaveLength(1)
+  expect(first.operations![0]!.strategicState).toBe('recorded')
+  expect(first.operations![0]!.strategic?.actualChange).toBe(1)
+
+  const conflicting = buildSquadronNews(input([
+    row('m-conflict-p1', {
+      pilotId: 'p1', missionId: 'm-conflict', mission: 'patrol', objective: 'completed', victories: 1,
+    }),
+  ], {
+    sectorTurns: [
+      turn({ missionId: 'm-conflict', objective: 'completed', startControl: 50, endControl: 51 }),
+      turn({ missionId: 'm-conflict', objective: 'failed', startControl: 50, endControl: 49 }),
+    ],
+  }))
+  const conflictOp = conflicting.operations![0]!
+  expect(conflictOp.strategicState).toBe('contradictory')
+  expect(conflictOp.strategic).toBeUndefined()
+  expect(conflictOp.historical).toBe(false)
+  expect(conflictOp.strategicNote).toBe('The strategic records for this operation disagree.')
+  expect(conflictOp.account).toContain('The strategic records for this operation disagree.')
+  expect(conflictOp.account).not.toMatch(/Allied control|Enemy supply|forward stage/i)
+  expect(conflicting.totals.victories).toBe(1)
+
+  const malformed = buildSquadronNews(input([
+    row('m-bad-p1', { pilotId: 'p1', missionId: 'm-bad', mission: 'patrol', objective: 'completed' }),
+  ], {
+    sectorTurns: [{
+      ...turn({ missionId: 'm-bad' }),
+      endControl: 140,
+    }],
+  }))
+  expect(malformed.operations![0]!.strategicState).toBe('contradictory')
+  expect(malformed.operations![0]!.strategic).toBeUndefined()
+})
+
+test('DS25 clamps, caps and minimum stages use recorded facts in the newspaper copy', () => {
+  const capped = buildSquadronNews(input([
+    row('cap-p1', {
+      pilotId: 'p1', missionId: 'mission-cap', mission: 'defence', objective: 'failed',
+    }),
+  ], {
+    pilots: PILOTS,
+    sectorTurns: [turn({
+      missionId: 'mission-cap',
+      mission: 'defence',
+      objective: 'failed',
+      startControl: 20,
+      endControl: 5,
+      controlChangeRequested: -15,
+      enemySupply: 'delivered',
+      startStage: 2,
+      endStage: 2,
+    })],
+  }))
+  const cappedOp = capped.operations![0]!
+  expect(cappedOp.strategic).toMatchObject({
+    atForwardCap: true,
+    changeMetres: 0,
+    movementText: 'No change \u2014 already at the forward cap (2 of 2)',
+  })
+  expect(cappedOp.account).toContain('Enemy supply was delivered.')
+  expect(cappedOp.account).toContain('No change \u2014 already at the forward cap (2 of 2).')
+  expect(cappedOp.account).not.toContain('75 m')
+
+  const clamped = buildSquadronNews(input([
+    row('clamp-p1', {
+      pilotId: 'p1', missionId: 'mission-clamp', mission: 'defence', objective: 'completed',
+    }),
+  ], {
+    sectorTurns: [turn({
+      missionId: 'mission-clamp',
+      mission: 'defence',
+      objective: 'completed',
+      startControl: 95,
+      endControl: 100,
+      controlChangeRequested: 15,
+      enemySupply: 'denied',
+      startStage: 0,
+      endStage: 0,
+    })],
+  }))
+  const clampedOp = clamped.operations![0]!
+  expect(clampedOp.strategic).toMatchObject({
+    startControl: 95,
+    endControl: 100,
+    requestedChange: 15,
+    actualChange: 5,
+    clamped: true,
+    atMinimum: true,
+    changeText: '+5 pp',
+    boundNote: 'recorded request +15 pp; bounded at the 100% limit',
+    movementText: 'No change \u2014 already at the minimum stage (0 of 2)',
+  })
+  expect(clampedOp.account).toContain('Allied control moved from 95% to 100% (+5 pp; recorded request +15 pp; bounded at the 100% limit).')
+  expect(clampedOp.account).toContain('Enemy supply was denied.')
+})
+
+test('DS25 headlines are deterministic, fact-based and never invent unsupported events', () => {
+  const make = (missionId: string, overrides: Partial<SquadronNewsHistoryRow> = {}) => buildSquadronNews(input([
+    row(`${missionId}-row`, {
+      pilotId: 'p1', victories: 1, missionId,
+      mission: 'patrol', objective: 'completed', ...overrides,
+    }),
+  ]))
+
+  const first = make('mission-a')
+  expect(make('mission-a')).toEqual(first)
+  const headlines = new Set(Array.from({ length: 12 }, (_, index) => make(`mission-${index}`).headline))
+  expect(headlines.size).toBeGreaterThan(1)
+  for (const headline of headlines) {
+    expect(headline.length).toBeGreaterThan(0)
+    expect(headline).not.toMatch(/promot|recover|rebuild|casualt/i)
+  }
+
+  const setback = make('mission-setback', {
+    fate: 'captured', condition: 'lost', victories: 0, objective: 'failed',
+  })
+  expect([
+    'Losses and captures',
+    'Pilots lost and aircraft down',
+    'Setback for the Squadron',
+  ]).toContain(setback.headline)
+  expect(setback.operations![0]!.account).not.toMatch(/promotion|recovery|rebuilt/i)
+
+  const quiet = buildSquadronNews(input([]))
+  expect(quiet.headline).toBe('No sorties recorded')
+})
+
+test('DS25 long names and literal markup-like text remain intact in the model', () => {
+  const longName = `Maximilian-Constantine von-Habsburg-Lothringen-${'W'.repeat(80)}`
+  const hostile = `<script>alert("x")</script> & "quoted"`
+  const issue = buildSquadronNews(input([
+    row('long-1', {
+      pilotId: 'p1', aircraftId: `B${'3889'.repeat(20)}`, fate: 'killed', condition: 'lost',
+      victories: 1, missionId: 'mission-long', mission: 'intercept', objective: 'failed',
+      replacementPilotId: 'p2',
+    }),
+  ], {
+    squadronName: hostile,
+    pilots: [
+      { id: 'p1', name: longName },
+      { id: 'p2', name: hostile },
+    ],
+    sectorTurns: [turn({
+      missionId: 'mission-long', mission: 'intercept', objective: 'failed',
+      failureReason: hostile, startControl: 50, endControl: 46,
+      controlChangeRequested: -4, enemySupply: 'delivered', startStage: 0, endStage: 1,
+    })],
+  }))
+
+  expect(issue.squadronName).toBe(hostile)
+  expect(issue.operations![0]!.crew[0]!.pilotName).toBe(longName)
+  expect(issue.operations![0]!.replacements[0]!.pilotName).toBe(hostile)
+  expect(issue.operations![0]!.account).toContain(longName)
+  expect(issue.operations![0]!.account).toContain(hostile)
+  expect(issue.operations![0]!.crew[0]!.aircraftId).toBe('B' + '3889'.repeat(20))
+  expect(issue.operations![0]!.strategic?.failureReason).toBe(hostile)
 })
