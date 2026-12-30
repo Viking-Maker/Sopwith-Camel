@@ -87,7 +87,7 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
     ctx.fillStyle = '#5e703f'
     ctx.fillRect(0, 0, w, h)
 
-    // 1. Irregular vintage WWI French patchwork farmland plots (slightly angled from cardinal axes)
+    // 1. Irregular vintage WWI French patchwork farmland plots (consistent ~220 m world plot size)
     const rng = createSeededRandom(spec.seed + 17)
     const fieldColors = [
       '#617341', // sunlit meadow olive
@@ -104,9 +104,11 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
     ctx.save()
     ctx.translate(w * 0.5, h * 0.5)
     ctx.rotate(0.14) // Slight natural diagonal grain to farm plots
-    const cell = w / 20
-    for (let gx = -14; gx <= 14; gx++) {
-      for (let gy = -14; gy <= 14; gy++) {
+    const plotsAcross = Math.min(48, Math.max(20, Math.round(spec.sizeMeters / 200)))
+    const cell = w / plotsAcross
+    const gridRadius = Math.ceil(plotsAcross * 0.72)
+    for (let gx = -gridRadius; gx <= gridRadius; gx++) {
+      for (let gy = -gridRadius; gy <= gridRadius; gy++) {
         const fx = gx * cell + (rng() - 0.5) * cell * 0.16
         const fy = gy * cell + (rng() - 0.5) * cell * 0.16
         const fw = cell * (0.94 + rng() * 0.18)
@@ -118,7 +120,7 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
         // Subtle plow-furrow / harvest stripes inside each agricultural plot
         const horizontal = rng() > 0.5
         ctx.fillStyle = rng() > 0.5 ? 'rgba(255, 245, 206, 0.07)' : 'rgba(34, 28, 16, 0.08)'
-        const stripes = 6
+        const stripes = plotsAcross > 32 ? 4 : 6
         for (let s = 0; s < stripes; s++) {
           if (horizontal) {
             ctx.fillRect(fx + 1, fy + (s / stripes) * fh, fw - 2, fh / (stripes * 2.4))
@@ -129,18 +131,19 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
 
         // Dark green hedgerow border along plot margins
         ctx.strokeStyle = 'rgba(42, 54, 26, 0.55)'
-        ctx.lineWidth = Math.max(1, w / 512)
+        ctx.lineWidth = Math.max(0.8, w / 640)
         ctx.strokeRect(fx, fy, fw, fh)
       }
     }
     ctx.restore()
 
-    // 2. Forest floor patches around wooded landmarks
-    for (const lm of spec.landmarks) {
+    // 2. Forest floor patches, village clearings, supply depots, and secondary forward strips
+    const allLandmarks = spec.extendedLandmarks.length > 0 ? [...spec.landmarks, ...spec.extendedLandmarks] : spec.landmarks
+    for (const lm of allLandmarks) {
+      const cx = toPxX(lm.position[0])
+      const cy = toPxY(lm.position[2])
       if (lm.kind === 'forest') {
-        const cx = toPxX(lm.position[0])
-        const cy = toPxY(lm.position[2])
-        const r = 240 * scalePx
+        const r = Math.max(6, 240 * scalePx)
         const grad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r)
         grad.addColorStop(0, 'rgba(40, 52, 27, 0.85)')
         grad.addColorStop(0.7, 'rgba(48, 60, 32, 0.55)')
@@ -150,10 +153,7 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
         ctx.arc(cx, cy, r, 0, Math.PI * 2)
         ctx.fill()
       } else if (lm.kind === 'village') {
-        // Warm cobbled/packed-earth village clearing
-        const cx = toPxX(lm.position[0])
-        const cy = toPxY(lm.position[2])
-        const r = 125 * scalePx
+        const r = Math.max(5, 125 * scalePx)
         const grad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r)
         grad.addColorStop(0, 'rgba(148, 132, 98, 0.82)')
         grad.addColorStop(0.65, 'rgba(118, 108, 76, 0.45)')
@@ -162,23 +162,120 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
         ctx.beginPath()
         ctx.arc(cx, cy, r, 0, Math.PI * 2)
         ctx.fill()
+      } else if (lm.kind === 'depot') {
+        const r = Math.max(5, 105 * scalePx)
+        const grad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r)
+        grad.addColorStop(0, 'rgba(126, 110, 82, 0.88)')
+        grad.addColorStop(0.7, 'rgba(104, 92, 68, 0.5)')
+        grad.addColorStop(1, 'rgba(104, 92, 68, 0)')
+        ctx.fillStyle = grad
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (lm.kind === 'artillery') {
+        const r = Math.max(4, 90 * scalePx)
+        const grad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r)
+        grad.addColorStop(0, 'rgba(102, 86, 62, 0.82)')
+        grad.addColorStop(1, 'rgba(102, 86, 62, 0)')
+        ctx.fillStyle = grad
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (lm.kind === 'airfield' && lm.id !== 'airfield') {
+        // Secondary forward airfield strip (e.g., Bapaume Forward Strip)
+        const rw = Math.max(6, 72 * scalePx)
+        const rl = Math.max(18, 380 * scalePx)
+        ctx.fillStyle = '#737d4a'
+        ctx.fillRect(cx - rw * 0.65, cy - rl * 0.55, rw * 1.3, rl * 1.1)
+        ctx.fillStyle = '#8b8358'
+        ctx.fillRect(cx - rw * 0.45, cy - rl * 0.48, rw * 0.9, rl * 0.96)
       }
     }
 
-    // 3. Meandering Somme-inspired riverbanks and dark riverbed beneath water ribbon
+    // 3. No-Man's-Land mud belt, shell craters, and zig-zag trench lines
+    if (spec.trenches.length > 0) {
+      // Muted churned-earth No-Man's-Land corridor between opposing front lines
+      ctx.save()
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      for (const trench of spec.trenches) {
+        if (trench.points.length < 2) continue
+        ctx.beginPath()
+        trench.points.forEach(([tx, tz], i) => {
+          const px = toPxX(tx)
+          const py = toPxY(tz)
+          if (i === 0) ctx.moveTo(px, py)
+          else ctx.lineTo(px, py)
+        })
+        // Mud-churned shell-pocked verge around trench belt
+        ctx.strokeStyle = 'rgba(94, 78, 56, 0.58)'
+        ctx.lineWidth = Math.max(5, 76 * scalePx)
+        ctx.stroke()
+
+        // Chalk-earth parapet rim
+        ctx.strokeStyle = 'rgba(164, 148, 114, 0.72)'
+        ctx.lineWidth = Math.max(2.2, 16 * scalePx)
+        ctx.stroke()
+
+        // Dark zig-zag excavated trench trace
+        ctx.beginPath()
+        for (let i = 0; i < trench.points.length - 1; i++) {
+          const [ax, az] = trench.points[i]!
+          const [bx, bz] = trench.points[i + 1]!
+          const segLen = Math.hypot(bx - ax, bz - az)
+          const steps = Math.max(4, Math.floor(segLen / 45))
+          const nx = -(bz - az) / (segLen || 1)
+          const nz = (bx - ax) / (segLen || 1)
+          for (let s = 0; s <= steps; s++) {
+            const f = s / steps
+            const zig = (s % 2 === 0 ? 1 : -1) * 9
+            const wx = ax + (bx - ax) * f + nx * zig
+            const wz = az + (bz - az) * f + nz * zig
+            if (i === 0 && s === 0) ctx.moveTo(toPxX(wx), toPxY(wz))
+            else ctx.lineTo(toPxX(wx), toPxY(wz))
+          }
+        }
+        ctx.strokeStyle = '#3b3022'
+        ctx.lineWidth = Math.max(1.2, 5.5 * scalePx)
+        ctx.stroke()
+      }
+
+      // Deterministic shell craters scattered along No-Man's-Land
+      const craterRng = createSeededRandom(spec.seed + 701)
+      const craterCount = Math.min(420, Math.round((spec.sizeMeters / 4000) * 140))
+      for (let c = 0; c < craterCount; c++) {
+        const cxWorld = (craterRng() - 0.5) * Math.min(spec.sizeMeters * 0.85, 6800)
+        if (Math.abs(cxWorld - sampleRiverCenterX(-1120)) < 120) continue
+        const czWorld = -1030 - craterRng() * 190
+        const px = toPxX(cxWorld)
+        const py = toPxY(czWorld)
+        const r = Math.max(1.2, (4 + craterRng() * 9) * scalePx)
+        ctx.fillStyle = 'rgba(72, 60, 44, 0.55)'
+        ctx.beginPath()
+        ctx.arc(px, py, r, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(156, 140, 108, 0.45)'
+        ctx.lineWidth = Math.max(0.6, r * 0.28)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    // 4. Meandering Somme-inspired riverbanks and dark riverbed beneath water ribbon
     ctx.save()
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
+    const riverStep = Math.max(40, spec.sizeMeters / 120)
     const drawRiverStroke = (widthMult: number, color: string) => {
       ctx.beginPath()
-      for (let wz = -half; wz <= half; wz += 40) {
+      for (let wz = -half; wz <= half; wz += riverStep) {
         const px = toPxX(sampleRiverCenterX(wz))
         const py = toPxY(wz)
         if (wz === -half) ctx.moveTo(px, py)
         else ctx.lineTo(px, py)
       }
       ctx.strokeStyle = color
-      ctx.lineWidth = Math.max(4, sampleRiverHalfWidth(0) * 2 * widthMult * scalePx)
+      ctx.lineWidth = Math.max(3, sampleRiverHalfWidth(0) * 2 * widthMult * scalePx)
       ctx.stroke()
     }
     drawRiverStroke(1.65, '#6a7448') // lush damp meadow floodbank
@@ -186,32 +283,42 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
     drawRiverStroke(0.92, '#2e444a') // deep silt riverbed under translucent water
     ctx.restore()
 
-    // 4. Country dirt roads linking airfield, villages, and the stone river bridge
-    const roadPaths: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
-      [[-128, 120], [-240, 260], [-540, 560], [-1200, 1050]],
-      [[-125, -135], [-100, -420], [380, -690], [575, -480], [840, -560], [960, 180], [1480, 720]],
-    ]
+    // 5. Country roads, supply routes, and Picardy supply railway from deterministic spec.routes
     ctx.save()
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    for (const path of roadPaths) {
+    for (const route of spec.routes) {
+      if (route.points.length < 2) continue
       ctx.beginPath()
-      path.forEach(([rx, rz], i) => {
+      route.points.forEach(([rx, rz], i) => {
         if (i === 0) ctx.moveTo(toPxX(rx), toPxY(rz))
         else ctx.lineTo(toPxX(rx), toPxY(rz))
       })
-      // Dark grassy road verge
-      ctx.strokeStyle = 'rgba(68, 62, 42, 0.72)'
-      ctx.lineWidth = Math.max(3, 18 * scalePx)
-      ctx.stroke()
-      // Light packed French chalk-dirt road surface
-      ctx.strokeStyle = '#b9a681'
-      ctx.lineWidth = Math.max(2, 11 * scalePx)
-      ctx.stroke()
+      if (route.kind === 'railway') {
+        // Crushed ballast bed
+        ctx.strokeStyle = 'rgba(84, 78, 70, 0.85)'
+        ctx.lineWidth = Math.max(2.6, 13 * scalePx)
+        ctx.stroke()
+        // Dark steel track centerline with cross-tie dash
+        ctx.strokeStyle = '#332f2b'
+        ctx.lineWidth = Math.max(1.2, 5.5 * scalePx)
+        ctx.setLineDash([Math.max(2, 5 * scalePx), Math.max(1.5, 4 * scalePx)])
+        ctx.stroke()
+        ctx.setLineDash([])
+      } else {
+        // Dark grassy road verge
+        ctx.strokeStyle = 'rgba(68, 62, 42, 0.72)'
+        ctx.lineWidth = Math.max(2.8, (route.kind === 'supply-road' ? 20 : 18) * scalePx)
+        ctx.stroke()
+        // Light packed French chalk-dirt road surface
+        ctx.strokeStyle = route.kind === 'supply-road' ? '#c2af89' : '#b9a681'
+        ctx.lineWidth = Math.max(1.8, (route.kind === 'supply-road' ? 12.5 : 11) * scalePx)
+        ctx.stroke()
+      }
     }
     ctx.restore()
 
-    // 5. Vert Galant RFC Airfield graded turf, service apron, wheel tracks, and chalk markings
+    // 6. Vert Galant RFC Airfield graded turf, service apron, wheel tracks, and chalk markings
     const af = spec.airfield
     const platMinX = toPxX(Math.min(af.runwayBounds.minX, af.serviceZoneBounds.minX) - 24)
     const platMaxX = toPxX(Math.max(af.runwayBounds.maxX, af.serviceZoneBounds.maxX) + 32)
@@ -268,12 +375,10 @@ function buildTerrainMacroTexture(size: number, spec: CountrysideWorldSpec): Cre
       ctx.stroke()
     }
 
-    // Chalk airfield circle & landing T are rendered as crisp 3D ground markings in airfield.ts
-
     // Subtle painterly brushwork grain across whole terrain
     for (let i = 0; i < 1800; i++) {
-      const px = ((i * 211 + 17) % 1009) / 1009 * w
-      const py = ((i * 317 + 53) % 1013) / 1013 * h
+      const px = (((i * 211 + 17) % 1009) / 1009) * w
+      const py = (((i * 317 + 53) % 1013) / 1013) * h
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 248, 224, 0.04)' : 'rgba(22, 26, 16, 0.05)'
       ctx.fillRect(px, py, 2.5, 2)
     }
@@ -454,7 +559,16 @@ export function createWorldTextureSet(
   quality: WorldQualityPreset,
   spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
 ): WorldTextureSet {
-  const terrainRes = quality === 'high' ? 1024 : 512
+  const expanded = spec.sizeMeters > 4000
+  const terrainRes = expanded
+    ? quality === 'high'
+      ? 2048
+      : quality === 'medium'
+        ? 1024
+        : 512
+    : quality === 'high'
+      ? 1024
+      : 512
   const detailRes = quality === 'low' ? 128 : 256
 
   const terrain = buildTerrainMacroTexture(terrainRes, spec)

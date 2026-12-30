@@ -1476,6 +1476,16 @@ export function createFokkerDrI(options: AircraftBuildOptions = {}): AircraftIns
       tailSkid: makeAnchor('contact_tail_skid', 0, -0.60, 3.18, tailSkid),
     },
     engineExhaust: makeAnchor('engine_exhaust', 0, -0.45, -1.62, fuselage),
+    // D04 anchors sit on the D03 cowl side / fuel tank side surfaces, clear of the sightline.
+    engineCowl: {
+      left: makeAnchor('engine_cowl_left', -0.45, -0.04, -1.55, fuselage),
+      right: makeAnchor('engine_cowl_right', 0.45, -0.04, -1.55, fuselage),
+    },
+    fuelTank: {
+      left: makeAnchor('fuel_tank_left', -0.405, 0.08, -0.35, fuselage),
+      right: makeAnchor('fuel_tank_right', 0.405, 0.08, -0.35, fuselage),
+      vent: makeAnchor('fuel_tank_vent', 0, 0.43, 0.80, fuselage),
+    },
   }
 
   const components: AircraftComponents = {

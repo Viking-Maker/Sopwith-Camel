@@ -1,0 +1,563 @@
+/* In-flight campaign tactical map — aged RFC / Ordnance Survey paper overlay. */
+
+dialog.is-tactical-map {
+  padding: 0;
+  width: min(96vw, 56rem);
+  max-width: 96vw;
+  max-height: 94vh;
+  max-height: 94dvh;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  color: #261e15;
+  overflow: visible;
+  box-shadow: none;
+}
+
+dialog.is-tactical-map[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.is-tactical-map::backdrop {
+  background: rgba(10, 16, 14, 0.72);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+#tacticalMapView[hidden],
+#pauseMenuView[hidden] {
+  display: none;
+}
+
+.tactical-map-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: clamp(0.6rem, 1.8vw, 1rem);
+  color: #261e15;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.38) 0%, transparent 48%, rgba(120, 94, 58, 0.1) 50%, transparent 52%, rgba(92, 68, 38, 0.14) 100%),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.024) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top left, #f5ebd2 0%, #ead8b1 58%, #dcc291 100%);
+  border: 2px solid #594732;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.62),
+    inset 0 0 0 4px #f0e2c0,
+    inset 0 0 0 5.5px rgba(89, 71, 50, 0.52);
+  font-family: Georgia, 'Times New Roman', serif;
+  overscroll-behavior: contain;
+}
+
+.tactical-map-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1.5px solid #4a3a27;
+  padding-bottom: 0.45rem;
+}
+
+.tactical-map-heading {
+  min-width: 0;
+}
+
+.tactical-map-kicker {
+  display: block;
+  font: 700 0.66rem/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #6b5336;
+}
+
+.tactical-map-title {
+  margin: 0.1rem 0 0;
+  font: 700 clamp(1.05rem, 2.2vw, 1.45rem)/1.12 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.tactical-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+
+.tactical-map-scale,
+.tactical-map-close {
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.95rem;
+  border: 2px solid #3c2f20;
+  border-radius: 3px;
+  font: 700 0.85rem/1.1 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tactical-map-scale {
+  background: #ead8b1;
+  color: #211911;
+}
+
+.tactical-map-scale:hover {
+  background: #f5ebd2;
+}
+
+.tactical-map-close {
+  background: #22352d;
+  color: #f6ecd4;
+}
+
+.tactical-map-close:hover {
+  background: #2d463c;
+}
+
+.tactical-map-scale:focus-visible,
+.tactical-map-close:focus-visible {
+  outline: 3px solid #9e2a22;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #f5ebd2;
+}
+
+.tactical-map-body {
+  min-width: 0;
+}
+
+/* Override shared figure framing so map + sidebar sit cleanly in both orientations */
+.tactical-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14.5rem, 17.75rem);
+  grid-template-areas:
+    'svg header'
+    'svg caption';
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  border: 1.5px solid #4a3a27;
+  background: #ead9b5;
+}
+
+.tactical-map .briefing-map__header {
+  grid-area: header;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.16rem;
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid rgba(74, 58, 39, 0.42);
+}
+
+.tactical-map .briefing-map__svg {
+  grid-area: svg;
+  border-right: 1px solid rgba(74, 58, 39, 0.45);
+  background: #f0e3c3;
+  max-height: 76vh;
+  max-height: 76dvh;
+  margin: 0 auto;
+}
+
+.tactical-map .briefing-map__caption {
+  grid-area: caption;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem 0.65rem 0.65rem;
+  border-top: 0;
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+/* Compact read-only telemetry ledger */
+.tactical-map__readout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.34rem;
+  margin: 0;
+  padding: 0;
+  font: 700 0.72rem/1.3 'Courier New', Courier, ui-monospace, monospace;
+  color: #2c2015;
+}
+
+.tactical-map__readout-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-bottom: 0.24rem;
+  border-bottom: 1px dashed rgba(74, 58, 39, 0.3);
+}
+
+.tactical-map__readout-row dt {
+  color: #5c4831;
+  text-transform: uppercase;
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  flex: 0 0 auto;
+}
+
+.tactical-map__readout-row dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+  color: #1f170f;
+  white-space: pre-line;
+}
+
+.tactical-map__readout-row--return {
+  background: rgba(79, 130, 73, 0.14);
+  border: 1px solid rgba(38, 72, 35, 0.45);
+  border-radius: 2px;
+  padding: 0.28rem 0.38rem;
+}
+
+.tactical-map__readout-row--return dt {
+  color: #264823;
+}
+
+.tactical-map__readout-row--alert dd {
+  color: #8c211a;
+}
+
+.tactical-map .briefing-map__legend {
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.72rem;
+}
+
+.tactical-map .briefing-map__schematic-note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.32;
+}
+
+.tactical-map__footer-hint {
+  margin: 0;
+  font: 700 0.68rem/1.25 'Courier New', Courier, ui-monospace, monospace;
+  color: #5a462f;
+  letter-spacing: 0.04em;
+  text-align: right;
+}
+
+/* Legend swatches for live contacts & return guidance */
+.briefing-map__swatch--player {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: #1d3c5c;
+  border: 2px solid #f7eed6;
+  box-shadow: 0 0 0 1.2px #1d3c5c;
+}
+
+.briefing-map__swatch--wingman {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  background: #3d6f3b;
+  border: 2px solid #f7eed6;
+  box-shadow: 0 0 0 1.2px #264823;
+}
+
+.briefing-map__swatch--hostile {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.8);
+  background: #a62b22;
+  border: 1.5px solid #f7eed6;
+  box-shadow: 0 0 0 1px #5c1611;
+}
+
+.briefing-map__swatch--rtb {
+  background: repeating-linear-gradient(90deg, #265c29 0 5px, transparent 5px 8px);
+  height: 0.24em;
+}
+
+/* SVG live overlay styles */
+.tactical-map__objective-muted {
+  opacity: 0.45;
+}
+
+.tactical-map__home-ring {
+  fill: rgba(79, 130, 73, 0.14);
+  stroke: #265c29;
+  stroke-width: 2.6;
+  stroke-dasharray: 7 4;
+}
+
+.tactical-map__home-badge {
+  fill: #1c4a1f;
+  font: 700 12px/1 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  paint-order: stroke;
+  stroke: rgba(244, 234, 208, 0.95);
+  stroke-width: 3.6px;
+  stroke-linejoin: round;
+}
+
+.tactical-map__return-line {
+  stroke: #265c29;
+  stroke-width: 2.4;
+  stroke-dasharray: 8 5;
+  stroke-linecap: round;
+}
+
+.tactical-map__return-arrow {
+  fill: #265c29;
+  stroke: #f5ebd2;
+  stroke-width: 0.8;
+}
+
+.tactical-map__marker-ring {
+  fill: rgba(244, 234, 208, 0.85);
+  stroke-width: 1.8;
+}
+
+.tactical-map__marker-ring--player {
+  stroke: #1d3c5c;
+}
+
+.tactical-map__marker-ring--wingman {
+  stroke: #2b5a27;
+}
+
+.tactical-map__marker-ring--hostile {
+  stroke: #9e2a22;
+}
+
+.tactical-map__marker-ring--intercept {
+  fill: none;
+  stroke: #9e2a22;
+  stroke-width: 2.2;
+  stroke-dasharray: 4 3;
+}
+
+.tactical-map__marker-ring--selected {
+  fill: none;
+  stroke: #261e15;
+  stroke-width: 1.4;
+  stroke-dasharray: 2 2;
+}
+
+.tactical-map__aircraft--player {
+  fill: #1d3c5c;
+  stroke: #f8f1dd;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.tactical-map__aircraft--wingman {
+  fill: #3d6f3b;
+  stroke: #f8f1dd;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+.tactical-map__aircraft--hostile {
+  fill: #a62b22;
+  stroke: #f8f1dd;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+.tactical-map__heading-tick {
+  stroke: #1d3c5c;
+  stroke-width: 1.8;
+  stroke-dasharray: 3 2;
+}
+
+.tactical-map__clamp-badge {
+  fill: #261e15;
+  font: 700 10px/1 'Courier New', Courier, ui-monospace, monospace;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #f5ebd2;
+  stroke-width: 2.5px;
+}
+
+.tactical-map__unit-label {
+  font: 700 11.5px/1 'Courier New', Courier, ui-monospace, monospace;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(244, 234, 208, 0.96);
+  stroke-width: 3.4px;
+  stroke-linejoin: round;
+}
+
+.tactical-map__unit-label--player {
+  fill: #142a41;
+}
+
+.tactical-map__unit-label--wingman {
+  fill: #1e421d;
+}
+
+.tactical-map__unit-label--hostile {
+  fill: #841f18;
+}
+
+/* Portrait phone & narrow panes: stack map above compact info panel */
+@media (max-width: 680px) {
+  dialog.is-tactical-map {
+    width: min(96vw, 34rem);
+  }
+
+  .tactical-map-sheet {
+    gap: 0.45rem;
+    padding: 0.55rem;
+  }
+
+  .tactical-map-bar {
+    align-items: center;
+    padding-bottom: 0.38rem;
+  }
+
+  .tactical-map-title {
+    font-size: 1rem;
+  }
+
+  .tactical-map {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'header'
+      'svg'
+      'caption';
+    grid-template-rows: auto auto auto;
+  }
+
+  .tactical-map .briefing-map__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.32rem 0.5rem;
+  }
+
+  .tactical-map .briefing-map__svg {
+    border-right: 0;
+    border-bottom: 1px solid rgba(74, 58, 39, 0.45);
+    max-height: none;
+  }
+
+  .tactical-map .briefing-map__caption {
+    padding: 0.45rem 0.55rem;
+    gap: 0.4rem;
+  }
+
+  .tactical-map .briefing-map__legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.24rem 0.72rem;
+  }
+
+  .tactical-map__footer-hint {
+    text-align: center;
+    font-size: 0.64rem;
+  }
+}
+
+/* Short landscape phones (e.g. 844x390): keep everything readable side by side with minimal scroll */
+@media (max-height: 500px) and (min-width: 560px) {
+  dialog.is-tactical-map {
+    width: min(96vw, 52rem);
+    max-height: 95vh;
+    max-height: 95dvh;
+  }
+
+  .tactical-map-sheet {
+    gap: 0.3rem;
+    padding: 0.4rem 0.55rem;
+    max-height: 95vh;
+    max-height: 95dvh;
+  }
+
+  .tactical-map-bar {
+    align-items: center;
+    padding-bottom: 0.28rem;
+  }
+
+  .tactical-map-kicker {
+    display: none;
+  }
+
+  .tactical-map-title {
+    font-size: 0.98rem;
+  }
+
+  .tactical-map-close {
+    min-height: 36px;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.76rem;
+  }
+
+  .tactical-map {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tactical-map .briefing-map__svg {
+    width: auto;
+    height: min(78vh, 78dvh, 316px);
+    max-height: 316px;
+  }
+
+  .tactical-map .briefing-map__header {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.66rem;
+  }
+
+  .tactical-map .briefing-map__caption {
+    padding: 0.32rem 0.5rem;
+    gap: 0.3rem;
+  }
+
+  .tactical-map__readout {
+    gap: 0.2rem;
+    font-size: 0.66rem;
+  }
+
+  .tactical-map__readout-row {
+    padding-bottom: 0.16rem;
+  }
+
+  .tactical-map .briefing-map__legend {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.18rem 0.65rem;
+    font-size: 0.64rem;
+  }
+
+  .tactical-map .briefing-map__schematic-note {
+    font-size: 0.66rem;
+  }
+
+  .tactical-map__footer-hint {
+    font-size: 0.62rem;
+  }
+}
+
+/* Keep pause dialog button distinct and accessible */
+#tacticalMapBtn {
+  background: #ead9b5;
+  color: #261e15;
+  border: 1.5px solid #594732;
+  font-weight: 700;
+}
+
+#tacticalMapBtn:focus-visible {
+  outline: 3px solid #ffdf9d;
+  outline-offset: 2px;
+}

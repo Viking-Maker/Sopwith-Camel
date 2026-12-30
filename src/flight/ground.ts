@@ -3,6 +3,7 @@ import type { AircraftInstance } from '../aircraft'
 import { STEP_SECONDS, type FlightState } from '../physics/flight'
 import { isPointOnRunway, sampleSurfaceType, sampleTerrainHeight, sampleTerrainNormal,
   WESTERN_FRONT_AIRFIELD as field, WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
+import type { CountrysideWorldSpec } from '../world/types'
 
 export type Phase = 'Parked' | 'Taxiing' | 'Takeoff roll' | 'Airborne' | 'Landing rollout' | 'Crashed'
 export type Landing = 'Smooth' | 'Acceptable' | 'Hard' | 'Crash'
@@ -23,8 +24,12 @@ export function readGear(plane: AircraftInstance) {
 }
 export type Gear = ReturnType<typeof readGear>
 
-export function surface(x: number, z: number) {
-  return Math.max(sampleTerrainHeight(x, z), WESTERN_FRONT_WORLD_SPEC.riverWaterLevel)
+export function surface(x: number, z: number, spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC) {
+  return Math.max(sampleTerrainHeight(x, z, spec), spec.riverWaterLevel)
+}
+
+export function createSurfaceSampler(spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC) {
+  return (x: number, z: number) => surface(x, z, spec)
 }
 
 export function attitude(state: FlightState) {
@@ -32,17 +37,24 @@ export function attitude(state: FlightState) {
 }
 
 // Minimum origin height that clears all three contacts in the current attitude.
-export function contact(state: FlightState, gear: Gear) {
+export function contact(state: FlightState, gear: Gear, spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC) {
   const heights = gear.points.map(point => {
     const p = point.clone().applyQuaternion(state.orientation)
-    return surface(state.position.x + p.x, state.position.z + p.z) - p.y
+    return surface(state.position.x + p.x, state.position.z + p.z, spec) - p.y
   })
   const wheels = Math.max(heights[0]!, heights[1]!)
   return { height: Math.max(wheels, heights[2]!), wheels }
 }
 
-export function groundPose(position: Vector3, speed: number, yaw: number, gear: Gear, pull = 0) {
-  const normal = new Vector3(...sampleTerrainNormal(position.x, position.z))
+export function groundPose(
+  position: Vector3,
+  speed: number,
+  yaw: number,
+  gear: Gear,
+  pull = 0,
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+) {
+  const normal = new Vector3(...sampleTerrainNormal(position.x, position.z, spec))
   // Resolve grade along and across the heading so slope never feeds back into yaw.
   normal.applyAxisAngle(new Vector3(0, 1, 0), -yaw)
   const grade = Math.atan2(normal.z, normal.y)
@@ -50,11 +62,19 @@ export function groundPose(position: Vector3, speed: number, yaw: number, gear: 
   const pitch = gear.pitch * (1 - MathUtils.smoothstep(speed, 5, tuning.tailUp)) + pull
   const orientation = new Quaternion().setFromEuler(new Euler(pitch + grade, yaw, bank, 'YXZ'))
   const state = { position, orientation, speed, pitchRate: 0, rollRate: 0 }
-  position.y = Math.max(contact(state, gear).height, surface(position.x, position.z) + gear.height)
+  position.y = Math.max(contact(state, gear, spec).height, surface(position.x, position.z, spec) + gear.height)
   return state
 }
 
-export function roll(state: FlightState, gear: Gear, throttle: number, steer: number, brake: boolean, pitch: number) {
+export function roll(
+  state: FlightState,
+  gear: Gear,
+  throttle: number,
+  steer: number,
+  brake: boolean,
+  pitch: number,
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+) {
   const dt = STEP_SECONDS
   const acceleration = throttle * 7 - 1 - 0.003 * state.speed ** 2 - (brake ? 10 : 0)
   const speed = Math.max(0, state.speed + acceleration * dt)
@@ -63,18 +83,23 @@ export function roll(state: FlightState, gear: Gear, throttle: number, steer: nu
   const position = state.position.clone().addScaledVector(new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), speed * dt)
   const lift = speed >= tuning.rotate && pitch > 0.08 && !brake
   const pull = brake ? 0 : MathUtils.smoothstep(speed, tuning.tailUp, tuning.rotate) * MathUtils.clamp(pitch * 0.4, 0, 0.12)
-  return { state: groundPose(position, speed, yaw, gear, pull), lift }
+  return { state: groundPose(position, speed, yaw, gear, pull, spec), lift }
 }
 
-export function unsafe(position: Vector3) {
+export function unsafe(position: Vector3, spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC) {
   const { x, z } = position
-  return ['river', 'forest', 'village'].includes(sampleSurfaceType(x, z)) ||
-    sampleTerrainHeight(x, z) <= WESTERN_FRONT_WORLD_SPEC.riverWaterLevel ||
-    sampleTerrainNormal(x, z)[1] < 0.985
+  return ['river', 'forest', 'village'].includes(sampleSurfaceType(x, z, spec)) ||
+    sampleTerrainHeight(x, z, spec) <= spec.riverWaterLevel ||
+    sampleTerrainNormal(x, z, spec)[1] < 0.985
 }
 
-export function evaluate(state: FlightState, sink: number, wheels: boolean): Landing {
-  if (!wheels || unsafe(state.position)) return 'Crash'
+export function evaluate(
+  state: FlightState,
+  sink: number,
+  wheels: boolean,
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+): Landing {
+  if (!wheels || unsafe(state.position, spec)) return 'Crash'
   const { x, z } = attitude(state)
   const speed = state.speed * Math.cos(x)
   const fits = (limit: typeof tuning.hard) => sink <= limit.sink && speed <= limit.speed &&

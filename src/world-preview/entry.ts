@@ -2,8 +2,8 @@ import { createDevicePreferences } from '../settings/preferences'
 import { createControllerSession } from '../ui/controller-session'
 import { createPadNavigation } from '../diagnostics/gamepad-nav.ts'
 import {
-  WESTERN_FRONT_WORLD_SPEC,
   type WorldQualityPreset,
+  type WorldSectorPreset,
   type WorldTimeOfDay,
 } from '../world/index.ts'
 import {
@@ -13,6 +13,7 @@ import {
 import {
   createInitialWorldPreviewState,
   cycleWorldViewPreset,
+  SECTOR_PRESET_ORDER,
   TIME_OF_DAY_ORDER,
   WIND_PRESETS,
   WORLD_VIEW_PRESETS,
@@ -22,6 +23,7 @@ import {
 interface WorldPreviewDebugHandle {
   setPreset(id: WorldViewPresetId, immediate?: boolean): void
   setQuality(quality: WorldQualityPreset): void
+  setSectorPreset(sectorPreset: WorldSectorPreset): void
   setTimeOfDay(timeOfDay: WorldTimeOfDay): void
   setWindPreset(index: number): void
   setWireframe(enabled: boolean): void
@@ -47,6 +49,18 @@ function formatTimeOfDayLabel(mood: WorldTimeOfDay): string {
   return 'Sky: Morning'
 }
 
+function formatSectorLabel(sector: WorldSectorPreset): string {
+  if (sector === '4km') return 'Sector: 4 km'
+  if (sector === '20km') return 'Sector: 20 km (Exp)'
+  return 'Sector: 8 km'
+}
+
+function parseInitialSector(): WorldSectorPreset {
+  const raw = new URLSearchParams(window.location.search).get('sector')
+  if (raw === '4km' || raw === '8km' || raw === '20km') return raw
+  return '8km'
+}
+
 function renderFallback(root: HTMLElement, message: string): void {
   root.innerHTML = ''
   const wrap = document.createElement('div')
@@ -69,16 +83,17 @@ function mountWorldPreview(): void {
   viewport.className = 'world-viewport'
   root.appendChild(viewport)
 
+  const initialSector = parseInitialSector()
   let sceneCtrl: WorldPreviewSceneController
   try {
-    sceneCtrl = createWorldPreviewScene(viewport)
+    sceneCtrl = createWorldPreviewScene(viewport, initialSector)
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'WebGL context could not be created.'
     renderFallback(root, `Unable to start the 3D countryside preview: ${reason}`)
     return
   }
 
-  const state = createInitialWorldPreviewState()
+  const state = createInitialWorldPreviewState(initialSector)
   const preferences = createDevicePreferences()
 
   const hud = document.createElement('div')
@@ -89,15 +104,17 @@ function mountWorldPreview(): void {
   topbar.className = 'world-topbar'
   hud.appendChild(topbar)
 
+  const initialSpec = sceneCtrl.getSpec()
   const titleWrap = document.createElement('div')
   titleWrap.className = 'world-topbar-left'
   titleWrap.innerHTML = `
     <div class="world-title-card">
       <p class="world-kicker">Western Front Sector Preview</p>
-      <h1>${WESTERN_FRONT_WORLD_SPEC.airfield.name}</h1>
-      <p class="world-subtitle">${WESTERN_FRONT_WORLD_SPEC.name} · ${WESTERN_FRONT_WORLD_SPEC.sizeMeters / 1000} km × ${WESTERN_FRONT_WORLD_SPEC.sizeMeters / 1000} km · ${WESTERN_FRONT_WORLD_SPEC.airfield.runwayLength} m grass strip</p>
+      <h1>${initialSpec.airfield.name}</h1>
+      <p class="world-subtitle" data-field="world-subtitle">${initialSpec.name} · ${initialSpec.sizeMeters / 1000} km × ${initialSpec.sizeMeters / 1000} km · ${initialSpec.airfield.runwayLength} m grass strip</p>
     </div>
   `
+  const subtitleEl = titleWrap.querySelector<HTMLElement>('[data-field="world-subtitle"]')!
   topbar.appendChild(titleWrap)
 
   const topRight = document.createElement('div')
@@ -171,6 +188,16 @@ function mountWorldPreview(): void {
   qLowBtn.addEventListener('click', () => setQuality('low'))
   controlsRow.appendChild(qLowBtn)
 
+  const sectorBtn = document.createElement('button')
+  sectorBtn.type = 'button'
+  sectorBtn.className = 'world-btn world-btn-fixed'
+  sectorBtn.textContent = formatSectorLabel(state.sectorPreset)
+  sectorBtn.addEventListener('click', () => {
+    const nextIdx = (SECTOR_PRESET_ORDER.indexOf(state.sectorPreset) + 1) % SECTOR_PRESET_ORDER.length
+    setSectorPreset(SECTOR_PRESET_ORDER[nextIdx]!)
+  })
+  controlsRow.appendChild(sectorBtn)
+
   const skyBtn = document.createElement('button')
   skyBtn.type = 'button'
   skyBtn.className = 'world-btn world-btn-fixed'
@@ -236,6 +263,7 @@ function mountWorldPreview(): void {
     qHighBtn,
     qMedBtn,
     qLowBtn,
+    sectorBtn,
     skyBtn,
     windBtn,
     zonesBtn,
@@ -252,6 +280,9 @@ function mountWorldPreview(): void {
     qHighBtn.setAttribute('aria-pressed', String(state.quality === 'high'))
     qMedBtn.setAttribute('aria-pressed', String(state.quality === 'medium'))
     qLowBtn.setAttribute('aria-pressed', String(state.quality === 'low'))
+    sectorBtn.textContent = formatSectorLabel(state.sectorPreset)
+    const spec = sceneCtrl.getSpec()
+    subtitleEl.textContent = `${spec.name} · ${spec.sizeMeters / 1000} km × ${spec.sizeMeters / 1000} km · ${spec.airfield.runwayLength} m grass strip`
     skyBtn.textContent = formatTimeOfDayLabel(state.timeOfDay)
     const windPreset = WIND_PRESETS[state.windPresetIndex] ?? WIND_PRESETS[0]!
     windBtn.textContent = windPreset.label
@@ -278,6 +309,14 @@ function mountWorldPreview(): void {
 
   function setQuality(q: WorldQualityPreset): void {
     preferences.update({ graphicsQuality: q })
+  }
+
+  function setSectorPreset(nextSector: WorldSectorPreset): void {
+    if (state.sectorPreset === nextSector) return
+    state.sectorPreset = nextSector
+    sceneCtrl.setSectorPreset(nextSector)
+    syncUi()
+    refreshStats()
   }
 
   function applyQuality() {
@@ -485,6 +524,11 @@ function mountWorldPreview(): void {
     },
     setQuality: q => {
       setQuality(q)
+      sceneCtrl.renderFrame(1 / 60)
+      refreshStats()
+    },
+    setSectorPreset: sector => {
+      setSectorPreset(sector)
       sceneCtrl.renderFrame(1 / 60)
       refreshStats()
     },
