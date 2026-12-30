@@ -1,5 +1,9 @@
 # Project status
 
+## DS20 · In review
+
+From latest develop `8a998ba` including the #87 campaign HUD, DS20 connects a living campaign wingman's **Return to Base** order to the accepted DS19 controller through a single fixed-step simulation owner. The wingman takes over its actual pose, speed, rates, throttle, damage, fuel and ammunition, uses live runway occupancy with player final priority, goes around when blocked, taxes clear with ordinary ground controls to an east-side safe spot and reports `Landing`, `Holding`, `Going around`, `Taxiing`, `Parked` or `Unable to land` in the existing No. 2 readout. Off-field or damaged/fuel-starved outcomes follow real `Flight.tick` physics; no teleport, despawn, invented landing event or extra old-style save transaction occurs. See [WINGMAN_RETURN.md](WINGMAN_RETURN.md) for the replay, Chromium evidence, before/after cost and limits. Unit, campaign integration and dedicated Playwright checks passed; physical Xbox, Android and iPad checks remain pending. Astra19 #77 shared files were rechecked before submission.
+
 ## Campaign flight fixes · In review (#83, #84)
 
 Operational flights skip the practice range. The compass shows the current task, return status or filing prompt. Pause explains failed objectives. Mission rules and saves remain unchanged. Physical Xbox, Android and iPad checks are pending.

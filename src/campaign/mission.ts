@@ -49,6 +49,7 @@ export class CampaignMission extends FieldOperations {
     this.session = new CombatSession(surface, {
       continuous: true, solo: !wing, difficulty, seed: campaign.seed + campaign.revision,
       friendlyBase: { x: 0, z: 0 }, poses: { player: flight.state, enemyLead, wingman },
+      wingmanReturn: { gear: flight.gear },
     })
     this.session.bindFriendly('player', pilot.id, flight.damage!)
     this.wingFuel = wing?.plane.fuel ?? 1

@@ -1,10 +1,10 @@
 import { Quaternion, Vector3 } from 'three'
 import { createSopwithCamel } from '../aircraft'
 import { readGear, type Gear } from '../flight/ground'
-import { Flight, surface } from '../flight/simulation'
+import { Flight } from '../flight/simulation'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
-import { WESTERN_FRONT_AIRFIELD } from '../world/terrain'
 import type { LandingScenario } from './wingman-landing-manifest'
+import { VERT_GALANT_FIELD, isOnRunway } from './wingman-landing-field'
 import type {
   LandingDirection,
   LandingFieldGeometry,
@@ -13,20 +13,7 @@ import type {
   WingmanLandingPhase,
 } from './wingman-landing'
 
-export const VERT_GALANT_FIELD: LandingFieldGeometry = Object.freeze({
-  centerX: 0,
-  centerZ: 0,
-  elevation: WESTERN_FRONT_AIRFIELD.elevation,
-  runwayBounds: Object.freeze({ ...WESTERN_FRONT_AIRFIELD.runwayBounds }),
-  runwayWidth: WESTERN_FRONT_AIRFIELD.runwayWidth,
-  runwayLength: WESTERN_FRONT_AIRFIELD.runwayLength,
-  surface,
-})
-
-export function isOnRunway(field: LandingFieldGeometry, x: number, z: number) {
-  const b = field.runwayBounds
-  return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ
-}
+export { VERT_GALANT_FIELD, isOnRunway } from './wingman-landing-field'
 
 let cachedGear: Gear | undefined
 
