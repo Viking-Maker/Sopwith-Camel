@@ -10,7 +10,36 @@ Keep the playable 1918 Picardy campaign as the testbed. Finish the work on missi
 
 In parallel, research the [historical opening](CAMPAIGN.md#time-and-place) and [aircraft](AIRCRAFT.md). Propose a date, sector, unit, operating field, mission and minimum aircraft roster with sources for service, armament and roles. Validate one enjoyable sortie before commissioning a fleet. Keep German aircraft AI-only.
 
-**Opening candidate for review.** August 1914, Royal Flying Corps, No. 2 Squadron, B.E.2a near Mons. Find a moving column, identify its direction, evade danger and bring the report home. Reward useful intelligence and survival. Test whether this is exciting enough for the opening of an action game. Compare a second RFC type and verify opposing units before choosing the roster. The [RAF Museum account](https://www.rafmuseum.org.uk/blog/a-few-of-the-first-the-rfc-august-1914/) documents the period, role and equipment. This sortie is a proposed scenario.
+## Chapter 1 — The Dawn of Air Warfare
+
+Use short reconnaissance sorties to teach flight during August–December 1914. Players can start the campaign directly. Flight Academy remains available later for optional practice and advanced manoeuvres.
+
+**Historical candidate.** Research an August start near Mons with No. 2 Squadron, Royal Flying Corps, flying the B.E.2a. The [RAF Museum account](https://www.rafmuseum.org.uk/blog/a-few-of-the-first-the-rfc-august-1914/) documents the period, role and equipment. Compare a second RFC type and verify the field, opposing units and aircraft before locking the roster. The following sorties are game scenarios.
+
+| Suggested sequence | Assignment | Skill introduced | Target time including landing |
+| --- | --- | --- | --- |
+| First Orders | Take off, observe a nearby village, return and land | Takeoff, navigation and landing | 3–4 min |
+| Enemy Movements | Locate two enemy columns and report their direction | Turning and altitude control | 4–5 min |
+| Behind Enemy Lines | Observe enemy positions while avoiding ground fire | Evasion and survival | 4–6 min |
+| First Contact | Spot an enemy reconnaissance aircraft and bring the intelligence home | Situational awareness and disengagement | 4–6 min |
+
+Keep routes short. Fly near each reconnaissance point at a suitable altitude for a few seconds. The observer gathers intelligence automatically and confirms each observation. No camera controls or minigame are needed. Once all observations are complete, guide the pilot home. Deliver the report by landing at the assigned friendly field. First Contact requires no shootdown.
+
+Start with generous landing tolerances and optional prompts that fade as the player learns. Allow immediate introductory retries. Test that each recorded outcome affects the campaign only once. Increase danger gradually. Let the vulnerability of the reconnaissance aircraft make the first dedicated fighter with a mounted machine gun feel like a major upgrade on the path to the Sopwith Camel.
+
+## Historical pacing
+
+| Year | Chapter | Target playtime |
+| --- | --- | --- |
+| 1914 | The Dawn of Air Warfare | 15–25 minutes |
+| 1915 | The Fokker Scourge | 30–60 minutes |
+| 1916 | The Battle for the Skies | 2–3 hours |
+| 1917 | Bloody April | 4–6 hours |
+| 1918 | The Final Offensive | 5–8 hours |
+
+Treat these durations and the four introductory sorties as playtest targets. Allied control at 90% or above completes the chapter regardless of elapsed time or mission count. Tune larger early success rewards so a successful opening moves quickly. Test recovery after setbacks without forcing repeat flights solely to fill time.
+
+Advance several weeks between early sorties where appropriate, then shorten the calendar gaps as fighter combat develops. Use the squadron newspaper to explain the passage of time and introduce historically available aircraft, weapons and tactics. For example, a fictional October 1914 dispatch could warn RFC crews that opposing airmen may carry firearms. Keep reports distinct from verified historical events. Check that calendar jumps preserve losses, avoid duplicate events and respect the war outcome rules below.
 
 ## Later development
 
