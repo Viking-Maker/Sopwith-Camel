@@ -3,13 +3,15 @@ import { orders, type Mission } from '../campaign/orders'
 import { loadCampaigns, saveMission } from '../campaign/storage'
 import { approach, parking } from './airfield-drill'
 import { createWorkshop, loadDrill } from './airfield-hud'
-import { CombatSession, roles, type CombatTick } from '../simulation/combat-session'
+import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
+import { createSnapshotFromMission } from './tactical-map-model'
+import { renderTacticalMap } from './tactical-map'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
-import { attitude, groundPose, guidance, surface, tuning as groundTuning } from './ground'
+import { attitude, groundPose, surface } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
@@ -38,6 +40,7 @@ import {
   type DogfightReport,
 } from './dogfight'
 import type { Difficulty } from '../ai'
+import type { AircraftDamage } from './damage'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { Quaternion, Vector3 } from 'three'
 
@@ -196,6 +199,43 @@ async function start() {
   const signals = element('signals')
   const signalItems = () => Array.from(signals.querySelectorAll<HTMLButtonElement>('button:enabled'))
     .filter(button => !button.closest('[hidden]'))
+  const pauseMenuView = element('pauseMenuView')
+  const tacticalMapBtn = element('tacticalMapBtn')
+  const tacticalMapView = element('tacticalMapView')
+  const tacticalMapBody = element('tacticalMapBody')
+  const closeTacticalMapBtn = element('closeTacticalMap')
+  let tacticalMapOpen = false
+
+  function openTacticalMap() {
+    if (!mission || !team || filing || game.mode !== 'paused' || tacticalMapOpen) return
+    const snapshot = createSnapshotFromMission(mission, team, game)
+    tacticalMapBody.replaceChildren(renderTacticalMap(snapshot))
+    tacticalMapView.scrollTop = 0
+    tacticalMapOpen = true
+    pauseMenuView.hidden = true
+    tacticalMapView.hidden = false
+    dialog.classList.add('is-tactical-map')
+    closeTacticalMapBtn.focus({ preventScroll: true })
+    nav.reset()
+    padSession.transition()
+  }
+
+  function closeTacticalMap(restoreFocus = true) {
+    if (!tacticalMapOpen) return
+    tacticalMapOpen = false
+    dialog.classList.remove('is-tactical-map')
+    tacticalMapView.hidden = true
+    pauseMenuView.hidden = false
+    tacticalMapBody.replaceChildren()
+    nav.reset()
+    padSession.transition()
+    if (restoreFocus && dialog.open) {
+      (!tacticalMapBtn.hidden ? tacticalMapBtn : element('resume')).focus({ preventScroll: true })
+    }
+  }
+
+  tacticalMapBtn.onclick = () => openTacticalMap()
+  closeTacticalMapBtn.onclick = () => closeTacticalMap()
   function selectPatrol(enabled: boolean) {
     patrol = enabled
     element('duel').setAttribute('aria-pressed', String(!enabled))
@@ -213,10 +253,7 @@ async function start() {
   // Retain the quieter flight soundtrack at the default mix.
   const musicLevel = 0.4
   const gunAudio = createGunAudio(display.effectsVolume)
-  const retryMusic = 'Tap or press a key to retry music.'
-  const onMusicFail = () => {
-    element('message').textContent = retryMusic
-  }
+  const onMusicFail = () => {}
   const music = new Music(new URL('../../Wings Over France.mp3', import.meta.url).href, onMusicFail)
   const briefingMusic = isDogfightMode
     ? new Music(new URL('../../Morning Briefing.mp3', import.meta.url).href, onMusicFail)
@@ -270,7 +307,6 @@ async function start() {
 
   function activateAudio() {
     audioActivated = true
-    if (element('message').textContent === retryMusic) element('message').textContent = ''
     if (game.mode === 'flying') gunAudio.unlock()
     syncDogfightMusic()
   }
@@ -602,6 +638,7 @@ async function start() {
     last = performance.now()
 
     if (paused) {
+      tacticalMapBtn.hidden = !mission || !team || filing
       if (mission && !filing) {
         element('restart').textContent = mission.pauseAction
         element('restart').hidden = !mission.pauseAction
@@ -613,8 +650,10 @@ async function start() {
         dogfight?.cancelAbandon()
       }
       if (!dialog.open) dialog.showModal()
-      element('resume').focus()
+      if (!tacticalMapOpen) element('resume').focus()
     } else {
+      tacticalMapBtn.hidden = true
+      closeTacticalMap(false)
       dialog.close()
     }
 
@@ -715,11 +754,13 @@ async function start() {
 
   async function fileMission(sortie: CampaignMission) {
     if (saving) return
+    closeTacticalMap(false)
     filing = saving = true
     game.mode = 'paused'
     reason = 'Filing mission report…'
     element('resume').hidden = true
     element('restart').hidden = true
+    tacticalMapBtn.hidden = true
     sync()
     try {
       const result = sortie.result()
@@ -737,7 +778,7 @@ async function start() {
   }
 
   function fly(restart = false) {
-    if (filing || (mission && restart)) return
+    if (tacticalMapOpen || filing || (mission && restart)) return
     audioActivated = true
     gunAudio.unlock()
     if (isDogfightMode && dogfight) {
@@ -763,6 +804,10 @@ async function start() {
 
   function pause(why = '') {
     if (!signals.hidden) return
+    if (tacticalMapOpen) {
+      reason = why
+      return
+    }
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
     if (game.mode === 'crashed' && !isDogfightMode) return
     if (game.mode === 'crashed' && isDogfightMode) return
@@ -813,7 +858,11 @@ async function start() {
   }
   element('restartPractice').onclick = () => fly(true)
   element('pause').onclick = () => pause()
-  dialog.oncancel = event => { event.preventDefault(); fly() }
+  dialog.oncancel = event => {
+    event.preventDefault()
+    if (tacticalMapOpen) closeTacticalMap()
+    else fly()
+  }
 
   // Quick Dogfight preflight, report, and abandon handlers
   for (const chip of diffChips) {
@@ -891,7 +940,6 @@ async function start() {
   input('volume').oninput = () => preferences.update({ effectsVolume: input('volume').valueAsNumber })
   input('musicVolume').oninput = () => preferences.update({ musicVolume: input('musicVolume').valueAsNumber })
   function chooseMusic(enabled: boolean) {
-    element('message').textContent = ''
     audioActivated = true
     preferences.update({ musicEnabled: enabled, musicRequested: enabled })
   }
@@ -991,6 +1039,28 @@ async function start() {
       if (event.code === 'Escape' && !event.repeat && dogfight.phase === 'report') {
         event.preventDefault()
         location.href = '/'
+        return
+      }
+      return
+    }
+    if (tacticalMapOpen) {
+      if (event.repeat && (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape' || event.code === 'KeyP')) {
+        event.preventDefault()
+        return
+      }
+      if (event.code === 'Escape' || event.code === 'KeyP') {
+        event.preventDefault()
+        closeTacticalMap()
+        return
+      }
+      if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
+        event.preventDefault()
+        tacticalMapView.scrollBy({ top: event.code === 'ArrowDown' ? 72 : -72 })
+        return
+      }
+      if (event.code === 'Enter' || event.code === 'Space') {
+        event.preventDefault()
+        closeTacticalMap()
         return
       }
       return
@@ -1186,9 +1256,6 @@ async function start() {
     const g = team ? { heat: team.observer.heat, overheated: team.observer.overheated,
       practiceEnabled: false, practiceComplete: false, targetsDestroyed: 0, targetsTotal: 0 } : gunnery.getHudSnapshot()
     element('speedLabel').textContent = game.grounded ? 'Ground' : 'Airspeed'
-    const aid = (game.assist || drill) && !game.grounded ? guidance(game.state, data.climbRate) : undefined
-    const shortFinal = drill && !game.grounded && game.clearance < 6 && data.climbRate < 0 &&
-      Math.abs(game.state.position.x - approach.x) < 10 && Math.abs(game.state.position.z) < approach.z + 25
     const heading = (Math.round(-attitude(game.state).y * 180 / Math.PI) + 360) % 360
     const sector = ['N','NE','E','SE','S','SW','W','NW'][Math.round(heading / 45) % 8]
     element('heading').textContent = sector + ' ' + String(heading).padStart(3, '0') + '°'
@@ -1291,7 +1358,7 @@ async function start() {
       status.hidden = !display.flightInstruments && !signal && !team.spectating
       status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
         : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal
-          : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
+          : wing.departure ? 'No. 2 · ' + wing.departure.label : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
       element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating || team.session.wingmanLanded
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
@@ -1312,9 +1379,8 @@ async function start() {
 
     const damagePlate = element('damagePlate')
     damagePlate.hidden = !encounter.active
-    let pDmgSnap: ReturnType<typeof encounter.getPlayerDamageSnapshot> | null = null
     if (encounter.active) {
-      pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
+      const pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
       const c = pDmgSnap.condition
       element('dmgEngine').setAttribute('data-state', partState(c.engine))
       element('dmgGuns').setAttribute('data-state', partState(c.guns))
@@ -1346,27 +1412,6 @@ async function start() {
       )
     }
 
-    element('warnings').textContent = game.mode === 'crashed' || game.mode === 'ready' ? '' : [
-      (ground ? ground.ready : game.serviceEligible) ? 'Aircraft ready for service' : game.grounded && game.phase,
-      game.outOfFuel && 'OUT OF FUEL',
-      ground && !ground.armed && 'OUT OF AMMO',
-      game.braking && 'BRAKE',
-      g.overheated && 'GUNS OVERHEATED',
-      pDmgSnap?.onFire && 'FIRE',
-      pDmgSnap?.leakingFuel && !pDmgSnap.onFire && 'FUEL LEAK',
-      pDmgSnap?.engineFailed && !pDmgSnap.destroyed && 'ENGINE FAILED · GLIDE',
-      pDmgSnap && !pDmgSnap.engineFailed && pDmgSnap.condition.engine < 0.65 && 'ENGINE DAMAGED',
-      pDmgSnap && pDmgSnap.condition.pilot < 0.65 && !pDmgSnap.destroyed && 'PILOT INJURED',
-      pDmgSnap?.destroyed && `AIRCRAFT ${pDmgSnap.outcome.replace('-', ' ').toUpperCase()}`,
-      game.grounded && game.landing && game.landing + ' landing',
-      game.phase === 'Takeoff roll' && game.state.speed >= groundTuning.rotate && 'Pull back',
-      shortFinal ? 'Apron ahead · Idle throttle · Hold brake' : aid?.text,
-      game.assist && game.grounded && 'Aid on',
-      game.boosting && 'BOOST',
-      !game.grounded && data.stalled && 'STALL',
-      !game.grounded && data.climbRate <= 0 && game.clearance < 35 && (!aid || aid.distance > 500 || data.climbRate < -4) && 'PULL UP',
-      (mission ? game.returning : team?.observer.returning ?? game.returning) ? 'RETURNING TO SECTOR' : game.range > 1450 && 'SECTOR EDGE',
-    ].filter(Boolean).join(' · ')
     if (now - sample >= 500) {
       element('fps').textContent = input('showFps').checked ? Math.round(frames * 1000 / (now - sample)) + ' FPS' : ''
       frames = 0
@@ -1540,7 +1585,8 @@ async function start() {
     const action = nav.sample(menuPad, now)
     if (action && !audioActivated) activateAudio()
     if (controller.status === 'connected' && document.activeElement === document.body) {
-      if (dialog.open) element('resume').focus()
+      if (tacticalMapOpen) closeTacticalMapBtn.focus({ preventScroll: true })
+      else if (dialog.open) element('resume').focus()
       else if (dogfight?.phase === 'preflight') element('preflightLaunch').focus()
       else if (dogfight?.phase === 'report') element('reportFlyAgain').focus()
     }
@@ -1569,6 +1615,12 @@ async function start() {
       element('reportHint').textContent = !allowed && confirmHeld && dogfight.phase === 'report'
         ? 'Release button to continue'
         : 'A / Enter to fly again · B for menu'
+    } else if (tacticalMapOpen) {
+      if (action === 'back' || action === 'confirm') {
+        closeTacticalMap()
+      } else if (action === 'down' || action === 'up') {
+        tacticalMapView.scrollBy({ top: action === 'down' ? 88 : -88 })
+      }
     } else if (game.mode === 'paused') {
       menu(action)
     } else if (controls.pause && !previous.pause) {
@@ -1663,8 +1715,8 @@ async function start() {
       spectating: current.spectating,
       report: current.session.report,
       planes: Object.fromEntries(roles.map(role => {
-        const { id, state, stats, status, order, damage, returningToBase } = current.planes[role]
-        return [role, { id, position: state.position.toArray(), stats, status, order, damage, returningToBase }]
+        const { id, state, stats, status, order, damage, returningToBase, departure } = current.planes[role]
+        return [role, { id, position: state.position.toArray(), stats, status, order, damage, returningToBase, departure }]
       })),
     }
   }
@@ -1681,7 +1733,10 @@ async function start() {
         practiceRangeVisible: view.practiceRangeVisible,
         team: team && structuredTeamState(team),
         mode: game.mode,
+        phase: game.phase,
         grounded: game.grounded,
+        braking: game.braking,
+        assist: game.assist,
         boosting: game.boosting,
         speed: data.airspeed,
         clearance: game.clearance,
@@ -1836,38 +1891,78 @@ async function start() {
       return true
     },
     applyTestDamage(
-      target: 'player' | 'enemy',
+      target: 'player' | 'enemy' | 'wingman' | 'enemyWing',
       component: 'structure' | 'engine' | 'leftWing' | 'rightWing' | 'tail' | 'fuel' | 'guns' | 'pilot',
       hits = 1,
     ) {
-      if (team || !encounter.active) return null
-      const tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
-      const pose = target === 'player' ? game.state : encounter.enemyState
+      let tracker: AircraftDamage
+      let posePosition: { x: number; y: number; z: number }
+      let poseOrientation: Quaternion
+      let targetId: string
+      let shooterId: string
+      let shooterTeam: string
+      let targetTeam: string
+      if (team) {
+        const role = target === 'wingman' ? 'wingman'
+          : target === 'enemyWing' ? 'enemyWing'
+            : target === 'player' ? 'player' : 'enemyLead'
+        targetId = aircraftIds[role]
+        const aircraft = (team.session as unknown as {
+          sim: { aircraft: ReadonlyMap<string, { damage: AircraftDamage }> }
+        }).sim.aircraft.get(targetId)
+        if (!aircraft) return null
+        tracker = aircraft.damage
+        const snapshot = team.planes[role]
+        posePosition = snapshot.state.position
+        poseOrientation = snapshot.state.orientation
+        const friendly = role === 'player' || role === 'wingman'
+        shooterId = friendly ? 'dr1-test' : 'camel-test'
+        shooterTeam = friendly ? 'DE' : 'RFC'
+        targetTeam = friendly ? 'RFC' : 'DE'
+      } else {
+        if (!encounter.active) return null
+        tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
+        const pose = target === 'player' ? game.state : encounter.enemyState
+        posePosition = pose.position
+        poseOrientation = pose.orientation
+        targetId = target === 'player' ? encounter.playerDamage.aircraftId : 'dr1-1'
+        shooterId = target === 'player' ? 'dr1-1' : encounter.playerDamage.aircraftId
+        shooterTeam = target === 'player' ? 'DE' : 'RFC'
+        targetTeam = target === 'player' ? 'RFC' : 'DE'
+      }
       const appliedEvents = []
       for (let i = 0; i < hits; i++) {
         const applied = tracker.applyDamageEvent(
           {
             tick: i,
             timeSeconds: 0,
-            shooterId: target === 'player' ? 'dr1-1' : encounter.playerDamage.aircraftId,
-            shooterTeam: target === 'player' ? 'DE' : 'RFC',
-            targetId: target === 'player' ? encounter.playerDamage.aircraftId : 'dr1-1',
-            targetTeam: target === 'player' ? 'RFC' : 'DE',
+            shooterId,
+            shooterTeam,
+            targetId,
+            targetTeam,
             projectileId: ++debugShotSeq,
             gun: 'left',
             tracer: true,
-            position: { x: pose.position.x, y: pose.position.y, z: pose.position.z },
-            shooterPosition: { x: pose.position.x, y: pose.position.y, z: pose.position.z + 50 },
+            position: { x: posePosition.x, y: posePosition.y, z: posePosition.z },
+            shooterPosition: { x: posePosition.x, y: posePosition.y, z: posePosition.z + 50 },
             damage: 10,
             fraction: 0.5,
           },
-          pose.position,
-          pose.orientation,
+          posePosition,
+          poseOrientation,
           component,
         )
         if (applied) appliedEvents.push(applied)
       }
       view.ingestDamageEvents(appliedEvents)
+      if (team) {
+        const activeTeam = team
+        activeTeam.planes = Object.fromEntries(
+          roles.map(role => [role, activeTeam.session.aircraft(role)]),
+        ) as TeamFlight['planes']
+        view.markDirty()
+        return tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+      }
       const eHud = encounter.getHudSnapshot(game.state)
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,

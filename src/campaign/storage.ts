@@ -1,4 +1,5 @@
 import { AircraftDamage } from '../flight/damage'
+import { enemyRecovery } from './sector'
 import { orders } from './orders'
 import { resolveMission, type MissionResult, currentPilot, resolveSortie, type Campaign, type Outcome, type Pilot, type Aircraft } from './campaign'
 import { origins, portraits } from './personnel'
@@ -35,7 +36,7 @@ function validHistory(c: Campaign) {
   const pilots = new Set(c.pilots.map(p => p.id))
   const aircraft = new Set(c.aircraft.map(a => a.id))
   const missions = c.history.filter(h => h.missionId !== undefined)
-  if ((c.version === 2) !== !!missions.length) return false
+  if ((c.version >= 2) !== !!missions.length) return false
   const turns = c.history.length - missions.length + new Set(missions.map(h => h.missionId)).size
   if (c.revision !== turns + 1 || missions.some(h => !label(h.missionId) || h.health === undefined || !fraction(h.health) ||
     (h.replacementPilotId !== undefined && !pilots.has(h.replacementPilotId)) ||
@@ -45,12 +46,44 @@ function validHistory(c: Campaign) {
     pilots.has(h.pilotId) && aircraft.has(h.aircraftId))
 }
 
+// Only the suffix filed by v3 has strategic records. Check saved arithmetic
+// against the recorded change, so later balance tuning cannot rewrite history.
+function validSector(c: Campaign) {
+  const turns = c.sectorTurns
+  if (c.version !== 3) return turns === undefined
+  if (!Array.isArray(turns) || !turns.length) return false
+  const groups = new Map<string, Campaign['history']>()
+  for (const h of c.history) {
+    if (!h.missionId) continue
+    const group = groups.get(h.missionId) ?? []
+    group.push(h)
+    groups.set(h.missionId, group)
+  }
+  const missions = [...groups.values()].slice(-turns.length)
+  let stage = 0
+  let control = turns[0]!.startControl
+  if (!count(control) || control > 100) return false
+  for (const [i, t] of turns.entries()) {
+    const crew = missions[i]
+    if (!crew || crew.length > 2 || crew.some(h => h.missionId !== t.missionId ||
+        h.mission !== t.mission || h.objective !== t.objective || h.date !== crew[0]!.date)) return false
+    if (t.failureReason !== undefined && (t.objective !== 'failed' || !label(t.failureReason))) return false
+    if (t.startControl !== control || t.startStage !== stage || !Number.isSafeInteger(t.controlChangeRequested) ||
+        (t.emergencySerial !== undefined && !c.aircraft.some(a => a.id === t.emergencySerial))) return false
+    control = Math.max(0, Math.min(100, control + t.controlChangeRequested))
+    const recovery = enemyRecovery(stage, t.objective)
+    if (t.endControl !== control || t.enemySupply !== recovery.enemySupply || t.endStage !== recovery.endStage) return false
+    stage = recovery.endStage
+  }
+  return control === c.battlefield.control
+}
+
 // Treat on-device records as untrusted, including records written by other builds.
 export function isCampaign(raw: unknown): raw is Campaign {
   try {
     const c = raw as Campaign
     const b = c.battlefield
-    if ((c.version !== 1 && c.version !== 2) || c.chapter !== 1918 || !label(c.id) || !date(c.date) ||
+    if ((c.version !== 1 && c.version !== 2 && c.version !== 3) || c.chapter !== 1918 || !label(c.id) || !date(c.date) ||
         !count(c.seed) || c.seed > 0xffffffff || !count(c.revision) ||
         c.parentRevision !== (c.revision === 1 ? null : c.revision - 1)) return false
     if (!label(b.sector) || !label(b.home) || typeof b.operational !== 'boolean' ||
@@ -60,7 +93,7 @@ export function isCampaign(raw: unknown): raw is Campaign {
     if (!unique(c.pilots) || !c.pilots.every(validPilot)) return false
     const active = c.pilots.filter(p => p.role === 'player' && p.status === 'active')
     return active.length === 1 && active[0] === currentPilot(c) &&
-      unique(c.aircraft) && c.aircraft.length > 0 && c.aircraft.every(validAircraft) && validHistory(c)
+      unique(c.aircraft) && c.aircraft.length > 0 && c.aircraft.every(validAircraft) && validHistory(c) && validSector(c)
   } catch {
     return false
   }

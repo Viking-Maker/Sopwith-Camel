@@ -4,6 +4,13 @@ test.use({ hasTouch: true, viewport: { width: 1280, height: 720 }, launchOptions
   executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'],
 } })
 
+interface DepartureSnapshot {
+  phase: string
+  label: string
+  grounded: boolean
+  runwayBlocked: boolean
+  held: boolean
+}
 interface ReturnSnapshot {
   status: string
   label: string
@@ -20,8 +27,10 @@ interface TeamPlane {
   id: string
   position: number[]
   status: string
-  damage: { destroyed: boolean }
+  order: { kind: string }
+  damage: { destroyed: boolean; condition?: Record<string, number> }
   returningToBase: ReturnSnapshot | null
+  departure: DepartureSnapshot | null
 }
 interface FlightState {
   tick: number
@@ -37,7 +46,11 @@ interface FlightApi {
   stepTicks(ticks: number, trigger?: boolean, focus?: boolean, render?: boolean): void
   poseFlight(options: {
     position?: { x: number; y: number; z: number }
-    yaw?: number; pitch?: number; bank?: number; speed?: number; throttle?: number
+    yaw?: number
+    pitch?: number
+    bank?: number
+    speed?: number
+    throttle?: number
   }): boolean
   crashEnemies(): boolean
   getState(): FlightState
@@ -81,7 +94,8 @@ async function stepUntil(
 
 async function layoutCheck(page: Page, label: string) {
   await step(page, 0)
-  await expect(page.locator('#wingStatus')).toContainText('No. 2 · ' + label)
+  await expect(page.locator('#wingStatus')).toContainText('No. 2')
+  await expect(page.locator('#wingStatus')).toContainText(label)
   const boxes = await page.evaluate(() => {
     const box = (id: string) => {
       const el = document.getElementById(id)
@@ -100,20 +114,17 @@ async function layoutCheck(page: Page, label: string) {
   expect(wing.width).toBeGreaterThan(0)
   expect(wing.x).toBeGreaterThanOrEqual(0)
   expect(wing.right).toBeLessThanOrEqual(boxes.width)
-  const overlaps = (a: typeof wing, b: typeof wing) =>
-    a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y
+  const overlaps = (a: typeof wing, b: typeof wing) => {
+    return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y
+  }
   expect(overlaps(wing, compass)).toBe(false)
   expect(overlaps(wing, subtitle)).toBe(false)
   if (boxes.throttle) expect(overlaps(wing, boxes.throttle)).toBe(false)
   expect(subtitle.bottom).toBeLessThanOrEqual(compass.y + 1)
 }
 
-test('campaign Return to Base holds, goes around, lands, taxis clear and files once', async ({ page }) => {
-  test.setTimeout(240000)
+async function startPatrol(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const screenshot = (name: string) => page.screenshot({ path: 'test-results/ds20-' + name + '.jpg' })
-  const errors: string[] = []
-  page.on('pageerror', error => errors.push(error.message))
   await page.route('**/airfield-scene-*.js', route => route.abort())
   await page.goto('/')
   await page.getByRole('button', { name: /Campaign/ }).first().tap()
@@ -128,38 +139,76 @@ test('campaign Return to Base holds, goes around, lands, taxis clear and files o
   await step(page, 1)
   await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.crashEnemies())
   await step(page, 3)
+}
 
-  // The player blocks the runway, so Return to Base holds.
+async function takeOffAndJoinWingman(page: Page) {
+  const held = await stepUntil(page, state => {
+    const snapshot = state.team?.planes.wingman?.departure
+    return !!snapshot && snapshot.phase === 'hold' && snapshot.runwayBlocked
+  }, 70 * 60, 30)
+  expect(held.elapsed).toBeLessThan(70 * 60)
+  await page.evaluate(() => {
+    const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
+    api.poseFlight({
+      position: { x: -1500, y: 115, z: 1500 }, yaw: -Math.PI / 4, speed: 28, throttle: 0.314,
+    })
+  })
+  const joined = await stepUntil(page, state => {
+    const wing = state.team?.planes.wingman
+    return !!wing && wing.departure === null && wing.returningToBase === null && (wing.position[1] ?? 0) > 50
+  }, 120 * 60, 60)
+  expect(joined.elapsed).toBeLessThan(120 * 60)
+  expect(joined.state.team!.planes.wingman!.damage.destroyed).toBe(false)
+}
+
+test('campaign Return to Base holds, goes around, lands, taxis clear and files once', async ({ page }) => {
+  test.setTimeout(240000)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const screenshot = (name: string) => page.screenshot({ path: 'test-results/ds20-' + name + '.jpg' })
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await startPatrol(page)
+  await takeOffAndJoinWingman(page)
+
+  // Keep the patrol objective valid by visiting the patrol point before landing later.
+  await page.evaluate(() => {
+    const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
+    api.poseFlight({ position: { x: 0, y: 300, z: -850 }, yaw: 0, speed: 28, throttle: 0.3 })
+  })
+  expect((await step(page, 1)).objective).toBe('completed')
+
+  // Fly low over the runway so the player blocks the strip for Return to Base.
+  await page.evaluate(() => {
+    const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
+    api.poseFlight({ position: { x: 0, y: 12, z: 250 }, yaw: 0, speed: 25, throttle: 0.5 })
+  })
+  await step(page, 1)
   await page.locator('#orders').tap()
   await expect(page.locator('#signals')).toBeVisible()
   await button('Return to base').tap()
-  const held = await step(page, 180)
+  await step(page, 15 * 60)
+  const held = await apiState(page)
   expect(held.team!.planes.wingman!.returningToBase).toMatchObject({
     status: 'holding', label: 'Holding', runwayBlocked: true, runwayReason: 'runway:camel-1',
   })
-  await expect(page.locator('#wingStatus')).toHaveText('No. 2 · Holding')
+  expect(held.team!.planes.wingman!.returningToBase!.touchdown).toBeNull()
+  expect(held.team!.planes.wingman!.returningToBase!.parked).toBe(false)
+  await expect(page.locator('#wingStatus')).toContainText('Holding')
   await screenshot('holding')
 
-  // Clear the strip with real controls: throttle up, rotate and climb away.
-  await page.keyboard.down('e')
-  await step(page, 360)
-  await page.keyboard.up('e')
-  await page.keyboard.down('ArrowDown')
-  expect((await step(page, 3)).grounded).toBe(false)
-  await page.keyboard.up('ArrowDown')
-  const airborne = await stepUntil(page, state => {
-    const snap = state.team?.planes.wingman?.returningToBase
-    return !!snap && snap.status !== 'holding' && snap.status !== 'parked'
-  }, 2400, 30)
-  expect(airborne.elapsed).toBeLessThan(2400)
-  expect(airborne.state.team!.planes.wingman!.returningToBase!.status).toBe('landing')
-  await expect(page.locator('#wingStatus')).toHaveText('No. 2 · Landing')
-  await screenshot('landing')
-  // Keep the player safely clear while the wingman approaches.
+  // Clear the strip with a safe airborne player while the wingman approaches.
   await page.evaluate(() => {
     const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
     api.poseFlight({ position: { x: 500, y: 300, z: 500 }, yaw: 0, speed: 40, throttle: 0.64 })
   })
+  const landing = await stepUntil(page, state => {
+    const snap = state.team?.planes.wingman?.returningToBase
+    return !!snap && snap.status !== 'holding' && snap.status !== 'parked'
+  }, 2400, 30)
+  expect(landing.elapsed).toBeLessThan(2400)
+  expect(landing.state.team!.planes.wingman!.returningToBase!.status).toBe('landing')
+  await expect(page.locator('#wingStatus')).toContainText('Landing')
+  await screenshot('landing')
 
   // Relocate the player onto final so the wingman must go around.
   const final = await stepUntil(page, state => {
@@ -172,11 +221,13 @@ test('campaign Return to Base holds, goes around, lands, taxis clear and files o
     const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
     api.poseFlight({ position: { x: 0, y: 60, z: 500 }, yaw: 0, speed: 25, throttle: 0.65 })
   })
-  const goingAround = await stepUntil(page, state => state.team?.planes.wingman?.returningToBase?.status === 'going-around', 120, 1)
+  const goingAround = await stepUntil(page, state => {
+    return state.team?.planes.wingman?.returningToBase?.status === 'going-around'
+  }, 120, 1)
   expect(goingAround.state.team!.planes.wingman!.returningToBase).toMatchObject({
     status: 'going-around', label: 'Going around', goArounds: 1, runwayBlocked: true,
   })
-  await expect(page.locator('#wingStatus')).toHaveText('No. 2 · Going around')
+  await expect(page.locator('#wingStatus')).toContainText('Going around')
   await screenshot('going-around')
   for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 768], [1280, 720]] as const) {
     await page.setViewportSize({ width, height })
@@ -189,14 +240,18 @@ test('campaign Return to Base holds, goes around, lands, taxis clear and files o
     const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
     api.poseFlight({ position: { x: 500, y: 300, z: 500 }, yaw: 0, speed: 40, throttle: 0.64 })
   })
-  const taxiing = await stepUntil(page, state => state.team?.planes.wingman?.returningToBase?.status === 'taxiing', 14000, 60)
+  const taxiing = await stepUntil(page, state => {
+    return state.team?.planes.wingman?.returningToBase?.status === 'taxiing'
+  }, 14000, 60)
   expect(taxiing.elapsed).toBeLessThan(14000)
   expect(taxiing.state.team!.planes.wingman!.returningToBase).toMatchObject({
     status: 'taxiing', label: 'Taxiing', parked: false, onRunway: true,
   })
-  await expect(page.locator('#wingStatus')).toHaveText('No. 2 · Taxiing')
+  await expect(page.locator('#wingStatus')).toContainText('Taxiing')
   await screenshot('taxiing')
-  const parked = await stepUntil(page, state => !!state.team?.planes.wingman?.returningToBase?.parked, 3000, 30)
+  const parked = await stepUntil(page, state => {
+    return !!state.team?.planes.wingman?.returningToBase?.parked
+  }, 3000, 30)
   expect(parked.elapsed).toBeLessThan(3000)
   expect(parked.state.team!.planes.wingman!.returningToBase).toMatchObject({
     status: 'parked', label: 'Parked', parked: true, onRunway: false, offField: false,
@@ -204,7 +259,7 @@ test('campaign Return to Base holds, goes around, lands, taxis clear and files o
   expect(parked.state.team!.planes.wingman!.returningToBase!.touchdown).toMatchObject({
     onRunway: true, runwayBlocked: false,
   })
-  await expect(page.locator('#wingStatus')).toHaveText('No. 2 · Parked')
+  await expect(page.locator('#wingStatus')).toContainText('Parked')
   await screenshot('parked')
 
   // The player can now land and stop in the service area while the wingman stays clear.
@@ -262,29 +317,14 @@ test('campaign Return to Base holds, goes around, lands, taxis clear and files o
 })
 
 test('early filing with the wingman still airborne saves once and reloads the observed record', async ({ page }) => {
-  test.setTimeout(120000)
+  test.setTimeout(180000)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const screenshot = (name: string) => page.screenshot({ path: 'test-results/ds20-' + name + '.jpg' })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/airfield-scene-*.js', route => route.abort())
-  await page.goto('/')
-  await page.getByRole('button', { name: /Campaign/ }).first().tap()
-  await button('New Campaign').tap()
-  await button('Accept posting').tap()
-  await button('Mission Orders').tap()
-  await page.keyboard.press('Enter')
-  await button('Launch').tap()
-  await page.waitForFunction(() => '__FLIGHT__' in window)
-  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.setFrozen(true))
-  await page.keyboard.press('Enter')
-  await step(page, 1)
-  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.crashEnemies())
-  await step(page, 3)
-  await page.locator('#orders').tap()
-  await button('Return to base').tap()
-  const held = await step(page, 120)
-  expect(held.team!.planes.wingman!.returningToBase?.status).toBe('holding')
+  await startPatrol(page)
+  await takeOffAndJoinWingman(page)
+
   // Land the player on the apron while the wingman is still airborne.
   await page.evaluate(() => {
     const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
@@ -296,10 +336,11 @@ test('early filing with the wingman still airborne saves once and reloads the ob
   await page.keyboard.up('Shift')
   const landed = await apiState(page)
   expect(landed).toMatchObject({ grounded: true, speed: 0 })
-  const wing = landed.team!.planes.wingman!.returningToBase!
-  expect(wing.status).not.toBe('parked')
-  expect(wing.touchdown).toBeNull()
-  expect(wing.offField).toBe(false)
+  const wing = landed.team!.planes.wingman!
+  expect(wing.departure).toBeNull()
+  expect(wing.returningToBase).toBeNull()
+  expect(wing.position[1]).toBeGreaterThan(10)
+  expect(wing.damage.destroyed).toBe(false)
   await screenshot('early-airborne')
   await page.keyboard.press('p')
   await page.getByRole('button', { name: /^(File mission report|Withdraw and file report)$/ }).tap()

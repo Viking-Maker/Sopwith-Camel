@@ -92,11 +92,11 @@ export function projectBoundsToMap(bounds: WorldBounds2D): MapRect {
   }
 }
 
-function roundCoord(value: number): number {
+export function roundCoord(value: number): number {
   return Math.round(value * 100) / 100
 }
 
-function svgEl<K extends keyof SVGElementTagNameMap>(
+export function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Record<string, string | number> = {},
   text?: string,
@@ -133,7 +133,7 @@ export function buildRiverPolygonPath(stepMeters = 50): string {
 }
 
 /** Build the centerline path for the river (used for subtle water sheen). */
-function buildRiverCenterPath(stepMeters = 50): string {
+export function buildRiverCenterPath(stepMeters = 50): string {
   const parts: string[] = []
   let first = true
   for (let z = BRIEFING_MAP_BOUNDS.minZ; z <= BRIEFING_MAP_BOUNDS.maxZ; z += stepMeters) {
@@ -148,7 +148,7 @@ function buildRiverCenterPath(stepMeters = 50): string {
  * Extract lightweight marching-squares contour segments from the deterministic
  * terrain height function so the map shows real Picardy hills and ridges.
  */
-function buildTerrainContourPaths(
+export function buildTerrainContourPaths(
   world: CountrysideWorldSpec,
   levels: readonly number[],
   cols = 30,
@@ -221,7 +221,7 @@ function buildTerrainContourPaths(
 }
 
 /** Build the decorative double-line Ordnance Survey neatline with alternating ticks & grid letters. */
-function buildNeatlineAndGrid(): SVGGElement {
+export function buildNeatlineAndGrid(): SVGGElement {
   const g = svgEl('g', { class: 'briefing-map__grid-layer' })
   const { innerX, innerY, innerWidth, innerHeight, gridStepMeters } = BRIEFING_MAP_FRAME
   const gridStepPx = projectMetersToMap(gridStepMeters)
@@ -327,8 +327,52 @@ function buildNeatlineAndGrid(): SVGGElement {
   return g
 }
 
+/** Draw deterministic country roads, supply routes, railways, and front-line trench belts. */
+export function buildBattlefieldFeaturesLayer(world: CountrysideWorldSpec): SVGGElement {
+  const g = svgEl('g', { class: 'briefing-map__battlefield', 'data-layer': 'battlefield-features' })
+
+  const toPolylinePath = (points: ReadonlyArray<readonly [number, number]>): string =>
+    points
+      .map(([wx, wz], idx) => {
+        const pt = projectWorldToMap(wx, wz)
+        return `${idx === 0 ? 'M' : 'L'}${pt.x},${pt.y}`
+      })
+      .join(' ')
+
+  // Roads, supply routes, and Picardy supply railway
+  for (const route of world.routes) {
+    if (route.points.length < 2) continue
+    const d = toPolylinePath(route.points)
+    if (route.kind === 'railway') {
+      g.append(
+        svgEl('path', { d, class: 'briefing-map__railway-base', 'data-route': route.id }),
+        svgEl('path', { d, class: 'briefing-map__railway-ties' }),
+      )
+    } else {
+      const cls =
+        route.kind === 'supply-road'
+          ? 'briefing-map__road briefing-map__road--supply'
+          : 'briefing-map__road'
+      g.append(svgEl('path', { d, class: cls, 'data-route': route.id }))
+    }
+  }
+
+  // Allied and Central Powers trench belts (WWI Ordnance Survey blue/red trench ink)
+  for (const trench of world.trenches) {
+    if (trench.points.length < 2) continue
+    const d = toPolylinePath(trench.points)
+    const cls =
+      trench.faction === 'allied'
+        ? 'briefing-map__trench briefing-map__trench--allied'
+        : 'briefing-map__trench briefing-map__trench--central'
+    g.append(svgEl('path', { d, class: cls, 'data-trench': trench.id }))
+  }
+
+  return g
+}
+
 /** Draw landmarks from WESTERN_FRONT_WORLD_SPEC using their exact world coordinates. */
-function buildLandmarksLayer(world: CountrysideWorldSpec): SVGGElement {
+export function buildLandmarksLayer(world: CountrysideWorldSpec): SVGGElement {
   const g = svgEl('g', { class: 'briefing-map__landmarks', 'data-layer': 'landmarks' })
 
   for (const lm of world.landmarks) {
@@ -451,6 +495,68 @@ function buildLandmarksLayer(world: CountrysideWorldSpec): SVGGElement {
         )
       }
       g.append(villageGroup)
+    } else if (lm.kind === 'depot') {
+      const depotGroup = svgEl('g', { 'data-landmark': lm.id })
+      depotGroup.append(
+        svgEl('rect', {
+          x: roundCoord(pt.x - 6),
+          y: roundCoord(pt.y - 4.5),
+          width: 12,
+          height: 9,
+          class: 'briefing-map__depot-box',
+        }),
+        svgEl('line', {
+          x1: roundCoord(pt.x - 6),
+          y1: roundCoord(pt.y - 4.5),
+          x2: roundCoord(pt.x + 6),
+          y2: roundCoord(pt.y + 4.5),
+          class: 'briefing-map__depot-cross',
+        }),
+        svgEl('line', {
+          x1: roundCoord(pt.x + 6),
+          y1: roundCoord(pt.y - 4.5),
+          x2: roundCoord(pt.x - 6),
+          y2: roundCoord(pt.y + 4.5),
+          class: 'briefing-map__depot-cross',
+        }),
+        svgEl(
+          'text',
+          { x: pt.x, y: roundCoord(pt.y + 16), class: 'briefing-map__place-label briefing-map__place-label--tactical' },
+          'Supply Depot',
+        ),
+      )
+      g.append(depotGroup)
+    } else if (lm.kind === 'artillery') {
+      const batteryGroup = svgEl('g', { 'data-landmark': lm.id })
+      batteryGroup.append(
+        svgEl('path', {
+          d: `M${roundCoord(pt.x - 7)},${roundCoord(pt.y + 4)} Q${pt.x},${roundCoord(pt.y - 7)} ${roundCoord(pt.x + 7)},${roundCoord(pt.y + 4)}`,
+          class: 'briefing-map__battery-arc',
+        }),
+        svgEl('line', {
+          x1: pt.x,
+          y1: roundCoord(pt.y + 2),
+          x2: pt.x,
+          y2: roundCoord(pt.y - 8),
+          class: 'briefing-map__battery-arc',
+        }),
+        svgEl(
+          'text',
+          { x: pt.x, y: roundCoord(pt.y + 16), class: 'briefing-map__place-label briefing-map__place-label--tactical' },
+          'Field Battery',
+        ),
+      )
+      g.append(batteryGroup)
+    } else if (lm.kind === 'trench') {
+      const trenchGroup = svgEl('g', { 'data-landmark': lm.id })
+      trenchGroup.append(
+        svgEl(
+          'text',
+          { x: pt.x, y: roundCoord(pt.y + 16), class: 'briefing-map__place-label briefing-map__place-label--trench' },
+          'Front Trenches',
+        ),
+      )
+      g.append(trenchGroup)
     }
   }
 
@@ -458,7 +564,7 @@ function buildLandmarksLayer(world: CountrysideWorldSpec): SVGGElement {
 }
 
 /** Draw the exact Vert Galant runway, green service apron, hangars and takeoff north indicator. */
-function buildAirfieldLayer(world: CountrysideWorldSpec, homeLabel: string): SVGGElement {
+export function buildAirfieldLayer(world: CountrysideWorldSpec, homeLabel: string): SVGGElement {
   const { airfield } = world
   const g = svgEl('g', { class: 'briefing-map__airfield', 'data-layer': 'airfield' })
 
@@ -572,7 +678,7 @@ function buildAirfieldLayer(world: CountrysideWorldSpec, homeLabel: string): SVG
 }
 
 /** Draw the 1 km capture line (z = -1000) clearly marked as schematic reference. */
-function buildCaptureLineLayer(captureLineZ: number): SVGGElement {
+export function buildCaptureLineLayer(captureLineZ: number): SVGGElement {
   const g = svgEl('g', { class: 'briefing-map__capture-layer', 'data-feature': 'capture-line' })
   const y = projectWorldToMap(0, captureLineZ).y
   const { innerX, innerWidth } = BRIEFING_MAP_FRAME
@@ -758,7 +864,7 @@ function buildMissionOverlayLayer(
 }
 
 /** Build an authentic vintage compass rose / north arrow in the top-left corner. */
-function buildNorthArrow(): SVGGElement {
+export function buildNorthArrow(): SVGGElement {
   const cx = 74
   const cy = 84
   const g = svgEl('g', {
@@ -784,7 +890,7 @@ function buildNorthArrow(): SVGGElement {
 }
 
 /** Build a true-to-scale graphic scale bar (0 — 500 m — 1 km) in the bottom-left corner. */
-function buildScaleBar(): SVGGElement {
+export function buildScaleBar(): SVGGElement {
   const x = 46
   const y = 498
   const fullPx = projectMetersToMap(BRIEFING_MAP_FRAME.scaleBarMeters) // 200 units = 1 km
@@ -988,7 +1094,10 @@ export function createBriefingMap(data: BriefingMapData): HTMLElement {
   )
   interior.append(riverGroup)
 
-  // Countryside landmarks (woodlot, villages, stone bridge)
+  // Deterministic roads, supply routes, railway, and front-line trench belts
+  interior.append(buildBattlefieldFeaturesLayer(world))
+
+  // Countryside & operational landmarks (woodlot, villages, stone bridge, depot, battery, front line)
   interior.append(buildLandmarksLayer(world))
 
   // 1 km capture line (schematic)

@@ -3,6 +3,10 @@ import { buildAirfieldGroup, mergeStaticGeometries } from './airfield.ts'
 import {
   createSeededRandom,
   distanceToCountryRoad,
+  distanceToSupplyRailway,
+  distanceToTrenchBelt,
+  getAllWorldLandmarks,
+  getWesternFrontWorldSpec,
   sampleRiverCenterX,
   sampleRiverHalfWidth,
   sampleSurfaceType,
@@ -16,6 +20,7 @@ import type {
   WorldBuildOptions,
   WorldEnvironmentState,
   WorldQualityPreset,
+  WorldSectorPreset,
   WorldStats,
   WorldTimeOfDay,
 } from './types.ts'
@@ -41,7 +46,7 @@ export function getAtmospherePalette(timeOfDay: WorldTimeOfDay): AtmospherePalet
       skyColor: '#9bc0de',
       fogColor: '#c4d8e2',
       fogNear: 680,
-      fogFar: 2350,
+      fogFar: 2850,
       sunPosition: [420, 780, -320],
       sunColor: '#fff9ec',
       sunIntensity: 2.35,
@@ -56,7 +61,7 @@ export function getAtmospherePalette(timeOfDay: WorldTimeOfDay): AtmospherePalet
       skyColor: '#b9886e',
       fogColor: '#cc9d7c',
       fogNear: 520,
-      fogFar: 2150,
+      fogFar: 2650,
       sunPosition: [-760, 220, -480],
       sunColor: '#ffc182',
       sunIntensity: 2.15,
@@ -71,7 +76,7 @@ export function getAtmospherePalette(timeOfDay: WorldTimeOfDay): AtmospherePalet
     skyColor: '#b7c8ce',
     fogColor: '#d3d3c2',
     fogNear: 600,
-    fogFar: 2280,
+    fogFar: 2780,
     sunPosition: [680, 420, -520],
     sunColor: '#ffebc2',
     sunIntensity: 2.25,
@@ -91,44 +96,53 @@ interface QualityBudgets {
   readonly puffsPerCloud: number
 }
 
-const QUALITY_BUDGETS: Record<WorldQualityPreset, QualityBudgets> = {
-  high: {
-    terrainSegments: 128,
-    treeCount: 860,
-    villageHousesPerHamlet: 14,
-    scatterFarms: 16,
-    cloudClusters: 30,
-    puffsPerCloud: 5,
+const SECTOR_QUALITY_BUDGETS: Record<WorldSectorPreset, Record<WorldQualityPreset, QualityBudgets>> = {
+  '4km': {
+    high: { terrainSegments: 128, treeCount: 860, villageHousesPerHamlet: 14, scatterFarms: 16, cloudClusters: 30, puffsPerCloud: 5 },
+    medium: { terrainSegments: 96, treeCount: 480, villageHousesPerHamlet: 10, scatterFarms: 10, cloudClusters: 20, puffsPerCloud: 4 },
+    low: { terrainSegments: 64, treeCount: 220, villageHousesPerHamlet: 6, scatterFarms: 6, cloudClusters: 12, puffsPerCloud: 3 },
   },
-  medium: {
-    terrainSegments: 96,
-    treeCount: 480,
-    villageHousesPerHamlet: 10,
-    scatterFarms: 10,
-    cloudClusters: 20,
-    puffsPerCloud: 4,
+  '8km': {
+    high: { terrainSegments: 160, treeCount: 1320, villageHousesPerHamlet: 12, scatterFarms: 32, cloudClusters: 42, puffsPerCloud: 5 },
+    medium: { terrainSegments: 120, treeCount: 760, villageHousesPerHamlet: 8, scatterFarms: 20, cloudClusters: 28, puffsPerCloud: 4 },
+    low: { terrainSegments: 80, treeCount: 360, villageHousesPerHamlet: 5, scatterFarms: 10, cloudClusters: 16, puffsPerCloud: 3 },
   },
-  low: {
-    terrainSegments: 64,
-    treeCount: 220,
-    villageHousesPerHamlet: 6,
-    scatterFarms: 6,
-    cloudClusters: 12,
-    puffsPerCloud: 3,
+  '20km': {
+    high: { terrainSegments: 192, treeCount: 1850, villageHousesPerHamlet: 10, scatterFarms: 54, cloudClusters: 64, puffsPerCloud: 5 },
+    medium: { terrainSegments: 144, treeCount: 1080, villageHousesPerHamlet: 7, scatterFarms: 34, cloudClusters: 42, puffsPerCloud: 4 },
+    low: { terrainSegments: 96, treeCount: 520, villageHousesPerHamlet: 4, scatterFarms: 16, cloudClusters: 24, puffsPerCloud: 3 },
   },
 }
 
-/** Build the heightfield terrain geometry matching sampleTerrainHeight(x, z) verbatim. */
+/**
+ * Build a single watertight heightfield terrain geometry matching sampleTerrainHeight(x, z) verbatim.
+ * Expanded sectors (> 4 km) apply a smooth monotonic cubic grid warp concentrating vertex resolution
+ * around Vert Galant, the Somme valley, and the front-line trenches while eliminating LOD seams.
+ */
 function buildTerrainGeometry(spec: CountrysideWorldSpec, segments: number): THREE.BufferGeometry {
   const geom = new THREE.PlaneGeometry(spec.sizeMeters, spec.sizeMeters, segments, segments)
   geom.rotateX(-Math.PI * 0.5)
   const pos = geom.getAttribute('position') as THREE.BufferAttribute
+  const uv = geom.getAttribute('uv') as THREE.BufferAttribute
+  const half = spec.sizeMeters * 0.5
+  const warpAlpha = spec.sizeMeters >= 16000 ? 0.72 : spec.sizeMeters > 4000 ? 0.52 : 0
+
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    const z = pos.getZ(i)
+    let x = pos.getX(i)
+    let z = pos.getZ(i)
+    if (warpAlpha > 0) {
+      const ux = x / half
+      const uz = z / half
+      x = ((1 - warpAlpha) * ux + warpAlpha * ux * ux * ux) * half
+      z = ((1 - warpAlpha) * uz + warpAlpha * uz * uz * uz) * half
+      pos.setX(i, x)
+      pos.setZ(i, z)
+      uv.setXY(i, (x + half) / spec.sizeMeters, 1 - (z + half) / spec.sizeMeters)
+    }
     pos.setY(i, sampleTerrainHeight(x, z, spec))
   }
   pos.needsUpdate = true
+  uv.needsUpdate = true
   geom.computeVertexNormals()
   geom.computeBoundingBox()
   geom.computeBoundingSphere()
@@ -141,6 +155,7 @@ function buildRiverRibbonGeometry(spec: CountrysideWorldSpec, lengthSteps: numbe
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
+  const uvRepeat = 24 * (spec.sizeMeters / 4000)
 
   for (let i = 0; i <= lengthSteps; i++) {
     const f = i / lengthSteps
@@ -149,8 +164,8 @@ function buildRiverRibbonGeometry(spec: CountrysideWorldSpec, lengthSteps: numbe
     const hw = sampleRiverHalfWidth(z) * 1.12
     positions.push(cx - hw, spec.riverWaterLevel, z)
     positions.push(cx + hw, spec.riverWaterLevel, z)
-    uvs.push(0, f * 24)
-    uvs.push(1, f * 24)
+    uvs.push(0, f * uvRepeat)
+    uvs.push(1, f * uvRepeat)
   }
 
   for (let i = 0; i < lengthSteps; i++) {
@@ -170,64 +185,210 @@ function buildRiverRibbonGeometry(spec: CountrysideWorldSpec, lengthSteps: numbe
   return geom
 }
 
-/** Build the iconic French stone arch bridge crossing the meandering river along the main country road. */
-function buildStoneBridgeGeometry(spec: CountrysideWorldSpec): {
+/** Build French stone arch bridges crossing the meandering Somme along main and northern supply roads. */
+function buildStoneBridgesGeometry(spec: CountrysideWorldSpec): {
   stone: THREE.BufferGeometry
   roadDeck: THREE.BufferGeometry
 } {
-  // Bridge crosses river perpendicularly at z = -520 along road segment (575, -480) -> (840, -560)
-  const bz = -520
-  const bx = sampleRiverCenterX(bz)
-  const bridgeLen = 128
-  const bridgeW = 12.5
-  const deckY = spec.riverWaterLevel + 6.4
-  const roadHeading = Math.atan2(840 - 575, -560 - -480) // perpendicular bank-to-bank crossing
-
-  const mat = new THREE.Matrix4().compose(
-    new THREE.Vector3(bx, 0, bz),
-    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), roadHeading),
-    new THREE.Vector3(1, 1, 1),
-  )
-
   const stoneParts: THREE.BufferGeometry[] = []
-  const addStone = (g: THREE.BufferGeometry) => {
-    g.applyMatrix4(mat)
-    stoneParts.push(g)
+  const deckParts: THREE.BufferGeometry[] = []
+
+  const bridgeDefs: Array<{ z: number; heading: number }> = [
+    // Primary Somme Stone Bridge at z = -520 along road segment (575, -480) -> (840, -560)
+    { z: -520, heading: Math.atan2(840 - 575, -560 - -480) },
+  ]
+  if (spec.extendedLandmarks.some(lm => lm.id === 'north-bridge')) {
+    // Northern Bray Stone Crossing at z = -1820
+    bridgeDefs.push({ z: -1820, heading: Math.atan2(1750 - 520, -1950 - -2550) })
   }
 
-  // Five stout stone bridge piers rising from riverbed
-  for (const pz of [-46, -23, 0, 23, 46]) {
-    const pier = new THREE.BoxGeometry(bridgeW + 1.4, 11.5, 4.6)
-    pier.translate(0, spec.riverWaterLevel + 1.1, pz)
-    addStone(pier)
+  for (const def of bridgeDefs) {
+    const bz = def.z
+    const bx = sampleRiverCenterX(bz)
+    const bridgeLen = 128
+    const bridgeW = 12.5
+    const deckY = spec.riverWaterLevel + 6.4
+
+    const mat = new THREE.Matrix4().compose(
+      new THREE.Vector3(bx, 0, bz),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), def.heading),
+      new THREE.Vector3(1, 1, 1),
+    )
+
+    const addStone = (g: THREE.BufferGeometry) => {
+      g.applyMatrix4(mat)
+      stoneParts.push(g)
+    }
+
+    for (const pz of [-46, -23, 0, 23, 46]) {
+      const pier = new THREE.BoxGeometry(bridgeW + 1.4, 11.5, 4.6)
+      pier.translate(0, spec.riverWaterLevel + 1.1, pz)
+      addStone(pier)
+    }
+
+    const spanBody = new THREE.BoxGeometry(bridgeW, 1.9, bridgeLen)
+    spanBody.translate(0, deckY - 0.95, 0)
+    addStone(spanBody)
+
+    for (const px of [-bridgeW * 0.5 + 0.5, bridgeW * 0.5 - 0.5]) {
+      const parapet = new THREE.BoxGeometry(1.0, 1.45, bridgeLen)
+      parapet.translate(px, deckY + 0.7, 0)
+      addStone(parapet)
+    }
+
+    for (const endSign of [-1, 1]) {
+      const ramp = new THREE.BoxGeometry(bridgeW - 0.4, 1.6, 28)
+      ramp.rotateX(endSign * 0.14)
+      ramp.translate(0, deckY - 2.3, endSign * (bridgeLen * 0.5 + 12))
+      addStone(ramp)
+    }
+
+    const roadDeck = new THREE.BoxGeometry(bridgeW - 2.1, 0.24, bridgeLen + 4)
+    roadDeck.translate(0, deckY + 0.1, 0)
+    roadDeck.applyMatrix4(mat)
+    deckParts.push(roadDeck)
   }
-
-  // Bridge stone span underside & parapets
-  const spanBody = new THREE.BoxGeometry(bridgeW, 1.9, bridgeLen)
-  spanBody.translate(0, deckY - 0.95, 0)
-  addStone(spanBody)
-
-  for (const px of [-bridgeW * 0.5 + 0.5, bridgeW * 0.5 - 0.5]) {
-    const parapet = new THREE.BoxGeometry(1.0, 1.45, bridgeLen)
-    parapet.translate(px, deckY + 0.7, 0)
-    addStone(parapet)
-  }
-
-  // Approach stone ramps gently dipping into riverbanks
-  for (const endSign of [-1, 1]) {
-    const ramp = new THREE.BoxGeometry(bridgeW - 0.4, 1.6, 28)
-    ramp.rotateX(endSign * 0.14)
-    ramp.translate(0, deckY - 2.3, endSign * (bridgeLen * 0.5 + 12))
-    addStone(ramp)
-  }
-
-  const roadDeck = new THREE.BoxGeometry(bridgeW - 2.1, 0.24, bridgeLen + 4)
-  roadDeck.translate(0, deckY + 0.1, 0)
-  roadDeck.applyMatrix4(mat)
 
   return {
     stone: mergeStaticGeometries(stoneParts),
-    roadDeck,
+    roadDeck: mergeStaticGeometries(deckParts),
+  }
+}
+
+/** Build merged 3D trench earthwork berms and timber parapets conforming to terrain height. */
+function buildTrenchEarthworksGeometry(spec: CountrysideWorldSpec): {
+  berms: THREE.BufferGeometry
+  parapets: THREE.BufferGeometry
+} | null {
+  if (spec.trenches.length === 0) return null
+  const bermParts: THREE.BufferGeometry[] = []
+  const parapetParts: THREE.BufferGeometry[] = []
+  const up = new THREE.Vector3(0, 1, 0)
+  const mat = new THREE.Matrix4()
+  const pos = new THREE.Vector3()
+  const quat = new THREE.Quaternion()
+  const scale = new THREE.Vector3(1, 1, 1)
+
+  for (const trench of spec.trenches) {
+    for (let i = 0; i < trench.points.length - 1; i++) {
+      const [ax, az] = trench.points[i]!
+      const [bx, bz] = trench.points[i + 1]!
+      const segLen = Math.hypot(bx - ax, bz - az)
+      const steps = Math.max(2, Math.floor(segLen / 90))
+      const dx = (bx - ax) / (segLen || 1)
+      const dz = (bz - az) / (segLen || 1)
+      const nx = -dz
+      const nz = dx
+      const heading = Math.atan2(dx, dz)
+
+      for (let s = 0; s < steps; s++) {
+        const f0 = s / steps
+        const f1 = (s + 1) / steps
+        const fm = (f0 + f1) * 0.5
+        const zig = (s % 2 === 0 ? 1 : -1) * 7
+        const wx = ax + (bx - ax) * fm + nx * zig
+        const wz = az + (bz - az) * fm + nz * zig
+        if (Math.abs(wx - sampleRiverCenterX(wz)) < sampleRiverHalfWidth(wz) + 32) continue
+        const wy = sampleTerrainHeight(wx, wz, spec)
+        const bayLen = segLen / steps
+
+        quat.setFromAxisAngle(up, heading)
+        pos.set(wx, wy + 0.55, wz)
+        mat.compose(pos, quat, scale)
+
+        const berm = new THREE.BoxGeometry(9.5, 1.5, bayLen * 0.94)
+        berm.applyMatrix4(mat)
+        bermParts.push(berm)
+
+        const parapet = new THREE.BoxGeometry(2.8, 0.7, bayLen * 0.9)
+        parapet.translate(0, 0.75, 0)
+        parapet.applyMatrix4(mat)
+        parapetParts.push(parapet)
+      }
+    }
+  }
+
+  if (bermParts.length === 0) return null
+  return {
+    berms: mergeStaticGeometries(bermParts),
+    parapets: mergeStaticGeometries(parapetParts),
+  }
+}
+
+/** Build merged 3D structures for supply depots, artillery emplacements, and outer forward airfields. */
+function buildBattlefieldStructuresGeometry(spec: CountrysideWorldSpec): {
+  canvasAndRoofs: THREE.BufferGeometry
+  timberAndCrates: THREE.BufferGeometry
+} | null {
+  const canvasParts: THREE.BufferGeometry[] = []
+  const timberParts: THREE.BufferGeometry[] = []
+  const allLandmarks = getAllWorldLandmarks(spec)
+
+  for (const lm of allLandmarks) {
+    const lx = lm.position[0]
+    const lz = lm.position[2]
+    const baseY = sampleTerrainHeight(lx, lz, spec) - 0.35
+
+    if (lm.kind === 'depot') {
+      // Two corrugated supply sheds + loading platform + stacked supply crates
+      for (const offset of [
+        [-22, -12, 0.18],
+        [18, 10, 0.18],
+      ] as const) {
+        const sx = lx + offset[0]
+        const sz = lz + offset[1]
+        const sy = sampleTerrainHeight(sx, sz, spec) - 0.35
+        const shed = new THREE.BoxGeometry(22, 6.2, 12)
+        shed.rotateY(offset[2])
+        shed.translate(sx, sy + 3.1, sz)
+        canvasParts.push(shed)
+      }
+      const platform = new THREE.BoxGeometry(36, 1.4, 8)
+      platform.translate(lx, baseY + 0.7, lz - 24)
+      timberParts.push(platform)
+      for (const [cx, cz] of [
+        [-10, -24],
+        [0, -24],
+        [12, -24],
+        [2, 22],
+        [-12, 18],
+      ] as const) {
+        const crate = new THREE.BoxGeometry(5.5, 3.2, 4.2)
+        crate.translate(lx + cx, baseY + 2.6, lz + cz)
+        timberParts.push(crate)
+      }
+    } else if (lm.kind === 'artillery') {
+      // Four sandbagged field gun pits with stylized 18-pounder gun barrels
+      for (let g = 0; g < 4; g++) {
+        const gx = lx + (g - 1.5) * 26
+        const gz = lz + (g % 2 === 0 ? -8 : 8)
+        const gy = sampleTerrainHeight(gx, gz, spec) - 0.25
+        const pit = new THREE.CylinderGeometry(6.8, 8.2, 1.8, 8)
+        pit.translate(gx, gy + 0.9, gz)
+        timberParts.push(pit)
+        const barrel = new THREE.BoxGeometry(1.1, 1.1, 7.2)
+        barrel.translate(gx, gy + 2.2, gz - 2.6)
+        canvasParts.push(barrel)
+      }
+    } else if (lm.kind === 'airfield' && lm.id !== 'airfield') {
+      // Secondary forward strip (e.g. Bapaume Forward Strip): 2 canvas hangars + operations hut
+      for (const hz of [-42, 42]) {
+        const hx = lx - 62
+        const hy = sampleTerrainHeight(hx, lz + hz, spec) - 0.35
+        const hangar = new THREE.BoxGeometry(22, 7.2, 24)
+        hangar.translate(hx, hy + 3.6, lz + hz)
+        canvasParts.push(hangar)
+      }
+      const opsHut = new THREE.BoxGeometry(12, 4.2, 16)
+      opsHut.translate(lx - 68, baseY + 2.1, lz)
+      timberParts.push(opsHut)
+    }
+  }
+
+  if (canvasParts.length === 0 && timberParts.length === 0) return null
+  return {
+    canvasAndRoofs: mergeStaticGeometries(canvasParts),
+    timberAndCrates: mergeStaticGeometries(timberParts),
   }
 }
 
@@ -380,10 +541,11 @@ function estimateGeometryBytes(geometries: ReadonlySet<THREE.BufferGeometry>): n
  */
 export function createCountrysideWorld(
   options: WorldBuildOptions = {},
-  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+  specArg?: CountrysideWorldSpec,
 ): CountrysideWorldInstance {
+  const spec = specArg ?? (options.sectorPreset ? getWesternFrontWorldSpec(options.sectorPreset) : WESTERN_FRONT_WORLD_SPEC)
   const quality: WorldQualityPreset = options.quality ?? 'high'
-  const budgets = QUALITY_BUDGETS[quality]
+  const budgets = SECTOR_QUALITY_BUDGETS[spec.sectorPreset][quality]
   const castShadows = options.castShadows ?? quality !== 'low'
 
   const environment: WorldEnvironmentState = {
@@ -443,7 +605,8 @@ export function createCountrysideWorld(
       metalness: 0.35,
     }),
   )
-  const riverGeom = regGeo(buildRiverRibbonGeometry(spec, quality === 'low' ? 40 : 80))
+  const riverSteps = Math.round((quality === 'low' ? 40 : 80) * (spec.sizeMeters / 4000))
+  const riverGeom = regGeo(buildRiverRibbonGeometry(spec, Math.min(200, riverSteps)))
   const riverMesh = new THREE.Mesh(riverGeom, waterMat)
   riverMesh.name = 'somme_river'
   riverMesh.receiveShadow = true
@@ -458,7 +621,7 @@ export function createCountrysideWorld(
   root.add(builtAirfield.group)
 
   // =========================================================================
-  // 4. COUNTRYSIDE LANDMARKS (BRIDGE, CHURCH, INSTANCED VILLAGES & TREES)
+  // 4. COUNTRYSIDE & BATTLEFIELD LANDMARKS (BRIDGES, CHURCH, TRENCHES, DEPOTS, VILLAGES & TREES)
   // =========================================================================
   const countrysideGroup = new THREE.Group()
   countrysideGroup.name = 'countryside'
@@ -514,8 +677,8 @@ export function createCountrysideWorld(
     }),
   )
 
-  // Stone Arch Bridge across the Somme river
-  const bridge = buildStoneBridgeGeometry(spec)
+  // Stone Arch Bridges across the Somme river
+  const bridge = buildStoneBridgesGeometry(spec)
   const bridgeStoneMesh = new THREE.Mesh(regGeo(bridge.stone), stoneMat)
   bridgeStoneMesh.name = 'somme_stone_bridge'
   bridgeStoneMesh.castShadow = castShadows
@@ -540,6 +703,61 @@ export function createCountrysideWorld(
   churchRoofMesh.castShadow = castShadows
   countrysideGroup.add(churchRoofMesh)
 
+  // 3D Trench earthwork berms & timber parapets (2 merged draw calls total)
+  const trenchesBuilt = buildTrenchEarthworksGeometry(spec)
+  if (trenchesBuilt) {
+    const trenchEarthMat = regMat(
+      new THREE.MeshStandardMaterial({
+        color: '#736148',
+        roughness: 0.96,
+        metalness: 0.0,
+      }),
+    )
+    const trenchParapetMat = regMat(
+      new THREE.MeshStandardMaterial({
+        color: '#9e8d6a',
+        roughness: 0.94,
+        metalness: 0.0,
+      }),
+    )
+    const bermMesh = new THREE.Mesh(regGeo(trenchesBuilt.berms), trenchEarthMat)
+    bermMesh.name = 'trench_earthworks'
+    bermMesh.receiveShadow = true
+    const parapetMesh = new THREE.Mesh(regGeo(trenchesBuilt.parapets), trenchParapetMat)
+    parapetMesh.name = 'trench_parapets'
+    parapetMesh.receiveShadow = true
+    countrysideGroup.add(bermMesh, parapetMesh)
+  }
+
+  // Forward supply depots, artillery emplacements, and outer forward airfields (2 merged draw calls total)
+  const battlefieldBuilt = buildBattlefieldStructuresGeometry(spec)
+  if (battlefieldBuilt) {
+    const depotCanvasMat = regMat(
+      new THREE.MeshStandardMaterial({
+        map: textures.canvasHangarMap,
+        color: '#8e8870',
+        roughness: 0.9,
+        metalness: 0.04,
+      }),
+    )
+    const depotTimberMat = regMat(
+      new THREE.MeshStandardMaterial({
+        color: '#6d573a',
+        roughness: 0.92,
+        metalness: 0.02,
+      }),
+    )
+    const canvasStructMesh = new THREE.Mesh(regGeo(battlefieldBuilt.canvasAndRoofs), depotCanvasMat)
+    canvasStructMesh.name = 'battlefield_structures_canvas'
+    canvasStructMesh.castShadow = castShadows
+    canvasStructMesh.receiveShadow = true
+    const timberStructMesh = new THREE.Mesh(regGeo(battlefieldBuilt.timberAndCrates), depotTimberMat)
+    timberStructMesh.name = 'battlefield_structures_timber'
+    timberStructMesh.castShadow = castShadows
+    timberStructMesh.receiveShadow = true
+    countrysideGroup.add(canvasStructMesh, timberStructMesh)
+  }
+
   // Seeded placement of instanced French cottages & farmhouses
   const rng = createSeededRandom(spec.seed + 303)
   const housePlacements: Array<{ x: number; y: number; z: number; rotY: number; sx: number; sy: number; sz: number; wallTint: THREE.Color }> = []
@@ -550,7 +768,8 @@ export function createCountrysideWorld(
     new THREE.Color('#e7dec9'),
   ]
 
-  const villageCenters = spec.landmarks.filter(lm => lm.kind === 'village')
+  const allLandmarks = getAllWorldLandmarks(spec)
+  const villageCenters = allLandmarks.filter(lm => lm.kind === 'village')
   for (const vc of villageCenters) {
     let placed = 0
     let tries = 0
@@ -561,8 +780,9 @@ export function createCountrysideWorld(
       const hx = vc.position[0] + Math.cos(angle) * dist
       const hz = vc.position[2] + Math.sin(angle) * dist
       const surf = sampleSurfaceType(hx, hz, spec)
-      if (surf === 'river' || surf === 'road' || surf === 'runway' || surf === 'apron') continue
-      if (distanceToCountryRoad(hx, hz) < 14) continue
+      if (surf === 'river' || surf === 'road' || surf === 'railway' || surf === 'trench' || surf === 'runway' || surf === 'apron') continue
+      if (distanceToCountryRoad(hx, hz, spec) < 14) continue
+      if (distanceToSupplyRailway(hx, hz, spec) < 14) continue
       const hy = sampleTerrainHeight(hx, hz, spec) - 0.5
       housePlacements.push({
         x: hx,
@@ -581,7 +801,7 @@ export function createCountrysideWorld(
   // Scattered countryside farmhouses along farm plots
   let scatterTries = 0
   let scatterPlaced = 0
-  while (scatterPlaced < budgets.scatterFarms && scatterTries < 400) {
+  while (scatterPlaced < budgets.scatterFarms && scatterTries < budgets.scatterFarms * 25) {
     scatterTries += 1
     const hx = (rng() - 0.5) * (spec.sizeMeters * 0.72)
     const hz = (rng() - 0.5) * (spec.sizeMeters * 0.72)
@@ -589,6 +809,7 @@ export function createCountrysideWorld(
     const surf = sampleSurfaceType(hx, hz, spec)
     if (surf !== 'farmland') continue
     if (Math.abs(hx - sampleRiverCenterX(hz)) < sampleRiverHalfWidth(hz) + 45) continue
+    if (distanceToTrenchBelt(hx, hz, spec) < 75) continue
     housePlacements.push({
       x: hx,
       y: sampleTerrainHeight(hx, hz, spec) - 0.5,
@@ -635,6 +856,7 @@ export function createCountrysideWorld(
     new THREE.Color('#8c7a3e'), // touch of warm golden ochre
   ]
 
+  const secondaryAirfields = spec.extendedLandmarks.filter(lm => lm.kind === 'airfield')
   const treePlacements: Array<{ x: number; y: number; z: number; rotY: number; sx: number; sy: number; color: THREE.Color }> = []
   const isClearOfAirfieldCorridor = (x: number, z: number): boolean => {
     // Keep graded airfield, service apron, and perimeter clear
@@ -643,7 +865,24 @@ export function createCountrysideWorld(
     if (Math.abs(x) < 70 && z > spec.airfield.runwayBounds.minZ - 360 && z < spec.airfield.runwayBounds.maxZ + 360) {
       return false
     }
+    // Keep outer forward strips clear of trees
+    for (const sf of secondaryAirfields) {
+      if (Math.hypot(x - sf.position[0], z - sf.position[2]) < 260) return false
+    }
     return true
+  }
+
+  const copses: Array<readonly [number, number, number]> = [
+    [-780, -420, 230],
+    [1080, -860, 210],
+    [-940, 740, 220],
+    [1140, 620, 200],
+    [-320, -860, 140],
+  ]
+  for (const lm of spec.extendedLandmarks) {
+    if (lm.kind === 'forest') {
+      copses.push([lm.position[0], lm.position[2], 260])
+    }
   }
 
   let treeTries = 0
@@ -653,14 +892,6 @@ export function createCountrysideWorld(
     let tz: number
     const mode = rng()
     if (mode < 0.34) {
-      // Cluster densely in Bois de la Cote woodland & secondary copses
-      const copses: ReadonlyArray<readonly [number, number, number]> = [
-        [-780, -420, 230],
-        [1080, -860, 210],
-        [-940, 740, 220],
-        [1140, 620, 200],
-        [-320, -860, 140],
-      ]
       const copse = copses[Math.floor(rng() * copses.length)]!
       const a = rng() * Math.PI * 2
       const r = Math.sqrt(rng()) * copse[2]
@@ -680,8 +911,12 @@ export function createCountrysideWorld(
 
     if (!isClearOfAirfieldCorridor(tx, tz)) continue
     const surf = sampleSurfaceType(tx, tz, spec)
-    if (surf === 'river' || surf === 'road' || surf === 'runway' || surf === 'apron') continue
-    if (distanceToCountryRoad(tx, tz) < 16) continue
+    if (surf === 'river' || surf === 'road' || surf === 'railway' || surf === 'trench' || surf === 'depot' || surf === 'runway' || surf === 'apron') {
+      continue
+    }
+    if (distanceToCountryRoad(tx, tz, spec) < 16) continue
+    if (distanceToSupplyRailway(tx, tz, spec) < 14) continue
+    if (distanceToTrenchBelt(tx, tz, spec) < 42) continue
     if (Math.abs(tx - sampleRiverCenterX(tz)) < sampleRiverHalfWidth(tz) + 12) continue
 
     const ty = sampleTerrainHeight(tx, tz, spec) - 0.3
