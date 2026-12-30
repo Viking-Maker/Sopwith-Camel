@@ -1358,7 +1358,7 @@ async function start() {
       status.hidden = !display.flightInstruments && !signal && !team.spectating
       status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
         : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal
-          : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
+          : wing.departure ? 'No. 2 · ' + wing.departure.label : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
       element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating || team.session.wingmanLanded
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
@@ -1715,8 +1715,8 @@ async function start() {
       spectating: current.spectating,
       report: current.session.report,
       planes: Object.fromEntries(roles.map(role => {
-        const { id, state, stats, status, order, damage, returningToBase } = current.planes[role]
-        return [role, { id, position: state.position.toArray(), stats, status, order, damage, returningToBase }]
+        const { id, state, stats, status, order, damage, returningToBase, departure } = current.planes[role]
+        return [role, { id, position: state.position.toArray(), stats, status, order, damage, returningToBase, departure }]
       })),
     }
   }

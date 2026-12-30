@@ -1,6 +1,6 @@
 # DS21 - Autonomous wingman takeoff and formation join trials
 
-DS21 is an isolated, deterministic departure controller and trial harness for a campaign wingman starting on the ground. It follows the [DS19 landing approach](WINGMAN_LANDING.md) and #89/DS20, and does not change the live game, campaign start, map, HUD, service, orders, saves, shared physics or the existing airborne campaign wingman. A later task (DS22) will connect this controller to live missions.
+DS21 is an isolated, deterministic departure controller and trial harness for a campaign wingman starting on the ground. It follows the [DS19 landing approach](WINGMAN_LANDING.md) and #89/DS20, and does not change the live game, campaign start, map, HUD, service, orders, saves, shared physics or the existing airborne campaign wingman. DS22 now connects this controller to live campaign missions; see [DS22 live campaign integration](#ds22---live-campaign-wingman-departure-and-formation-join) below. The isolated DS21 manifest and results remain unchanged.
 
 The controller accepts flight observations, field geometry, runway occupancy and the moving lead pose, then returns ordinary player controls (`roll`, `pitch`, `power`, `brake`, with `boost: false` and `fire: false`). Every trial advances the real production Camel `Flight.tick` at 60 Hz using the actual gear, terrain surface, throttle, stall, ground roll and SectorTurn behavior for the wingman, lead and optional player. No wingman pose is written after setup, no aircraft is immune, no shared physics is changed, and test harness modules are never imported into gameplay.
 
@@ -146,4 +146,133 @@ It prints the full manifest table, acceptance limits, summary, CPU cost, represe
 - **East start duration:** the realistic 6 m/s east taxi plus lineup, takeoff and join takes 133.7-139.5 s, within the 180 s timeout with about 40 s margin. A longer blocked hold at hold-short (70 s test) takes 151.7 s, about 28 s margin.
 - **Cancellation/abort behavior:** ground abort parks with brake/idle; airborne abort flies straight level/climb at safe altitude rather than orbiting or returning to base. `aborted` does not auto-resume; a caller must reset/reissue. No magical refuel, repair or repositioning exists.
 - **Camel-specific tuning:** air controls use the production Camel drag/thrust numbers (`0.0028`, `7`, `9.81`); another aircraft profile would need retuning or configuration.
-- **Scope:** isolated controller and trials only. No live campaign integration, map, HUD, service, orders or save changes; no merge or deployment. The next task (DS22) owns wiring this controller into live missions.
+- **Scope:** isolated controller and trials only. DS22 now wires the controller into live campaign missions; the isolated DS21 manifest, trial harness, acceptance limits and benchmark remain unchanged.
+
+---
+
+# DS22 - Live campaign wingman departure and formation join
+
+DS22 connects [DS21](#ds21---autonomous-wingman-takeoff-and-formation-join-trials) to live campaign missions without changing strategic rules, saves, damage, gunnery, service, the [DS20 landing controller](WINGMAN_RETURN.md), #77 sector work, #93 tactical map or the standalone patrol/dogfight modes.
+
+## Modules and handoff
+
+- `src/simulation/wingman-departure.ts` - `WingmanDeparture`, the live adapter for one campaign wingman, plus `wingmanDeparturePose()`, `WINGMAN_DEPARTURE_START`, concise phase labels and snapshot types. It owns one DS21 controller and one real production `Flight` for the wingman while departure is active.
+- `src/campaign/mission.ts` - when a second serviceable Camel and an active wingman are assigned, the wingman starts on the ground at the surveyed east parking spot `(75, -65)`, heading `90 deg` (east), built with `groundPose` and the player's actual production Camel gear. The existing stable identity (`camel-2`, pilot P2, wing plane serial/damage/fuel/ammunition) is kept. A solo mission has no ground wingman and no departure system.
+- `src/simulation/combat-session.ts` - optional `wingmanDeparture` session option, `wingmanDeparture` getter and `departure` snapshot on `aircraft('wingman')`. `restart()` resets and restarts grounded departure; `command()` and `step()` keep a single controller owner and coordinate departure, Return to Base and loss.
+- `src/flight/team-flight.ts` - passes the player's actual `game.grounded` state into `CombatSession.step` so the live departure priority sees real takeoff/abort/service state rather than inferring it from altitude.
+- `src/flight/entry.ts` - the existing No. 2 readout uses the departure label (`Taxiing`, `Holding`, `Lining up`, `Takeoff`, `Climbing`, `Joining`, `Formation`, `Unable to depart`) while departure is active, then falls back to DS20 or the existing AI status. Campaign structured test state also exposes `departure`.
+
+
+
+## Single owner, one tick and ground start
+
+1. `CombatSession` starts the live adapter only when `wingmanDeparture` is configured and the wingman is present. Each fixed tick `CombatSession.step()` calls `WingmanDeparture.prepare()` once with live non-wingman traffic and the player state, then supplies exactly one manual wingman entry with an `advancePose` hook.
+2. `WingmanDeparture.advance()` runs either one DS21 controller `step()` plus one real `Flight.tick(controls, true)`, or the safe held/abort controls, and returns the resulting state. `Sortie` adopts it and does not call `stepFlight` a second time. Pause returns before any work; resume continues the same fixed-step state.
+3. The live wingman keeps its `AircraftDamage` object, fuel state and ammunition counters. Campaign fuel expenditure continues through the existing `wingThrottle`/`service.expend` path, damage/fire steps in `Sortie`, and shots/ammunition remain owned by the existing session. The controller emits only `roll`, `pitch`, `power` and `brake`, always with `boost: false` and `fire: false`. No pose is written after setup, no repair/refuel/reposition/immunity is added and no shared physics is changed.
+4. The player starts on the runway; the wingman starts on the east grass parking spot, taxis the surveyed DS21 route to the north hold-short point, waits while the player is on or near the strip, lines up only after clearance, rolls, climbs, joins the existing V station and hands off. The same `groundPose` and real gear height (~1.1 m) apply.
+
+## Player priority, hold, abort and blocked strip
+
+- `departureRunwayOccupancy()` runs on live traffic each tick. Any other live aircraft on the runway footprint at low clearance/grounded, or committed to the 600 m final corridor within 25 deg of the axis, blocks departure. Grounded player traffic anywhere (including off-strip after an abort) adds the live priority hold `lead-grounded:camel-1`; runway traffic keeps its geometric reason such as `runway:camel-1`.
+- While blocked in `hold`, the wingman commands idle throttle and full brake at the hold-short/runway point. It never enters the runway while occupied and never starts the takeoff roll while the player is grounded. A player rolling and braking to a stop on the strip holds the wingman until the player clears or takes off again.
+- Continuous blockage accumulates against `holdLimitSeconds` (default 60 s) and enters the explicit grounded `aborted` state (`Unable to depart`), stopped on the ground with no launch. There is no auto-resume after this explicit abort; a new sortie is needed. The DS21 cancellation behavior is reused for player loss.
+- The DS21 east taxi survey is unchanged: `x = 82 m` corridor, hold-short at `(55, -315)`, 8 m to the east plateau edge, 16.3 m from the surveyed Lewis pit edge in isolated trials, and clear of the west apron/service zone.
+
+## Join, handoff and no simultaneous controllers
+
+- DS21's join phase targets the live player as moving lead using the session formation layout (V, 60 m spacing, slot 1). The player sees their actual airframe state, not a copied manifest pose.
+- Once the controller reports `formation` with station error `<= 20 m`, the live adapter requires **5 continuous seconds** on station (300 fixed ticks, matching DS21's stable-join rule). It then stops owning controls; on the next fixed tick the existing C10/Sortie formation AI (`station`/`join`) flies the wingman under its stored order (`engage-freely` by default or any player-issued order). There is no teleport, no double `Flight.tick` and no tick where both controllers write.
+- Measured fixed-step continuity across the full departure, join and handoff: maximum wingman movement **0.7449 m per tick** at 60 Hz; handoff state matches the controller's last physical state. After handoff the wingman remains alive, keeps its identity and order, and continues under Sortie AI.
+
+## Orders, Return to Base, player landing/service and early filing
+
+- Orders are accepted through the existing `CombatSession.command`/`Sortie.command` path while departure is active and stored on the live aircraft. Non-Return orders (for example `cover-me`, `form-up`, `engage-freely`, attack/protect) do not reset departure; after handoff the AI applies the stored order. The existing order acknowledgement/readout is preserved.
+- **Return to Base while grounded:** the order is stored and the departure adapter brakes/holds safely (`Holding`) instead of starting the DS19 landing approach from the ground. No `WingmanReturn` snapshot is created, so controllers never overlap. A subsequent non-Return order releases the hold and resumes the departure controller from its live state.
+- **Return to Base while airborne during departure:** departure stops immediately and the same live airframe hands off to the DS20 `WingmanReturn` landing/taxi/park flow. `departure` becomes `null`, `returningToBase` becomes active and the order is `return-to-base`.
+- **Player abort:** rolling/braking to a stop on the strip or taxiing to a grounded off-strip position (for example `(64, 170)`) holds the wingman safely with zero throttle and zero ground speed after settling; the wingman does not launch or enter the runway until the player is airborne/clear.
+- **Player loss:** grounded departure cancels into the safe grounded `aborted` brake/hold state; airborne departure cancels into DS21's safe 85 m AGL straight/climb abort controls and stays under the single departure adapter rather than dropping an airborne low wingman into uncontrolled `stepFlight`. The order becomes `engage-freely`; the campaign then files through the existing loss path.
+- **Wingman damage:** live and pre-existing damage is applied through the shared damage object each tick; pre-departure engine/structure damage, mid-departure hits, fuel consumption and ammunition stores are preserved. A destroyed wingman stops the adapter through the normal ledger path. No magical repair, refuel or recovery is introduced.
+- **Player lands, services and issues Return to Base without resetting the sortie:** covered by `src/campaign/wingman-departure.test.ts`. After the wingman has joined and handed off, the player lands on the west apron, requests/completes repair service, then issues Return to Base to the still-airborne wingman; the session tick continues monotonically, the mission revision does not change until filing, the wingman lands/taxis/parks clear of the strip and the sortie files once. The DS20 campaign integration suite and Playwright suite were updated to the new ground start and still cover holding, go-around, landing, taxi, parking, player service, loss and early filing.
+- **Early filing:** filing while the wingman is still grounded/taxiing or while airborne after departure preserves observed damage/fuel/stores, records the wingman as returned with no invented landing/touchdown fields, and commits one campaign turn (idempotent repeat save). Fuel consumption continues while the wingman taxis; ammunition is unchanged because the controller never fires.
+- **Objectives and filing:** campaign mission objectives still read only the player's `Flight` takeoff/position state. A wingman taxiing or taking off does not start the intercept/defence timers or complete patrol. All three existing missions are covered by a new integration test that verifies the player takeoff trigger, objective completion and exactly one squadron update per filing; existing mission tests and the Playwright campaign sweep also pass.
+
+## Verification results
+
+Run from the repository root:
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:e2e -- campaign-departure.spec.ts campaign-wingman.spec.ts campaign-missions.spec.ts
+```
+
+Additional focused commands:
+
+```sh
+npx vitest run src/simulation/wingman-departure.test.ts src/campaign/wingman-departure.test.ts
+npx vitest run src/campaign/wingman-return.test.ts src/campaign/mission.test.ts
+DS22_BENCH=1 npx vitest run src/simulation/wingman-departure-live-bench.test.ts --reporter=verbose --silent=false
+# PowerShell: $env:DS22_BENCH='1'; npx vitest run src/simulation/wingman-departure-live-bench.test.ts --reporter=verbose --silent=false
+```
+
+Final local verification on Windows Node 24.20.0: `npm run typecheck` passed; `npm run lint` passed; `npm test` passed 397 tests with 5 opt-in/skipped across 54 files; `npm run build` passed. The targeted Chromium Playwright specs `campaign-departure`, `campaign-wingman` and `campaign-missions` passed. A full parallel Chromium sweep passed 191/195; the 4 unrelated failures were parallel-load asset/screenshot timeouts in `flight.spec.ts`, `integration.spec.ts`, `squadron-roll.spec.ts` and `startup.spec.ts`, and all 4 passed on isolated 2-worker rerun (35/35 tests passed). The opt-in benchmark and fixed-step tests verify deterministic replay and no double ticks:
+
+- **Benchmark replay:** player delayed 60 s on the runway, then straight diagonal moving lead; 10,645 fixed ticks (177.4 s) to handoff, median **133.8 ms total / 12.57 us per tick** on Windows Node 24.20.0, digest `e3f6d43f`, maximum wingman movement **0.7449 m/tick**. Timings vary with load and include the player/lead physics, all session events and harness; no browser/render/DOM cost is included.
+- **Pause/resume and replay trace:** `src/simulation/wingman-departure.test.ts` runs the scripted delayed departure twice and with a 120-tick pause; all three runs produce identical trace arrays, digests, final states, ticks and snapshots. Paused ticks return `null` without changing the wingman state or snapshot.
+- **Fixed-step determinism:** the 60 Hz physics and controller are independent of render cadence through `TeamFlight`'s existing fixed accumulator; no wall-clock/time-step state is used by the adapter.
+
+### Representative replay trace
+
+Selected rows from the benchmark trace (phase changes plus key samples; full trace is printed by the command above). `blocked` is the departure priority state; `err` is station error in metres while joining:
+
+| t (s) | Controller | Label | x | y | z | Speed | Throttle | Blocked | err |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 0.0 | taxi | Taxiing | 75.0 | 1.1 | -65.0 | 0.0 | 0.01 | yes | - |
+| 10.0 | taxi | Taxiing | 83.0 | 1.1 | -85.7 | 5.7 | 0.20 | yes | - |
+| 40.0 | taxi | Taxiing | 82.2 | 1.2 | -265.6 | 6.0 | 0.16 | yes | - |
+| 55.6 | hold | Holding | 58.1 | 1.1 | -315.2 | 0.1 | 0.00 | yes | - |
+| 60.0 | hold | Holding | 58.1 | 1.1 | -315.2 | 0.0 | 0.00 | yes | - |
+| 70.0 | hold | Holding | 58.1 | 1.1 | -315.2 | 0.0 | 0.00 | yes | 433.3 |
+| 72.7 | lineup | Lining up | 58.1 | 1.1 | -315.2 | 0.0 | 0.01 | no | 359.1 |
+| 87.5 | takeoff | Takeoff | 3.2 | 1.1 | -309.9 | 3.4 | 0.18 | no | 279.6 |
+| 92.5 | climb | Climbing | 2.0 | 1.3 | -247.7 | 24.2 | 1.00 | no | 437.1 |
+| 107.1 | join | Joining | 1.2 | 55.1 | 253.5 | 36.3 | 0.60 | no | 1073.5 |
+| 120.0 | join | Joining | -298.5 | 82.4 | 401.0 | 42.4 | 1.00 | no | 1085.4 |
+| 135.0 | join | Joining | -806.9 | 84.9 | 229.0 | 27.9 | 0.30 | no | 570.5 |
+| 150.0 | join | Joining | -1206.5 | 85.0 | 430.0 | 37.0 | 0.63 | no | 150.1 |
+| 170.0 | join | Joining | -873.9 | 85.0 | 902.0 | 32.7 | 0.37 | no | 19.5 |
+| 172.4 | formation | Formation | -796.1 | 85.0 | 911.5 | 31.8 | 0.35 | no | 12.0 |
+| 175.0 | formation | Formation | -715.8 | 85.0 | 917.4 | 31.0 | 0.35 | no | 7.2 |
+| 177.4 | handoff | holding | -641.7 | 85.0 | 916.7 | 30.4 | 0.35 | no | - |
+
+The `formation` rows are the 5 s stable-join window; at 177.4 s the departure snapshot is `null` and Sortie formation AI has taken over.
+
+## Browser evidence and tests
+
+Captured by `e2e/campaign-departure.spec.ts` and copied to [docs/screenshots/ds22](screenshots/ds22):
+
+- [Taxiing](screenshots/ds22/ds22-01-taxiing.jpg) -> [Holding behind player](screenshots/ds22/ds22-02-holding.jpg) -> [Takeoff](screenshots/ds22/ds22-03-takeoff.jpg) -> [Climbing](screenshots/ds22/ds22-04-climb.jpg)
+- [Joining](screenshots/ds22/ds22-05-join.jpg) -> [Formation](screenshots/ds22/ds22-06-formation.jpg) -> [Handoff to formation AI](screenshots/ds22/ds22-07-handoff.jpg)
+- [Early filing ground state](screenshots/ds22/ds22-08-early-ground.jpg) -> [Player landed early](screenshots/ds22/ds22-09-early-landed.jpg) -> [Early report](screenshots/ds22/ds22-10-early-report.jpg) -> [Early reloaded log](screenshots/ds22/ds22-11-early-log.jpg)
+
+Regression coverage added or updated:
+
+- `src/simulation/wingman-departure.test.ts` (7 fast tests) - east ground start/actual gear/heading, delayed player priority hold, taxi/takeoff/climb/join/5 s handoff continuity and max movement, player abort roll+brake+resume, blocked strip/off-strip hold and persistent ground abort, player loss grounded/airborne cancellation, live/pre-existing damage + mid-departure hit + ammo/order handling + grounded/airborne Return to Base switch, pause/resume and replay trace equality.
+- `src/campaign/wingman-departure.test.ts` (6 fast tests) - present grounded wingman and solo no-wingman start, player land/service/Return to Base without sortie reset and one save, early filing with preserved damage/fuel/stores/order and no invented landing, and all three missions (`patrol`, `intercept`, `defence`) verifying the player-only takeoff trigger, objective completion and one squadron update per filing.
+- `src/campaign/wingman-return.test.ts` (5 tests) and `e2e/campaign-wingman.spec.ts` (2 Chromium tests) - adapted from the old airborne wingman start to the new ground departure/join flow while preserving DS20 runway priority, go-around, landing/taxi/park, player service, loss replacement and early filing coverage. `src/campaign/mission.test.ts` and `e2e/campaign-missions.spec.ts` were updated/re-run for the ground start.
+- `src/simulation/wingman-departure-live-bench.test.ts` - opt-in `DS22_BENCH=1` replay trace and CPU check.
+- `e2e/campaign-departure.spec.ts` - 2 Chromium tests: full ground-start hold/depart/join/formation/handoff with No. 2 HUD labels and screenshots; early filing while the wingman is still on the ground/taxiing with one saved report and no landing fields.
+
+Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending owner verification; all browser checks above use headless Chromium with SwiftShader emulation, not physical devices.
+
+## Limitations and coordination with AG17.5
+
+- **Field and route assumptions:** Vert Galant's flat north-south strip, east parking spot and surveyed taxi corridor are assumed, as in DS21. Dynamic obstacle detection, other parking layouts, sloped strips or arctic/other airfield geometry require extending the contract. Scenery still has no shared collision physics; the cleared route is survey-based.
+- **Grounded Return to Base:** issuing Return to Base while the wingman is still grounded holds/brakes at its current ground position rather than taxiing back to a parking spot. Issuing it during a takeoff roll can leave it stopped on the strip. A new non-Return order releases the hold and resumes departure. Airborne Return to Base hands off to DS20 normally.
+- **Persistent blockage abort:** after `holdLimitSeconds` (60 s) of continuous blockage at hold-short, departure enters explicit grounded `aborted` and does not auto-resume within that sortie. Filing remains available; a new sortie resets departure.
+- **Player loss and early filing:** player loss cancels departure safely (grounded brake/hold or airborne 85 m AGL abort controls). Campaign loss auto-files immediately; if a simulation continues for test inspection, the aborted wingman stays under safe abort controls rather than auto-landing. Early filing records only observed aircraft state with no invented landing.
+- **Damage:** damaged wingmen still follow actual `Flight.tick` physics and may crash or fail to complete takeoff; the controller does not add immunity or auto-repair. A destroyed wingman stops the adapter through the normal loss ledger.
+- **AG17.5 expanded flight boundaries:** DS22's live adapter delegates physics and boundary guidance to the production `Flight`/`SectorTurn`/`ground` contracts and contains no hardcoded 1.6 km boundary. AG17.5 (#105) will derive the flyable envelope from terrain bounds and expand `SectorTurn`/`Flight.tick` range handling while preserving the 4 km fallback and 20 km experiment. DS22 live departure/join and DS20 Return to Base will inherit that envelope automatically; the isolated DS21 manifest/trials remain intentionally scoped to the 1.6 km field. The Vert Galant runway/east parking plateau (`maxX + 45 = 90 m`) and taxi survey should remain unchanged for the existing route. Shared dependency and re-test note was posted on PR #105; re-run the DS22 and DS20 tests after AG17.5 lands.
+- **Device coverage:** no physical Xbox Series X, Android phone or iPad mini 4 verification was performed here. Browser evidence is Chromium emulation only.

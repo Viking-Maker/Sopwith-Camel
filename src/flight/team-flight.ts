@@ -59,7 +59,7 @@ export class TeamFlight {
           } : undefined,
           trigger: !!input.fire && (!this.mission || (this.mission.armed && !this.mission.switching)),
           boost: game.boosting, leveling: game.leveling, sectorAid: !this.mission,
-        })
+        }, this.mission ? game.grounded : undefined)
       if (!events) break
       for (const { event } of events.hits) {
         if (event.targetId !== this.observer.id) continue

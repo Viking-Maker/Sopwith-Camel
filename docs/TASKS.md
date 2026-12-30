@@ -1,5 +1,9 @@
 # Work queue
 
+## DS22 — Live campaign wingman departure and formation join — In review
+
+A present campaign wingman starts grounded at the clear east parking spot and uses the DS21 controller with real Camel gear for taxi, player-priority hold, takeoff, climb, join and formation handoff; solo missions have no ground wingman. Orders, damage, fuel, ammunition, player abort/loss, blocked strip, grounded/airborne Return to Base, early filing and all three mission objectives/filings are covered. See [Wingman Departure](WINGMAN_DEPARTURE.md#ds22---live-campaign-wingman-departure-and-formation-join), `docs/screenshots/ds22/` and PR #105 for AG17.5 expanded-boundary coordination. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## AG17 · Expand the Western Front battlefield · In review
 
 Synced with `develop` (`4739369`) on `antigravity/ag17-battlefield` (PR #97). Adopts `8 km × 8 km` as the recommended production Western Front sector with deterministic roads, supply railway, front-line/reserve trenches, Vert Galant Supply Depot, Allied Field Battery, Bray Stone Crossing, and outer-sector landmarks (including Bapaume Forward Strip), while keeping `4 km` fallback and `20 km` experiment isolated (`?sector=4km|8km|20km`). Syncs matching battlefield landmarks onto the operational briefing and AG16 tactical maps while preserving Vert Galant geometry, approach clearance, service zones, mission balance, and campaign saves. See [WORLD.md](WORLD.md#expanded-western-front-battlefield-ag17) for repeatable 4 km / 8 km / 20 km measurements and before/after captures. Physical Xbox Series X, Android phone, and iPad mini 4 verification remains pending.
