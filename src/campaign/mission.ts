@@ -17,6 +17,7 @@ export class CampaignMission extends FieldOperations {
   private elapsed = 0
   private airborne = 0
   private visited = false
+  get patrolVisited() { return this.visited }
   private decision?: Objective
   private failureReason?: string
   get objective() { return this.decision }
