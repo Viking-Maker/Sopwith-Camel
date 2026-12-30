@@ -579,16 +579,19 @@ async function start() {
     const activeWarnings = new Map(warnings.map(warning => [warning.key, warning]))
     for (const [key, chip] of safetyWarningEls) {
       const warning = activeWarnings.get(key)
-      chip.hidden = !warning
+      if (chip.hidden === !warning) continue
       if (warning) {
         chip.textContent = warning.label
         chip.dataset.severity = warning.severity
+        chip.hidden = false
       } else {
+        chip.hidden = true
         chip.textContent = ''
         chip.removeAttribute('data-severity')
       }
     }
-    safetyWarnings.hidden = warnings.length === 0
+    const hideWarnings = warnings.length === 0
+    if (safetyWarnings.hidden !== hideWarnings) safetyWarnings.hidden = hideWarnings
 
     const conditionStatus = element('conditionStatus')
     conditionStatus.textContent = statusText
