@@ -51,13 +51,13 @@ test('fresh campaign shows control, relative priority and unbounded projections'
   expect(stakes.missions.patrol.priority).toBe('Low')
   expect(stakes.missions.intercept.priority).toBe('Moderate')
   expect(stakes.missions.defence.priority).toBe('High')
-  expect(stakes.missions.patrol.priorityRank).toBe(3)
-  expect(stakes.missions.intercept.priorityRank).toBe(2)
+  expect(stakes.missions.patrol.priorityRank).toBe(5)
+  expect(stakes.missions.intercept.priorityRank).toBe(3)
   expect(stakes.missions.defence.priorityRank).toBe(1)
   expect(stakes.missions.patrol.stake).toBe(1)
   expect(stakes.missions.intercept.stake).toBe(5)
   expect(stakes.missions.defence.stake).toBe(15)
-  expect(stakes.priorityOrder).toEqual(['defence', 'intercept', 'patrol'])
+  expect(stakes.priorityOrder).toEqual(['defence', 'escort', 'intercept', 'recon', 'patrol'])
 
   expect(stakes.missions.patrol.outcomes.completed).toMatchObject({
     actualChange: 1, projectedControl: 51, enemySupply: 'denied', enemyStage: 0, enemyAdvanceMetres: 0,
@@ -86,7 +86,7 @@ test('fresh campaign shows control, relative priority and unbounded projections'
   expect(formatSignedPoints(-4)).toBe('-4 pp')
   expect(formatControlRange(50, 51)).toBe('50% \u2192 51%')
   expect(formatPriorityOrder(stakes)).toBe(
-    'Airfield Defence (High) \u00b7 Interception (Moderate) \u00b7 Combat Patrol (Low)',
+    'Airfield Defence (High) \u00b7 Escort (Moderate) \u00b7 Interception (Moderate) \u00b7 Reconnaissance (Moderate) \u00b7 Combat Patrol (Low)',
   )
   expect(formatEnemySupplyReport(stakes)).toBe('No prior sector reports')
 })

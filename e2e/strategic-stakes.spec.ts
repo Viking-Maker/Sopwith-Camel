@@ -273,11 +273,13 @@ test('fresh Mission Orders shows control, priorities, projections and resupply w
   await expect(overview.locator('[data-field="enemy-supply-advance"]')).toHaveText('0 m advanced')
   await expect(overview.locator('[data-field="enemy-supply-report"]')).toHaveText('No prior sector reports')
   await expect(overview.locator('[data-field="priority-order"]')).toHaveText(
-    'Airfield Defence (High) \u00b7 Interception (Moderate) \u00b7 Combat Patrol (Low)',
+    'Airfield Defence (High) \u00b7 Escort (Moderate) \u00b7 Interception (Moderate) \u00b7 Reconnaissance (Moderate) \u00b7 Combat Patrol (Low)',
   )
   await expectNoInteractiveStakes(page)
 
   const options = [
+    { mission: 'recon', title: 'Reconnaissance', priority: 'Moderate priority', stake: '3-point maximum swing', changes: ['+3 pp', '-2 pp', '-1 pp'] },
+    { mission: 'escort', title: 'Escort', priority: 'Moderate priority', stake: '8-point maximum swing', changes: ['+8 pp', '-6 pp', '-1 pp'] },
     { mission: 'patrol', title: 'Combat Patrol', priority: 'Low priority', stake: '1-point maximum swing', changes: ['+1 pp', '-1 pp', '-1 pp'] },
     { mission: 'intercept', title: 'Interception', priority: 'Moderate priority', stake: '5-point maximum swing', changes: ['+5 pp', '-4 pp', '-1 pp'] },
     { mission: 'defence', title: 'Airfield Defence', priority: 'High priority', stake: '15-point maximum swing', changes: ['+15 pp', '-15 pp', '-1 pp'] },
@@ -301,7 +303,7 @@ test('fresh Mission Orders shows control, priorities, projections and resupply w
       title: 'Combat Patrol',
       objective: 'Fly within 300 m of the north patrol point and clear both Dr.Is.',
       priority: 'Low priority',
-      rank: '3 of 3 by control swing',
+      rank: '5 of 5 by control swing',
       success: { change: '+1 pp', projection: '50% \u2192 51%', supply: 'Enemy supply denied', stage: 'stage 0 of 2', advance: '0 m' },
       failure: { change: '-1 pp', projection: '50% \u2192 49%', supply: 'Enemy supply delivered', stage: 'stage 1 of 2', advance: '75 m' },
       withdrawal: { change: '-1 pp', projection: '50% \u2192 49%', supply: 'Enemy supply unchanged', stage: 'stage 0 of 2', advance: '0 m' },
@@ -311,7 +313,7 @@ test('fresh Mission Orders shows control, priorities, projections and resupply w
       title: 'Interception',
       objective: 'Bring down Dr.I 1 within three minutes of takeoff.',
       priority: 'Moderate priority',
-      rank: '2 of 3 by control swing',
+      rank: '3 of 5 by control swing',
       success: { change: '+5 pp', projection: '50% \u2192 55%', supply: 'Enemy supply denied', stage: 'stage 0 of 2', advance: '0 m' },
       failure: { change: '-4 pp', projection: '50% \u2192 46%', supply: 'Enemy supply delivered', stage: 'stage 1 of 2', advance: '75 m' },
       withdrawal: { change: '-1 pp', projection: '50% \u2192 49%', supply: 'Enemy supply unchanged', stage: 'stage 0 of 2', advance: '0 m' },
@@ -321,7 +323,7 @@ test('fresh Mission Orders shows control, priorities, projections and resupply w
       title: 'Airfield Defence',
       objective: 'Stay within 1 km of Vert Galant for 90 airborne seconds or clear both raiders. Leaving the perimeter fails the defence.',
       priority: 'High priority',
-      rank: '1 of 3 by control swing',
+      rank: '1 of 5 by control swing',
       success: { change: '+15 pp', projection: '50% \u2192 65%', supply: 'Enemy supply denied', stage: 'stage 0 of 2', advance: '0 m' },
       failure: { change: '-15 pp', projection: '50% \u2192 35%', supply: 'Enemy supply delivered', stage: 'stage 1 of 2', advance: '75 m' },
       withdrawal: { change: '-1 pp', projection: '50% \u2192 49%', supply: 'Enemy supply unchanged', stage: 'stage 0 of 2', advance: '0 m' },
@@ -487,7 +489,7 @@ async function pressPad(page: Page, button: number): Promise<void> {
   }, button)
 }
 
-test('controller browses all three orders on Xbox layout with Launch focused', async ({ page }) => {
+test('controller browses all five orders on Xbox layout with Launch focused', async ({ page }) => {
   const seeded = makeFresh('ds23-xbox')
   await installXboxPad(page)
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -502,6 +504,13 @@ test('controller browses all three orders on Xbox layout with Launch focused', a
   await pressPad(page, 13)
   await expect(intercept).toBeFocused()
   await pressPad(page, 13)
+  await expect(defence).toBeFocused()
+  await pressPad(page, 13)
+  await expect(page.getByRole('button', { name: 'Reconnaissance', exact: true })).toBeFocused()
+  await pressPad(page, 13)
+  await expect(page.getByRole('button', { name: 'Escort', exact: true })).toBeFocused()
+  await pressPad(page, 12)
+  await pressPad(page, 12)
   await expect(defence).toBeFocused()
   await pressPad(page, 12)
   await expect(intercept).toBeFocused()

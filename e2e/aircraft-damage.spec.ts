@@ -46,6 +46,13 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   page.on('pageerror', err => errors.push(err.message))
 
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })

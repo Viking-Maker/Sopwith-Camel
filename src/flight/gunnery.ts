@@ -9,7 +9,6 @@ import {
   type Vec3,
 } from '../combat/index.ts'
 import { flightTelemetry, STEP_SECONDS } from '../physics/flight.ts'
-import { surface } from './ground.ts'
 import type { Flight } from './simulation.ts'
 
 export interface PracticeTargetSpec {
@@ -232,7 +231,7 @@ export class GunnerySession {
   stepFromFlight(
     flight: Flight,
     trigger: boolean,
-    terrain: Terrain = surface,
+    terrain: Terrain = flight.surface,
     extraTargets?: readonly Target[],
     onExternalHit?: (impact: Impact) => void,
   ): void {

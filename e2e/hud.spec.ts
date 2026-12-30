@@ -57,6 +57,7 @@ test('HUD presets carry into flight and pause overrides stay independent', async
     for (const selector of ['#reticle', '#leadPip', '#compass', 'footer']) {
       await expect(page.locator(selector)).toBeVisible({ visible: preset !== 'Immersive' })
     }
+    await expect(page.locator('#damagePlate')).toBeVisible({ visible: preset === 'Arcade' })
     await page.screenshot({ path: `test-results/hud/${preset}.png` })
     await pose(true)
     await expect(page.locator('#enemyOffscreen')).toBeVisible({ visible: preset !== 'Immersive' })
