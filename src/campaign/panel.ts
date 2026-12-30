@@ -12,6 +12,12 @@ import { createSquadronRoll } from './presentation/squadron-roll'
 import { createAircraftBoard } from './presentation/aircraft-board'
 import { createMissionLog } from './presentation/mission-log'
 import { createCampaignSlots } from './presentation/campaign-slot'
+import {
+  buildStrategicStakes,
+  createMissionOrderSummary,
+  createMissionStakes,
+  createStrategicOverview,
+} from './presentation/strategic-stakes'
 import './panel.css'
 
 function button(label: string, action: () => void) {
@@ -221,30 +227,39 @@ export function campaignPanel(exit: () => void) {
     const { body, footer } = sheet('Mission Orders', c.date, () => headquarters(c, 'orders'))
     const crew = assignment(c)
     if (!crew) body.textContent = c.battlefield.operational ? 'No serviceable aircraft available.' : 'Airfield closed.'
-    else for (const key of Object.keys(orders) as Mission[]) {
-      const order = orders[key]
-      body.append(button(order.title, () => {
-        const page = sheet(order.title, c.date, () => missionOrders(c))
-        panel.classList.add('campaign-paper--orders')
-        page.body.append(createPatrolBriefing({
-          day: c.date, squadron: c.squadron.name, sector: c.battlefield.sector,
-          homeAirfield: c.battlefield.home, pilot: crew.pilot.name, aircraftSerial: crew.plane.id,
-          wingman: crew.wing && crew.wing.pilot.name + ' · ' + crew.wing.plane.id,
-          objective: order.objective,
-          returnInstructions: 'Stop at idle on the Vert Galant runway or green apron. Pause to file your report. Use the apron for service and relaunch.',
-          knownThreats: order.knownThreats,
-          mission: key,
-          map: { viewMode: order.briefingMapView },
-        }))
-        const backButton = button('Back', back)
-        const launch = button('Launch', () => {
-          const query = new URLSearchParams({ mode: 'campaign', slot: c.id, revision: String(c.revision), mission: key })
-          location.href = '/flight/?' + query
-        })
-        page.footer.append(launch, backButton)
-        attachPaging(page.body, page.footer, backButton)
-        launch.focus({ preventScroll: true })
-      }))
+    else {
+      const stakes = buildStrategicStakes(c)
+      body.append(createStrategicOverview(c))
+      for (const key of Object.keys(orders) as Mission[]) {
+        const order = orders[key]
+        const option = document.createElement('div')
+        option.className = 'mission-orders__option'
+        option.dataset.mission = key
+        option.append(button(order.title, () => {
+          const page = sheet(order.title, c.date, () => missionOrders(c))
+          panel.classList.add('campaign-paper--orders')
+          page.body.append(createPatrolBriefing({
+            day: c.date, squadron: c.squadron.name, sector: c.battlefield.sector,
+            homeAirfield: c.battlefield.home, pilot: crew.pilot.name, aircraftSerial: crew.plane.id,
+            wingman: crew.wing && crew.wing.pilot.name + ' · ' + crew.wing.plane.id,
+            objective: order.objective,
+            returnInstructions: 'Stop at idle on the Vert Galant runway or green apron. Pause to file your report. Use the apron for service and relaunch.',
+            knownThreats: order.knownThreats,
+            mission: key,
+            map: { viewMode: order.briefingMapView },
+          }))
+          page.body.append(createMissionStakes(stakes, key))
+          const backButton = button('Back', back)
+          const launch = button('Launch', () => {
+            const query = new URLSearchParams({ mode: 'campaign', slot: c.id, revision: String(c.revision), mission: key })
+            location.href = '/flight/?' + query
+          })
+          page.footer.append(launch, backButton)
+          attachPaging(page.body, page.footer, backButton)
+          launch.focus({ preventScroll: true })
+        }), createMissionOrderSummary(stakes, key))
+        body.append(option)
+      }
     }
     footer.append(button('Back', back))
     focusFirst()
