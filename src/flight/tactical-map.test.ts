@@ -53,6 +53,7 @@ function makeBaseInput(overrides: Partial<TacticalMapInput> = {}): TacticalMapIn
     stopped: false,
     atBase: false,
     grounded: false,
+    patrolVisited: false,
     guidanceText: 'Intercept · 175 s · Dr.I 1 · 003° · 1412 m',
     tick: 300,
     targetId: null,
@@ -252,6 +253,7 @@ test('handles solo, destroyed, out-of-sight and spotted wingman states cleanly',
 test('return guidance activates when objective resolves and snapshot stays frozen/immutable', () => {
   const input = makeBaseInput({
     mission: 'patrol',
+    patrolVisited: true,
     objective: 'completed',
     aircraft: {
       ...makeBaseInput().aircraft,
@@ -271,4 +273,15 @@ test('return guidance activates when objective resolves and snapshot stays froze
   // Mutating input after capture does not alter snapshot
   ;(input.aircraft.player.position as { z: number }).z = 500
   expect(snapshot.player.z).toBe(-850)
+})
+
+test('withdrawing preserves whether the patrol point was actually visited', () => {
+  for (const patrolVisited of [false, true]) {
+    const snapshot = buildTacticalMapSnapshot(makeBaseInput({
+      mission: 'patrol', objective: 'withdrawn', patrolVisited,
+      guidanceText: 'withdrawn · Vert Galant 180° · 600 m',
+    }))
+    expect(snapshot.patrolVisited).toBe(patrolVisited)
+    expect(snapshot.home.highlightReturn).toBe(true)
+  }
 })

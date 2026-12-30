@@ -50,6 +50,7 @@ export interface TacticalMapInput {
   readonly atBase: boolean
   readonly grounded: boolean
   readonly guidanceText: string
+  readonly patrolVisited: boolean
   readonly tick: number
   readonly targetId: string | null
   readonly contacts: readonly Pick<Contact, 'role' | 'id' | 'friendly' | 'range'>[]
@@ -200,9 +201,10 @@ export function parseMissionPhaseFromGuidance(
   mission: Mission,
   objective: Objective | undefined,
   guidanceText: string,
+  patrolVisited?: boolean,
 ): ParsedGuidancePhase {
   if (objective) {
-    return { timerSeconds: null, patrolVisited: mission === 'patrol' }
+    return { timerSeconds: null, patrolVisited: mission === 'patrol' && (patrolVisited ?? objective === 'completed') }
   }
   const defendMatch = /^Defend\s*·\s*(\d+)\s*s/i.exec(guidanceText)
   if (mission === 'defence' && defendMatch) {
@@ -213,7 +215,7 @@ export function parseMissionPhaseFromGuidance(
     return { timerSeconds: Number(interceptMatch[1]), patrolVisited: false }
   }
   if (mission === 'patrol') {
-    const visited = /^Clear patrol/i.test(guidanceText)
+    const visited = patrolVisited ?? /^Clear patrol/i.test(guidanceText)
     return { timerSeconds: null, patrolVisited: visited }
   }
   return { timerSeconds: null, patrolVisited: false }
@@ -234,7 +236,7 @@ export function buildTacticalMapSnapshot(input: TacticalMapInput): TacticalMapSn
     contactByRole.set(contact.role, contact)
   }
 
-  const phase = parseMissionPhaseFromGuidance(input.mission, input.objective, input.guidanceText)
+  const phase = parseMissionPhaseFromGuidance(input.mission, input.objective, input.guidanceText, input.patrolVisited)
   const homeNav = bearingAndDistance(px, pz, input.homePosition.x, input.homePosition.z)
 
   const wing = input.aircraft.wingman
@@ -387,6 +389,7 @@ export function createSnapshotFromMission(
     atBase: mission.atBase,
     grounded: game.grounded,
     guidanceText: mission.guidance(),
+    patrolVisited: mission.patrolVisited,
     tick: team.session.tick,
     targetId: team.session.targetId,
     contacts: team.session.contacts.map(c => ({
