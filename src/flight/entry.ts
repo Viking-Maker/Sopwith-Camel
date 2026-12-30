@@ -1785,6 +1785,7 @@ async function start() {
         cameraMode: view.cameraMode,
         pilotVisible: view.pilotVisible,
         planeVisible: view.planeVisible,
+        wingmanVisible: view.wingmanVisible,
         physicalSight: view.physicalSight,
       }
     },

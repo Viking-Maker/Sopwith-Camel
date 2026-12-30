@@ -33,17 +33,19 @@ interface DamageSnapshot {
 
 interface FlightState {
   playerDamage: DamageSnapshot | null
+  team: { planes: Record<string, { damage: DamageSnapshot }> } | null
   pilotPosture: { player: PostureState; wingman: PostureState | null }
   cameraMode: string
   pilotVisible: boolean
   planeVisible: boolean
+  wingmanVisible: boolean | null
   physicalSight: { active: boolean; rearX: number; rearY: number; frontX: number; frontY: number }
   render: { calls: number; triangles: number; geometries: number; textures: number }
 }
 
 interface FlightApi {
   getState(): FlightState
-  applyTestDamage(target: 'player' | 'enemy', component: string, hits?: number): DamageSnapshot | null
+  applyTestDamage(target: 'player' | 'enemy' | 'wingman' | 'enemyWing', component: string, hits?: number): DamageSnapshot | null
   poseEncounter(options: {
     enemyOffset: { x: number; y: number; z: number }
     enemyYaw?: number
@@ -72,9 +74,9 @@ const CHASE_POSE = { enemyOffset: { x: 8, y: 2, z: -62 }, enemyYaw: 2.2, enemyBa
 
 const api = (page: import('@playwright/test').Page) => ({
   state: () => page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.getState()),
-  apply: (target: 'player' | 'enemy', component: string, hits = 1) =>
+  apply: (target: 'player' | 'enemy' | 'wingman' | 'enemyWing', component: string, hits = 1) =>
     page.evaluate(([t, c, h]) => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
-      .applyTestDamage(t as 'player' | 'enemy', c as string, h as number), [target, component, hits]),
+      .applyTestDamage(t as 'player', c as string, h as number), [target, component, hits]),
   pose: (options: Parameters<FlightApi['poseEncounter']>[0]) =>
     page.evaluate(o => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.poseEncounter(o), options),
   poseFlight: (options: Parameters<FlightApi['poseFlight']>[0]) =>
@@ -280,6 +282,54 @@ test('D05 timed 0.4s transition, reduced effects, airframe independence and trea
   expect(lostAirframe.playerDamage!.outcome).toBe('structural-failure')
   expect(lostAirframe.pilotPosture.player).toMatchObject({ tier: 'upright', marksVisible: false })
   expect(lostAirframe.pilotPosture.player.pose.torso).toEqual([0, 0, 0])
+  expect(errors).toEqual([])
+})
+
+test('D05 wingman incapacitated pose renders while structural loss stays hidden', async ({ page }) => {
+  test.setTimeout(180000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+
+  const launchPatrol = async () => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('/flight/?mode=dogfight&difficulty=Regular')
+    await expect(page.locator('#preflightLaunch')).toBeFocused({ timeout: 30000 })
+    await page.locator('#pair').click()
+    await page.locator('#preflightLaunch').click()
+    await expect(page.locator('#dogfightPreflight')).toBeHidden()
+    await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.setFrozen(true))
+  }
+  const settleTeamDraw = () => page.evaluate(() => {
+    const flight = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__
+    for (let i = 0; i < 26; i++) flight.poseFlight({})
+  })
+  const flight = api(page)
+
+  // Zero pilot health must keep the wingman model visible (same exception as the player Camel).
+  await launchPatrol()
+  const incapacitated = await flight.apply('wingman', 'pilot', 5)
+  expect(incapacitated!.destroyed).toBe(true)
+  expect(incapacitated!.outcome).toBe('uncontrolled-descent')
+  await settleTeamDraw()
+  const wingmanDown = await flight.state()
+  expect(wingmanDown.team!.planes.wingman!.damage.destroyed).toBe(true)
+  expect(wingmanDown.team!.planes.wingman!.damage.outcome).toBe('uncontrolled-descent')
+  expect(wingmanDown.wingmanVisible).toBe(true)
+  expect(wingmanDown.pilotPosture.wingman).toMatchObject({
+    tier: 'incapacitated', targetTier: 'incapacitated', blend: 1, marksVisible: true,
+  })
+
+  // Other wingman destruction outcomes continue to hide the model.
+  await launchPatrol()
+  const structural = await flight.apply('wingman', 'leftWing', 6)
+  expect(structural!.destroyed).toBe(true)
+  expect(structural!.outcome).toBe('structural-failure')
+  await settleTeamDraw()
+  const wingmanLost = await flight.state()
+  expect(wingmanLost.team!.planes.wingman!.damage.destroyed).toBe(true)
+  expect(wingmanLost.team!.planes.wingman!.damage.outcome).toBe('structural-failure')
+  expect(wingmanLost.wingmanVisible).toBe(false)
+  expect(wingmanLost.pilotPosture.wingman).toMatchObject({ tier: 'upright', marksVisible: false })
   expect(errors).toEqual([])
 })
 

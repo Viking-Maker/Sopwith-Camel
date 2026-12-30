@@ -12,6 +12,7 @@ import { Chase, type CameraMode } from './camera'
 import type { readControls } from './input'
 import { GunEffects, type GunEffectsStats } from './gun-effects'
 import { DamageEffects, type DamageEffectSource, type DamageEffectsStats } from './damage-effects'
+import { aircraftModelVisible } from './aircraft-visibility'
 import { PracticeRangeView } from './practice-range-view'
 import type {
   GunnerySession,
@@ -274,7 +275,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
 
   function companion(model: AircraftInstance, a: AircraftView, team: TeamFlight, dt: number) {
     const root = model.root
-    root.visible = a.present && !a.damage.destroyed
+    root.visible = aircraftModelVisible(a.damage, a.present)
     root.position.lerpVectors(a.previous.position, a.state.position, team.alpha)
     root.quaternion.slerpQuaternions(a.previous.orientation, a.state.orientation, team.alpha)
     if (!root.visible) return
@@ -394,9 +395,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     const { previous, state } = team?.planes.player ?? game
     const alpha = team?.alpha ?? game.alpha
     const playerDmg = team?.planes.player.damage ?? game.damage?.getSnapshot(game.serviceEligible) ?? null
-    // D05: keep the player Camel visible during incapacitated (zero pilot health)
-    // uncontrolled descent so the limp pilot pose is readable in chase view.
-    plane.root.visible = !(playerDmg?.destroyed && playerDmg.outcome !== 'uncontrolled-descent')
+    // D05: keep player and companion models visible during incapacitated (zero
+    // pilot health) uncontrolled descent so the limp pilot pose is readable.
+    plane.root.visible = aircraftModelVisible(playerDmg)
     const root = plane.root
     root.position.lerpVectors(previous.position, state.position, alpha)
     root.quaternion.slerpQuaternions(previous.orientation, state.orientation, alpha)
@@ -646,6 +647,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     get practiceRangeVisible(): boolean { return practiceRangeView?.root.visible ?? false },
     get pilotVisible(): boolean { return plane ? plane.components.pilot.visible : true },
     get planeVisible(): boolean { return plane ? plane.root.visible : true },
+    get wingmanVisible(): boolean | null { return wings ? wings.camel.root.visible : null },
     gear: readGear(plane!),
     get muzzles(): MuzzleOffsets { return readMuzzles() },
     get enemyMuzzles(): MuzzleOffsets | null { return readEnemyMuzzles() },

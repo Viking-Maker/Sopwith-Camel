@@ -7,7 +7,7 @@ Real in-game captures from `e2e/pilot-posture-d05.spec.ts` against the productio
 | `01-upright.png` | Chase, pilot health 1.00, Full | Upright pilot with both hands near controls; no injury marks; old panel reads Intact. |
 | `02-wounded.png` | Chase, pilot health 0.52, Full | Head tilts/drops left, torso hunches, left arm guards ribs, right hand stays on stick; subtle stain appears; old panel reads Damaged. |
 | `03-critical.png` | Chase, pilot health 0.28, Full | Torso slumps onto left cockpit rim, head hangs low, left arm dangles outside; old panel reads Damaged (pilot bar critical). |
-| `04-incapacitated.png` | Chase, pilot health 0.00, Full | Collapsed forward-left over the coaming, face hidden, limp arms outside the cockpit; `uncontrolled-descent` outcome; player Camel remains visible for the pose; old panel reads Down. |
+| `04-incapacitated.png` | Chase, pilot health 0.00, Full | Collapsed forward-left over the coaming, face hidden, limp arms outside the cockpit; `uncontrolled-descent` outcome; player Camel remains visible for the pose (the same shared rule keeps the wingman Camel visible); old panel reads Down. |
 | `05-critical-cockpit.png` | Cockpit, pilot health 0.28 | First-person view still hides the pilot group and keeps the physical ring-and-bead sight active/clear. |
 | `06-transition-00-start.png` | Chase, 2 pilot hits applied, first rendered frame | Timed sequence start: blend 0.01, pose still near upright. |
 | `07-transition-01-mid.png` | Same transition after 0.20 s | Blend 0.50, torso/head/arm midway to wounded pose. |

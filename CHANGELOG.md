@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- D05 adds [pilot injury posture and animation](docs/PILOT_POSTURE.md): the existing pilot health bands drive upright, wounded, critically wounded and zero-only incapacitated poses on the Camel pilot/wingman, blended over 0.4 s with aligned torso/head/arms/scarf and optional subtle injury marks. Injury effects can be set to Full/Reduced/Off in Settings and pause; physics, damage values, control modifiers and fate logic are unchanged, the old damage panel remains for D06, and captures are in `docs/screenshots/d05/`.
+- D05 adds [pilot injury posture and animation](docs/PILOT_POSTURE.md): the existing pilot health bands drive upright, wounded, critically wounded and zero-only incapacitated poses on the Camel pilot/wingman, blended over 0.4 s with aligned torso/head/arms/scarf and optional subtle injury marks. A shared visibility rule keeps both player and wingman models visible for zero-health uncontrolled descent so the limp pose renders, while other destroyed outcomes stay hidden. Injury effects can be set to Full/Reduced/Off in Settings and pause; physics, damage values, control modifiers and fate logic are unchanged, the old damage panel remains for D06, and captures are in `docs/screenshots/d05/`.
 
 - DS22 connects the [DS21 departure controller](docs/WINGMAN_DEPARTURE.md) to live campaign missions: a present wingman starts grounded at the east parking spot, taxis and holds for the player, takes off, joins and hands off to formation AI after a stable join, while preserving orders, damage, fuel, ammunition, Return to Base, early filing and player service without resetting the sortie. Replay traces and browser evidence are in `docs/screenshots/ds22/`.
 
