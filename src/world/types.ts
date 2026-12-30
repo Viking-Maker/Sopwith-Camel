@@ -3,6 +3,9 @@ import type * as THREE from 'three'
 /** Scalable scenery quality preset aligned with docs/PERFORMANCE.md. */
 export type WorldQualityPreset = 'low' | 'medium' | 'high'
 
+/** Selectable Western Front sector extent for baseline, production expanded, and 20 km experiment comparisons. */
+export type WorldSectorPreset = '4km' | '8km' | '20km'
+
 /** Lighting and atmospheric time-of-day mood. */
 export type WorldTimeOfDay = 'morning' | 'midday' | 'dusk'
 
@@ -11,9 +14,12 @@ export type TerrainSurfaceType =
   | 'runway'
   | 'apron'
   | 'road'
+  | 'railway'
   | 'river'
   | 'village'
   | 'forest'
+  | 'trench'
+  | 'depot'
   | 'farmland'
 
 /** Axis-aligned horizontal bounding rectangle in world meters (X east, Z south). */
@@ -55,25 +61,61 @@ export interface AirfieldSpec {
   }>
 }
 
+/** Named countryside landmark category for VFR navigation, operational maps, and future mission targets. */
+export type WorldLandmarkKind =
+  | 'airfield'
+  | 'village'
+  | 'bridge'
+  | 'forest'
+  | 'river'
+  | 'trench'
+  | 'depot'
+  | 'artillery'
+
 /** Named countryside landmark for VFR navigation, camera framing, and future mission targets. */
 export interface WorldLandmark {
   readonly id: string
   readonly name: string
-  readonly kind: 'airfield' | 'village' | 'bridge' | 'forest' | 'river'
+  readonly kind: WorldLandmarkKind
+  readonly faction?: 'allied' | 'central' | 'neutral'
   readonly position: readonly [number, number, number]
+}
+
+/** Deterministic road, supply route, or railway polyline in world (x, z) meters. */
+export interface WorldRoutePolyline {
+  readonly id: string
+  readonly name: string
+  readonly kind: 'road' | 'supply-road' | 'railway'
+  readonly points: ReadonlyArray<readonly [number, number]>
+}
+
+/** Deterministic front-line or reserve trench belt polyline in world (x, z) meters. */
+export interface WorldTrenchLine {
+  readonly id: string
+  readonly name: string
+  readonly faction: 'allied' | 'central'
+  readonly points: ReadonlyArray<readonly [number, number]>
 }
 
 /** Static, seeded world configuration shared between deterministic terrain math and Three.js rendering. */
 export interface CountrysideWorldSpec {
   readonly id: string
   readonly name: string
+  readonly sectorPreset: WorldSectorPreset
   readonly seed: number
   /** Total square terrain extent in meters (centered at world origin). */
   readonly sizeMeters: number
   /** Water surface elevation for the meandering river valley in meters. */
   readonly riverWaterLevel: number
   readonly airfield: AirfieldSpec
+  /** Core operational-zone landmarks inside the 3 km x 2.5 km briefing/tactical map window. */
   readonly landmarks: readonly WorldLandmark[]
+  /** Outer-sector landmarks beyond the operational briefing map frame for expanded battlefield navigation. */
+  readonly extendedLandmarks: readonly WorldLandmark[]
+  /** Deterministic country roads, supply routes, and narrow-gauge/standard supply railways. */
+  readonly routes: readonly WorldRoutePolyline[]
+  /** Deterministic Allied and Central Powers trench networks. */
+  readonly trenches: readonly WorldTrenchLine[]
 }
 
 /** Runtime environmental parameters driving windsock flutter and cloud drift. */
@@ -89,6 +131,7 @@ export interface WorldEnvironmentState {
 /** Construction options for creating the procedural 3D countryside and airfield world. */
 export interface WorldBuildOptions {
   readonly quality?: WorldQualityPreset
+  readonly sectorPreset?: WorldSectorPreset
   readonly timeOfDay?: WorldTimeOfDay
   readonly showZoneGuides?: boolean
   readonly castShadows?: boolean

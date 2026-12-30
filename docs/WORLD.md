@@ -70,6 +70,64 @@ Static airfield structures are merged by material into 6–7 draw calls, trees/c
 
 ## Known Limitations & Follow-Up
 
-- **Physical device performance unverified:** Automated checks ran in headless Chromium with SwiftShader software WebGL. Real GPU frame pacing on the [required devices](TESTING.md#physical-device-matrix) remains pending physical device testing.
-- **Macro farmland texture resolution:** The 4 km × 4 km painted terrain map (`1024×1024` High / `512×512` Medium & Low) provides crisp mid/high-altitude readability while staying under 10 MB GPU memory; adding a tiled close-range grass detail normal/micro-map is an easy future enhancement during Phase 1 flight polish.
-- **Static river surface:** River water uses a procedural ripple texture and specular sheen; animated flow UV scrolling and dynamic shadow cascades can be layered once aircraft integration lands.
+- **Physical device performance unverified:** Automated checks ran in headless Chromium with SwiftShader software WebGL. Real GPU frame pacing on the [required devices](TESTING.md#physical-device-matrix) (Xbox Series X Edge, Android phone Chrome, iPad mini 4 Safari 15) remains pending physical device testing.
+- **Macro farmland texture resolution:** On the recommended `8 km × 8 km` sector, the painted macro terrain map scales to `2048×2048` (High, `3.9 m/px`), `1024×1024` (Medium, `7.8 m/px`), and `512×512` (Low, `15.6 m/px`); expanding to `20 km × 20 km` without tiled/streamed terrain textures stretches texel density to `9.8–39 m/px`.
+- **Static river surface:** River water uses a procedural ripple texture and specular sheen; animated flow UV scrolling and dynamic shadow cascades can be layered in later polish.
+
+---
+
+## Expanded Western Front Battlefield (AG17)
+
+**Recommended production sector:** `8 km × 8 km` (`WESTERN_FRONT_SECTOR_SPECS['8km']`, default)  
+**Fallback / repeatable baseline:** `4 km × 4 km` (`WESTERN_FRONT_SECTOR_SPECS['4km']`, `?sector=4km`)  
+**Isolated map-size experiment:** `20 km × 20 km` (`WESTERN_FRONT_SECTOR_SPECS['20km']`, `?sector=20km`)
+
+### Deterministic Expanded World Data (`src/world/terrain.ts`)
+
+- **Vert Galant preserved verbatim:** `WESTERN_FRONT_AIRFIELD` geometry (`600 m × 90 m` grass strip, `serviceZoneBounds`, `takeoffSpawn: [0, 0, 210]`, `windsockPosition`, 3 Bessonneau hangars), 360 m north/south approach/departure clearance corridors, and `0.0 m` flat plateau terrain sampling are identical across all three sector presets.
+- **Operational-zone landmarks (synced with AG15/AG16 maps):** Preserves all 6 original landmarks (`Vert Galant RFC Airfield`, `Somme Stone Bridge`, `Saint-Leger Hamlet`, `Beauval Church Village`, `La Ferme Rouge`, `Bois de la Cote`) and adds `Vert Galant Depot` (`[-420, 9, -520]`), `Somme Front Line` (`[-460, 14, -1040]`), and `Allied Field Battery` (`[-1080, 18, -820]`), plus deterministic country roads, supply routes, Picardy supply railway, and opposing Allied/Central Powers front-line trench belts aligned with the 1 km capture line (`z = -1000`).
+- **Outer-sector landmarks (`extendedLandmarks`):** Adds `Bapaume Forward Strip` (Central Powers forward airfield at `[520, 14, -2550]`, coordinated with Astra19's forward-strip narrative), `Albert Railhead`, `Pozières Crossroads`, `Thiepval Ridge Trenches`, `Bray Stone Crossing` (second stone bridge over the Somme at `z = -1820`), `Bois d'Albert`, `Péronne Supply Yard`, and `Doullens Mill`.
+- **Seamless terrain at low altitude:** Expanded sectors (`> 4 km`) use a single watertight heightfield grid with a smooth monotonic cubic center-weighted warp (`warpAlpha = 0.52` on 8 km, `0.72` on 20 km) and linear world-space UVs. This eliminates LOD seams and T-junctions while keeping vertex spacing near Vert Galant, the Somme river, and the front-line trenches finer (`~24 m` at 8 km High) than the 4 km uniform grid (`31.25 m`).
+- **Mission balance & campaign saves unchanged:** `src/physics/sector.ts`, `src/campaign/sector.ts`, `src/campaign/storage.ts`, and `orders` coordinates remain untouched.
+
+### Repeatable Route Benchmarks (`4 km` vs `8 km` vs `20 km`)
+
+Measured on `/world/` at `1280×720` in headless Chromium (SwiftShader WebGL 2) across a 6-viewpoint, 18-frame repeatable route after 4 warmup frames:
+
+| Sector | Quality | Load (ms) | Median / p95 Frame (ms) | World / Scene Draw Calls | Triangles | Instanced Objects | Est. GPU Memory | JS Heap Used |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **4 km (Before baseline)** | High | 2,814 | 0.4 / 1.3 | 19 / 20 | 127,392 | 1,986 | 9.64 MB | 13.97 MB |
+| **4 km (Before baseline)** | Medium | 2,391 | 0.8 / 4.8 | 19 / 20 | 71,976 | 1,120 | 5.35 MB | 13.49 MB |
+| **4 km (Before baseline)** | Low | 6,226 | 0.5 / 1.0 | 17 / 18 | 27,496 | 524 | 4.01 MB | 15.15 MB |
+| **4 km (After fallback)** | High | 2,188 | 0.5 / 1.5 | 19 / 20 | 127,392 | 1,986 | 9.64 MB | 11.50 MB |
+| **4 km (After fallback)** | Medium | 6,908 | 0.5 / 0.6 | 19 / 20 | 71,976 | 1,120 | 5.35 MB | 15.73 MB |
+| **4 km (After fallback)** | Low | 6,250 | 0.5 / 1.2 | 17 / 18 | 27,496 | 524 | 4.01 MB | 11.33 MB |
+| **8 km (Recommended)** | High | 3,040 | 0.5 / 1.6 | 23 / 24 | 196,336 | 3,058 | 26.42 MB | 11.88 MB |
+| **8 km (Recommended)** | Medium | 3,521 | 0.6 / 1.2 | 23 / 24 | 114,136 | 1,768 | 9.98 MB | 16.40 MB |
+| **8 km (Recommended)** | Low | 7,301 | 0.5 / 0.9 | 21 / 22 | 47,296 | 848 | 4.53 MB | 15.55 MB |
+| **20 km (Experiment)** | High | 3,033 | 0.5 / 0.9 | 23 / 24 | 278,696 | 4,288 | 26.91 MB | 19.40 MB |
+| **20 km (Experiment)** | Medium | 10,337 | 0.5 / 1.2 | 23 / 24 | 161,220 | 2,508 | 10.27 MB | 13.82 MB |
+| **20 km (Experiment)** | Low | 8,321 | 0.7 / 1.1 | 21 / 22 | 65,940 | 1,208 | 4.67 MB | 16.07 MB |
+
+*Note: Headless SwiftShader CPU timings validate draw-call, geometry, memory, and load-scaling regressions; real GPU frame pacing on physical Xbox Series X Edge, Android phone Chrome, and iPad mini 4 Safari 15 must still be verified on hardware.*
+
+### Sector Size Recommendation
+
+- **Adopt `8 km × 8 km` for production:** Quadruples the battlefield area while adding only **+4 draw calls** (`23` world / `24` scene total), keeping Medium GPU memory at `9.98 MB` and Low at `4.53 MB`, preserving `3.9 m/px` High macro texture detail, and providing `2.4 km` of rich rolling countryside beyond the active 1.6 km flight perimeter.
+- **Keep `4 km × 4 km` available:** Preserved as a selectable fallback preset (`?sector=4km` or the `Sector` toggle on `/world/`) with identical baseline budgets (`9.64 / 5.35 / 4.01 MB`).
+- **Defer `20 km × 20 km` adoption:** Kept isolated as an opt-in experiment (`?sector=20km`). Without tiled terrain texture streaming, a single macro map stretched over 20 km degrades to `9.8 m/px` (High) / `39 m/px` (Low) and doubles triangle/instance counts (`278,696` tris, `4,288` instances) with longer cold rebuilds (`10.3 s` Medium under SwiftShader).
+
+### Before and After Route Comparisons
+
+| Before (`4 km` High Altitude) | After (`8 km` High Altitude — Trenches, Depot, Rail & North Bridge) |
+| --- | --- |
+| ![Before High Altitude](screenshots/ag17/before-02-high-altitude.png) | ![After High Altitude](screenshots/ag17/after-02-high-altitude.png) |
+
+| Before (`4 km` Airfield Overview) | After (`8 km` Airfield Overview — Preserved Vert Galant) |
+| --- | --- |
+| ![Before Airfield](screenshots/ag17/before-01-airfield-overview.png) | ![After Airfield](screenshots/ag17/after-01-airfield-overview.png) |
+
+| New: Somme Front Trenches & No-Man's-Land | New: Vert Galant Supply Depot & Picardy Railway |
+| --- | --- |
+| ![Front Trenches](screenshots/ag17/after-05-front-trenches.png) | ![Supply Depot](screenshots/ag17/after-06-supply-depot.png) |
+

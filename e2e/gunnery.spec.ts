@@ -82,7 +82,7 @@ test('ordinary Free Flight has no practice targets, fires with F, overheats & re
   expect(hotState.canFire).toBe(false)
   expect(hotState.gunEffects.drawCalls).toBe(4)
   expect(hotState.render.calls).toBeLessThanOrEqual(callsDuringEarlyFire + 6)
-  await expect(page.locator('#warnings')).toContainText('GUNS OVERHEATED')
+  await expect(page.locator('#warnings')).toHaveCount(0)
   await expect(page.locator('#gunState')).toHaveText(/Overheat|Cooling/)
 
   // Cool down and verify recovery

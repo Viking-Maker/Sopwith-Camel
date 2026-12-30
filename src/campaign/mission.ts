@@ -7,6 +7,7 @@ import { AirfieldService } from '../simulation/airfield'
 import { CombatSession, aircraftIds, type CombatTick } from '../simulation/combat-session'
 import { isPointOnRunway, isPointInServiceZone, WESTERN_FRONT_AIRFIELD as home } from '../world/terrain'
 import type { Aircraft, Campaign, MissionResult, Pilot } from './campaign'
+import { sectorSummary } from './sector'
 import { assignment, orders, type Assignment, type Mission, type Objective } from './orders'
 
 export class CampaignMission extends FieldOperations {
@@ -16,6 +17,7 @@ export class CampaignMission extends FieldOperations {
   private elapsed = 0
   private airborne = 0
   private visited = false
+  get patrolVisited() { return this.visited }
   private decision?: Objective
   private failureReason?: string
   get objective() { return this.decision }
@@ -42,7 +44,7 @@ export class CampaignMission extends FieldOperations {
     this.crew = crew
     this.used.add(plane.id)
     const enemyLead = createFlightState(40)
-    enemyLead.position.set(80, 240, orders[mission].z)
+    enemyLead.position.set(80, 240, orders[mission].z + sectorSummary(campaign).enemyAdvanceMetres)
     enemyLead.orientation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI)
     const wingman = createFlightState(36)
     wingman.position.set(-150, 170, 350)
@@ -135,7 +137,10 @@ export class CampaignMission extends FieldOperations {
 
   pauseGuidance() {
     const detail = this.failureReason ?? (this.objective ? '' : orders[this.mission].objective)
-    return [this.guidance(), detail].filter(Boolean).join(' · ')
+    const advance = sectorSummary(this.campaign).enemyAdvanceMetres
+    const supply = advance && this.flight.grounded && !this.airborne && !this.objective
+      ? 'Dr.Is resupplied · ' + advance + ' m closer' : ''
+    return [this.guidance(), detail, supply].filter(Boolean).join(' · ')
   }
 
   guidance() {
@@ -177,6 +182,7 @@ export class CampaignMission extends FieldOperations {
     }
     const crew = [record(this.crew.pilot, this.aircraftId)]
     if (this.crew.wing) crew.push(record(this.crew.wing.pilot, this.crew.wing.plane.id))
-    return { id, mission: this.mission, objective: this.objective ?? 'withdrawn', frames, crew }
+    return { id, mission: this.mission, objective: this.objective ?? 'withdrawn',
+      failureReason: this.failureReason, frames, crew }
   }
 }

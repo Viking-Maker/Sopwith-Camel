@@ -51,12 +51,15 @@ test.describe('touch ground start', () => {
     test.setTimeout(90000)
     await page.goto('/flight/?start=ground')
     await page.locator('#launch').tap()
-    const status = page.locator('#warnings')
-    await expect(status).toContainText('Parked', { timeout: 15000 })
+    const readFlight = () => page.evaluate(() => (window as unknown as {
+      __FLIGHT__: { getState(): { phase: string, braking: boolean, assist: boolean, grounded: boolean } }
+    }).__FLIGHT__.getState())
+    await expect(page.locator('#warnings')).toHaveCount(0)
+    await expect.poll(async () => (await readFlight()).phase, { timeout: 15000 }).toBe('Parked')
     await page.locator('#toolsBtn').tap()
     await page.locator('#aid').tap()
     await page.locator('#toolsBtn').tap()
-    await expect(status).toContainText('Aid on')
+    await expect.poll(async () => (await readFlight()).assist).toBe(true)
     const client = await page.context().newCDPSession(page)
     async function hold(key: string) {
       const box = await page.locator('[data-key="' + key + '"]').boundingBox()
@@ -69,16 +72,19 @@ test.describe('touch ground start', () => {
     const throttleSvg = page.locator('#throttleControl svg')
     const throttleBox = (await throttleSvg.boundingBox())!
     await page.touchscreen.tap(throttleBox.x + throttleBox.width / 2, throttleBox.y + 8)
-    await expect(status).toContainText('Taxiing', { timeout: 20000 })
+    await expect.poll(async () => (await readFlight()).phase, { timeout: 20000 }).toBe('Taxiing')
     await hold('ShiftLeft')
-    await expect(status).toContainText('BRAKE', { timeout: 15000 })
+    await expect.poll(async () => (await readFlight()).braking, { timeout: 15000 }).toBe(true)
     await release()
     await page.touchscreen.tap(throttleBox.x + throttleBox.width / 2, throttleBox.y + throttleBox.height - 4)
     await expect(page.locator('#power')).toHaveText('0', { timeout: 15000 })
     await page.locator('#pause').tap()
     await page.locator('#restart').tap()
     // A restart resets motion while preserving the player's chosen landing aid.
-    await expect(status).toHaveText('Parked · Aid on', { timeout: 15000 })
+    await expect.poll(async () => {
+      const state = await readFlight()
+      return `${state.phase}:${state.assist}`
+    }, { timeout: 15000 }).toBe('Parked:true')
     await expect(page.locator('#landingAid')).toBeChecked()
     await expect(page.locator('#speed')).toHaveText('0')
   })
