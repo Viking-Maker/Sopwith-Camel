@@ -1547,6 +1547,16 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
       tailSkid: makeAnchor('attach_contact_tail_skid', 0, -0.60, 3.02),
     },
     engineExhaust: makeAnchor('attach_engine_exhaust', 0, -0.45, -1.58),
+    // D04 anchors sit on the D03 cowl side / fuel tank side surfaces, clear of the sightline.
+    engineCowl: {
+      left: makeAnchor('attach_engine_cowl_left', -0.455, -0.04, -1.54),
+      right: makeAnchor('attach_engine_cowl_right', 0.455, -0.04, -1.54),
+    },
+    fuelTank: {
+      left: makeAnchor('attach_fuel_tank_left', -0.432, 0.08, -0.35),
+      right: makeAnchor('attach_fuel_tank_right', 0.432, 0.08, -0.35),
+      vent: makeAnchor('attach_fuel_tank_vent', 0, 0.43, 0.72),
+    },
     gunsight: {
       rear: makeAnchor('attach_gunsight_rear', 0, 0.6789, -0.50),
       front: makeAnchor('attach_gunsight_front', 0, 0.6781, -1.00),

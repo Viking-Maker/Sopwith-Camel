@@ -147,6 +147,17 @@ export interface AircraftAttachmentPoints {
     readonly tailSkid: THREE.Object3D
   }
   readonly engineExhaust: THREE.Object3D
+  /** D04 cowl-side fire anchors aligned with the D03 cowl side surfaces. */
+  readonly engineCowl: {
+    readonly left: THREE.Object3D
+    readonly right: THREE.Object3D
+  }
+  /** D04 fuel vapour anchors aligned with the D03 fuel tank side and rear-deck surfaces. */
+  readonly fuelTank: {
+    readonly left: THREE.Object3D
+    readonly right: THREE.Object3D
+    readonly vent: THREE.Object3D
+  }
   /** Optional physical gunsight alignment anchors (rear ring center and front bead). */
   readonly gunsight?: {
     readonly rear: THREE.Object3D

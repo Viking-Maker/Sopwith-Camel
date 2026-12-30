@@ -40,7 +40,7 @@ import {
   type DogfightReport,
 } from './dogfight'
 import type { Difficulty } from '../ai'
-import type { AircraftDamage } from './damage'
+import type { AircraftDamage, AircraftDamageSnapshot } from './damage'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { Quaternion, Vector3 } from 'three'
 
@@ -1539,7 +1539,7 @@ async function start() {
     for (const hit of tick.hits) if (hit.event.targetId === team.observer.id) gunAudio.playIncomingHit()
     for (const loss of tick.losses) {
       const role = roles.find(r => team?.planes[r].id === loss.aircraftId)
-      if (role) view.breakup(team.session.aircraft(role).state.position)
+      if (role) view.breakup(team.session.aircraft(role).state.position, loss.cause === 'burning')
       if (loss.aircraftId === team.observer.id) gunAudio.playStructuralFailure()
     }
   }
@@ -1962,6 +1962,50 @@ async function start() {
         if (applied) appliedEvents.push(applied)
       }
       view.ingestDamageEvents(appliedEvents)
+      if (team) {
+        const activeTeam = team
+        activeTeam.planes = Object.fromEntries(
+          roles.map(role => [role, activeTeam.session.aircraft(role)]),
+        ) as TeamFlight['planes']
+        view.markDirty()
+        return tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+      }
+      const eHud = encounter.getHudSnapshot(game.state)
+      const ctrl = {
+        roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
+        brake: false, focus: false, fire: false, assist: false, boost: false,
+        rear: false, level: false, distance: false, camera: false, pause: false,
+      }
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      hud(performance.now())
+      return tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+    },
+    restoreTestDamage(
+      target: 'player' | 'enemy' | 'wingman' | 'enemyWing',
+      patch: Partial<AircraftDamageSnapshot> & { condition?: Partial<AircraftDamageSnapshot['condition']> },
+    ) {
+      let tracker: AircraftDamage
+      if (team) {
+        const role = target === 'wingman' ? 'wingman'
+          : target === 'enemyWing' ? 'enemyWing'
+            : target === 'player' ? 'player' : 'enemyLead'
+        const targetId = aircraftIds[role]
+        const aircraft = (team.session as unknown as {
+          sim: { aircraft: ReadonlyMap<string, { damage: AircraftDamage }> }
+        }).sim.aircraft.get(targetId)
+        if (!aircraft) return null
+        tracker = aircraft.damage
+      } else {
+        if (!encounter.active) return null
+        tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
+      }
+      const current = tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+      const { condition, ...rest } = patch
+      tracker.restoreCondition({
+        ...current,
+        ...rest,
+        condition: { ...current.condition, ...condition },
+      })
       if (team) {
         const activeTeam = team
         activeTeam.planes = Object.fromEntries(
