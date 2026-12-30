@@ -1,6 +1,6 @@
 # D05 - Pilot injury posture and animation
 
-**Status:** implemented for review on `deepseek/d05` (synced with `develop` `a87c412`, including D03 #95 and D04 #98) - builds on the D01 design in PR #85 - the old `#damagePlate` damage panel is retained until D06.
+**Status:** implemented for review on `deepseek/d05` (synced with `develop` `4d1761b`, including D03 #95, D04 #98 and DS26 #108) - builds on the D01 design in PR #85 - the old `#damagePlate` damage panel is retained until D06.
 
 D05 maps the existing pilot damage bands onto four body-language poses on the player Camel (and the Camel wingman), blended over 0.4 s. Injury marks are subtle and optional. Physics, combat balance, damage values, control modifiers, destruction outcomes and fate logic are unchanged.
 
@@ -76,7 +76,7 @@ Run from the repository root with the Node version in `.nvmrc` after `npm ci` an
 
 - `npm run typecheck` - passed.
 - `npm run lint` - passed.
-- `npm run test` - **53 test files passed, 4 skipped; 414 tests passed, 5 skipped** (includes `src/aircraft/pilot-posture.test.ts` with 6 D05 regression tests, `src/flight/aircraft-visibility.test.ts` with the shared visibility policy, and new preferences coverage).
+- `npm run test` - **55 test files passed, 5 skipped; 430 tests passed, 6 skipped** (includes `src/aircraft/pilot-posture.test.ts` with 6 D05 regression tests, `src/flight/aircraft-visibility.test.ts` with the shared visibility policy, and new preferences coverage).
 - `npm run build` - passed (Safari 15 production bundle).
 - `npx playwright test e2e/pilot-posture-d05.spec.ts` - **4 passed**. Covers the four states at normal 1280x720 chase distance, retention of `#damagePlate`, cockpit visibility + physical sight, the timed transition, Full/Reduced/Off, airframe-only and structural-loss independence, the visible wingman incapacitated pose versus hidden structural wingman loss, low-detail cost and the main Settings row.
 - Relevant existing browser regressions - **18 passed** in Chromium/SwiftShader: `e2e/damage-effects-d04.spec.ts` (2 passed), `e2e/visual-damage.spec.ts`, `e2e/visual-damage-d03.spec.ts`, `e2e/aircraft-damage.spec.ts`, `e2e/cockpit-view.spec.ts` (6 passed), and `e2e/first-contact.spec.ts`, `e2e/continuity.spec.ts`, `e2e/quick-dogfight.spec.ts`, `e2e/flight.spec.ts` (10 passed).
