@@ -11,7 +11,7 @@ import { renderTacticalMap } from './tactical-map'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
-import { attitude, groundPose, guidance, surface, tuning as groundTuning } from './ground'
+import { attitude, groundPose, surface } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
@@ -253,10 +253,7 @@ async function start() {
   // Retain the quieter flight soundtrack at the default mix.
   const musicLevel = 0.4
   const gunAudio = createGunAudio(display.effectsVolume)
-  const retryMusic = 'Tap or press a key to retry music.'
-  const onMusicFail = () => {
-    element('message').textContent = retryMusic
-  }
+  const onMusicFail = () => {}
   const music = new Music(new URL('../../Wings Over France.mp3', import.meta.url).href, onMusicFail)
   const briefingMusic = isDogfightMode
     ? new Music(new URL('../../Morning Briefing.mp3', import.meta.url).href, onMusicFail)
@@ -310,7 +307,6 @@ async function start() {
 
   function activateAudio() {
     audioActivated = true
-    if (element('message').textContent === retryMusic) element('message').textContent = ''
     if (game.mode === 'flying') gunAudio.unlock()
     syncDogfightMusic()
   }
@@ -944,7 +940,6 @@ async function start() {
   input('volume').oninput = () => preferences.update({ effectsVolume: input('volume').valueAsNumber })
   input('musicVolume').oninput = () => preferences.update({ musicVolume: input('musicVolume').valueAsNumber })
   function chooseMusic(enabled: boolean) {
-    element('message').textContent = ''
     audioActivated = true
     preferences.update({ musicEnabled: enabled, musicRequested: enabled })
   }
@@ -1261,9 +1256,6 @@ async function start() {
     const g = team ? { heat: team.observer.heat, overheated: team.observer.overheated,
       practiceEnabled: false, practiceComplete: false, targetsDestroyed: 0, targetsTotal: 0 } : gunnery.getHudSnapshot()
     element('speedLabel').textContent = game.grounded ? 'Ground' : 'Airspeed'
-    const aid = (game.assist || drill) && !game.grounded ? guidance(game.state, data.climbRate) : undefined
-    const shortFinal = drill && !game.grounded && game.clearance < 6 && data.climbRate < 0 &&
-      Math.abs(game.state.position.x - approach.x) < 10 && Math.abs(game.state.position.z) < approach.z + 25
     const heading = (Math.round(-attitude(game.state).y * 180 / Math.PI) + 360) % 360
     const sector = ['N','NE','E','SE','S','SW','W','NW'][Math.round(heading / 45) % 8]
     element('heading').textContent = sector + ' ' + String(heading).padStart(3, '0') + '°'
@@ -1387,9 +1379,8 @@ async function start() {
 
     const damagePlate = element('damagePlate')
     damagePlate.hidden = !encounter.active
-    let pDmgSnap: ReturnType<typeof encounter.getPlayerDamageSnapshot> | null = null
     if (encounter.active) {
-      pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
+      const pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
       const c = pDmgSnap.condition
       element('dmgEngine').setAttribute('data-state', partState(c.engine))
       element('dmgGuns').setAttribute('data-state', partState(c.guns))
@@ -1421,27 +1412,6 @@ async function start() {
       )
     }
 
-    element('warnings').textContent = game.mode === 'crashed' || game.mode === 'ready' ? '' : [
-      (ground ? ground.ready : game.serviceEligible) ? 'Aircraft ready for service' : game.grounded && game.phase,
-      game.outOfFuel && 'OUT OF FUEL',
-      ground && !ground.armed && 'OUT OF AMMO',
-      game.braking && 'BRAKE',
-      g.overheated && 'GUNS OVERHEATED',
-      pDmgSnap?.onFire && 'FIRE',
-      pDmgSnap?.leakingFuel && !pDmgSnap.onFire && 'FUEL LEAK',
-      pDmgSnap?.engineFailed && !pDmgSnap.destroyed && 'ENGINE FAILED · GLIDE',
-      pDmgSnap && !pDmgSnap.engineFailed && pDmgSnap.condition.engine < 0.65 && 'ENGINE DAMAGED',
-      pDmgSnap && pDmgSnap.condition.pilot < 0.65 && !pDmgSnap.destroyed && 'PILOT INJURED',
-      pDmgSnap?.destroyed && `AIRCRAFT ${pDmgSnap.outcome.replace('-', ' ').toUpperCase()}`,
-      game.grounded && game.landing && game.landing + ' landing',
-      game.phase === 'Takeoff roll' && game.state.speed >= groundTuning.rotate && 'Pull back',
-      shortFinal ? 'Apron ahead · Idle throttle · Hold brake' : aid?.text,
-      game.assist && game.grounded && 'Aid on',
-      game.boosting && 'BOOST',
-      !game.grounded && data.stalled && 'STALL',
-      !game.grounded && data.climbRate <= 0 && game.clearance < 35 && (!aid || aid.distance > 500 || data.climbRate < -4) && 'PULL UP',
-      (mission ? game.returning : team?.observer.returning ?? game.returning) ? 'RETURNING TO SECTOR' : game.range > 1450 && 'SECTOR EDGE',
-    ].filter(Boolean).join(' · ')
     if (now - sample >= 500) {
       element('fps').textContent = input('showFps').checked ? Math.round(frames * 1000 / (now - sample)) + ' FPS' : ''
       frames = 0
@@ -1763,7 +1733,10 @@ async function start() {
         practiceRangeVisible: view.practiceRangeVisible,
         team: team && structuredTeamState(team),
         mode: game.mode,
+        phase: game.phase,
         grounded: game.grounded,
+        braking: game.braking,
+        assist: game.assist,
         boosting: game.boosting,
         speed: data.airspeed,
         clearance: game.clearance,
