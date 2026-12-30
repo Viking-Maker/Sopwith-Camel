@@ -39,3 +39,20 @@ export {
   type AircraftCatalogEntry,
   type AircraftCatalogId,
 } from './catalog.ts'
+
+export {
+  AircraftVisualDamage,
+  VISUAL_DAMAGE_THRESHOLDS,
+  computeVisualDamageState,
+  createAircraftVisualDamage,
+  getVisualDamageResourceStats,
+  visualDamageSignature,
+  visualDamageTier,
+  type VisualDamageInput,
+  type VisualDamageResourceStats,
+  type VisualDamageSectionId,
+  type VisualDamageSectionState,
+  type VisualDamageState,
+  type VisualDamageStats,
+  type VisualDamageTier,
+} from './visual-damage.ts'

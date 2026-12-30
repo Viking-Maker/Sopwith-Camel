@@ -46,6 +46,7 @@ Destroyed aircraft immediately stop firing (`shouldAllowFire()` returns `false`)
 ## Visual Effects & Audio
 
 - **`src/flight/damage-effects.ts` (`DamageEffects`)**: Pooled, quality-scaled renderer using **3 constant instanced draw calls** (soft trailing light/heavy smoke puffs emitted from `attachments.engineExhaust`, fuel fire flames, and tumbling detached canvas/wood/fabric parts). Combined with `GunEffects` (`4` draw calls), total combat VFX remains strictly bounded at **7 draw calls**.
+- **`src/aircraft/visual-damage.ts` (D02 prototype)**: Reusable snapshot-driven in-world damage for independent left wing, right wing and tail sections. Uses one shared plane geometry, two shared procedural textures and three shared materials in up to **3 instanced draw calls per damaged aircraft** (0 while intact); bullet holes, torn fabric, exposed ribs and fabric strips progress with the existing `0.72` / `0.35` thresholds, stay deterministic/localized and clear on repair, restart or aircraft replacement. The old `#damagePlate` panel remains for comparison. See [Damage Visuals](DAMAGE_VISUALS.md) and `docs/screenshots/d02/`.
 - **Propeller damage**: `propellerFactor` scales propeller angular speed and applies stutter pulsing when engine condition degrades or fails.
 - **`src/audio/gun-sfx.ts`**: Added procedural wood/fabric damage tear, engine malfunction sputter, fire crackle, structural failure crack, and ground impact thud respecting master volume, mute, and pause/suspend lifecycle.
 
@@ -67,6 +68,6 @@ Destroyed aircraft immediately stop firing (`shouldAllowFire()` returns `false`)
 ## Limitations & Future Codex Notes
 
 - Physical device verification on the [required devices](TESTING.md#physical-device-matrix) remains pending (automated checks ran in headless Chromium / SwiftShader).
-- Individual canvas bullet holes / scorch decals directly on aircraft wing textures are approximated via particle puffs/splinters for memory efficiency; per-instance decal overlays can be evaluated in a future visual polish task.
+- Individual canvas bullet holes / scorch decals directly on aircraft wing textures are still approximated via particle puffs/splinters on impact; D02 adds snapshot-driven instanced hole/torn-fabric/rib overlays for left wing, right wing and tail while keeping the old silhouette HUD. Fuselage, engine, fuel, guns, pilot posture, revised player fire/smoke art and removal of the old damage panel remain later slices in [Damage Visuals](DAMAGE_VISUALS.md).
 - AI difficulty rebalancing was intentionally skipped per task constraints and remains queued for separate evaluation now that permanent damage is active.
 - Campaign inventory, aircraft replacement, and interactive service-zone repair UI remain deferred; `repairAvailable` is cleanly exposed from existing `Flight.serviceEligible`.

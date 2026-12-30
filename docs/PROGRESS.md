@@ -1,5 +1,9 @@
 # Project status
 
+## D02 · In-world visual damage prototype — In review
+
+From develop `8a998ba` on `deepseek/d02-visual-damage`, implements the first slice of the approved [D01 design](DAMAGE_VISUALS.md): a reusable snapshot-driven visual damage system for independent left wing, right wing and tail sections on both the Camel and Fokker Dr.I. Progressive bullet holes, torn fabric, exposed ribs and fabric strips follow the existing `0.72`/`0.35` thresholds, stay localized and deterministic, and clear on repair, restart or aircraft replacement. Draw cost is 0 calls while intact and at most 3 shared instanced calls per damaged aircraft; the old damage panel is retained for comparison. See [Damage Visuals](DAMAGE_VISUALS.md) and the four 1280×720 chase-distance `docs/screenshots/d02/` captures. Typecheck, lint, 327 unit tests, build, dedicated Playwright suite and relevant combat/flight browser regressions passed. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## Campaign flight fixes · In review (#83, #84)
 
 Operational flights skip the practice range. The compass shows the current task, return status or filing prompt. Pause explains failed objectives. Mission rules and saves remain unchanged. Physical Xbox, Android and iPad checks are pending.

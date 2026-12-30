@@ -1717,6 +1717,7 @@ async function start() {
           : null,
         gunEffects: view.gunEffectsStats(),
         damageEffects: view.damageEffectsStats(),
+        visualDamage: view.visualDamageStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
         cameraMode: view.cameraMode,

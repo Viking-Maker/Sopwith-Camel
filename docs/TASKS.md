@@ -10,6 +10,10 @@ Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) r
 
 First playable [campaign missions](CAMPAIGN.md#astra18--mission-orders) connect Astra16 and Astra17. Verify each operation, service under fire, sortie reports, pilot succession and reload on the device matrix. Dynamic fronts, promotions, new aircraft and larger maps remain deferred.
 
+## D02 · Visual damage prototype · In review
+
+First slice of the approved PR #85 design: see [Damage Visuals](DAMAGE_VISUALS.md). Independent left wing, right wing and tail damage uses one reusable snapshot-driven controller, three shared instanced draw calls at most (none while intact), and keeps the old damage panel for comparison. Physical Xbox, Android and iPad verification is pending; later slices cover fuselage/engine/fuel/guns, pilot posture, player fire/smoke tuning and damage-panel removal.
+
 ## Assignment order
 
 | ID | Owner | Starting point | Deliverable |
