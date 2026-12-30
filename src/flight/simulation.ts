@@ -1,9 +1,9 @@
-import { SectorTurn } from '../physics/sector'
+import { deriveSectorEnvelope, SectorTurn, type SectorEnvelope } from '../physics/sector'
 import { attitude, contact, evaluate, groundPose, runwayOffset, roll, surface, tuning, unsafe,
   type Gear, type Landing, type Phase } from './ground'
 import { MathUtils, Vector3 } from 'three'
 import { createFlightState, flightTelemetry, sopwithCamel, STEP_SECONDS, stepFlight } from '../physics/flight'
-import { isPointInServiceZone, WESTERN_FRONT_AIRFIELD } from '../world/terrain'
+import { isPointInServiceZone, WESTERN_FRONT_AIRFIELD, WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
 import type { AircraftDamage } from './damage'
 
 export type Mode = 'ready' | 'flying' | 'paused' | 'crashed'
@@ -40,9 +40,17 @@ export class Flight {
   braking = false
   wheelAngle = 0
   damage?: AircraftDamage
+  readonly envelope: SectorEnvelope
 
-  constructor(readonly gear: Gear, readonly start: Start = 'air', damage?: AircraftDamage) {
+  constructor(
+    readonly gear: Gear,
+    readonly start: Start = 'air',
+    damage?: AircraftDamage,
+    sectorSizeMeters: number = WESTERN_FRONT_WORLD_SPEC.sizeMeters,
+  ) {
     this.damage = damage
+    this.envelope = deriveSectorEnvelope(sectorSizeMeters)
+    this.sector = new SectorTurn(this.envelope)
     this.state = this.previous = spawn(start, gear)
     if (start === 'ground') {
       this.phase = 'Parked'
@@ -60,7 +68,7 @@ export class Flight {
   mode: Mode = 'ready'
   throttle = 0.64
   leveling = true
-  private sector = new SectorTurn()
+  private sector: SectorTurn
   get returning() { return this.sector.returning }
   outOfFuel = false
   boosting = false
@@ -150,7 +158,7 @@ export class Flight {
         input.roll, this.braking, input.pitch)
       this.state = state
       this.wheelAngle -= state.speed * STEP_SECONDS / this.gear.radius
-      if (unsafe(state.position) || this.range >= 1990) {
+      if (unsafe(state.position) || this.range >= this.envelope.groundLimit) {
         this.phase = 'Crashed'
         this.damage?.recordGroundImpact(false)
       } else if (lift && (!this.landing || this.throttle >= 0.8)) {

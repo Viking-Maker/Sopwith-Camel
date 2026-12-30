@@ -118,6 +118,7 @@ export interface WingmanReturnOptions {
   readonly holdLimitSeconds?: number
   readonly taxiSpot?: { readonly x: number; readonly z: number }
   readonly recoverableLanding?: boolean
+  readonly sectorSizeMeters?: number
 }
 
 /** The subset of the live wingman airframe taken over on the actual tick. */
@@ -150,6 +151,7 @@ export class WingmanReturn {
   private readonly holdLimitSeconds: number
   private readonly fixedTaxiSpot?: { readonly x: number; readonly z: number }
   private readonly recoverableLanding: boolean
+  private readonly sectorSizeMeters?: number
   private controller?: WingmanLandingController
   private flight?: Flight
   private activeFlag = false
@@ -173,6 +175,7 @@ export class WingmanReturn {
     this.holdLimitSeconds = options.holdLimitSeconds ?? 60
     this.fixedTaxiSpot = options.taxiSpot ? { ...options.taxiSpot } : undefined
     this.recoverableLanding = options.recoverableLanding ?? true
+    this.sectorSizeMeters = options.sectorSizeMeters
   }
 
   get active() { return this.activeFlag }
@@ -182,7 +185,7 @@ export class WingmanReturn {
   begin(aircraft: WingmanReturnAircraft) {
     if (this.activeFlag) this.stop()
     const controller = createWingmanLandingController({ holdLimitSeconds: this.holdLimitSeconds })
-    const flight = new Flight(this.gear, 'air', aircraft.damage)
+    const flight = new Flight(this.gear, 'air', aircraft.damage, this.sectorSizeMeters)
     flight.state = aircraft.state
     flight.previous = aircraft.previous
     flight.throttle = aircraft.throttle

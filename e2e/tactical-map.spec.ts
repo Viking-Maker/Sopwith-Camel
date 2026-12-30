@@ -219,14 +219,14 @@ async function pressPad(page: Page, button: number): Promise<void> {
   }, button)
 }
 
-test('hides Tactical map button in Free Flight and Quick Dogfight', async ({ page }) => {
+test('shows Tactical map button in Free Flight and hides it in Quick Dogfight', async ({ page }) => {
   await page.goto('/flight/')
   await page.waitForFunction(() => '__FLIGHT__' in window)
   await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.setFrozen(true))
   await page.keyboard.press('Enter')
   await page.keyboard.press('KeyP')
   await expect(page.locator('dialog')).toBeVisible()
-  await expect(page.locator('#tacticalMapBtn')).toBeHidden()
+  await expect(page.locator('#tacticalMapBtn')).toBeVisible()
 
   await page.goto('/flight/?mode=dogfight')
   await page.waitForFunction(() => '__FLIGHT__' in window)

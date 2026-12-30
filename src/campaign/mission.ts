@@ -50,8 +50,10 @@ export class CampaignMission extends FieldOperations {
     wingman.position.set(-150, 170, 350)
     this.session = new CombatSession(surface, {
       continuous: true, solo: !wing, difficulty, seed: campaign.seed + campaign.revision,
+      area: { x: 0, z: 0, radius: flight.envelope.aiBoundaryRadius },
+      sectorSizeMeters: flight.envelope.sizeMeters,
       friendlyBase: { x: 0, z: 0 }, poses: { player: flight.state, enemyLead, wingman },
-      wingmanReturn: { gear: flight.gear },
+      wingmanReturn: { gear: flight.gear, sectorSizeMeters: flight.envelope.sizeMeters },
     })
     this.session.bindFriendly('player', pilot.id, flight.damage!)
     this.wingFuel = wing?.plane.fuel ?? 1

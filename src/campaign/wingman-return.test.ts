@@ -73,7 +73,7 @@ describe('DS20 campaign Return to Base integration', () => {
     expect(held.touchdown).toBeNull()
     expect(held.parked).toBe(false)
 
-    placeAirborne(flight, 500, 300, 500)
+    placeAirborne(flight, 150, 300, 500)
     const statuses = new Set<string>()
     let parked = false
     let parkedOnRunway = false

@@ -6,8 +6,15 @@ import { createWorkshop, loadDrill } from './airfield-hud'
 import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
-import { createSnapshotFromMission } from './tactical-map-model'
+import {
+  createFreeFlightSnapshot,
+  createSnapshotFromMission,
+  recommendMapCoverage,
+  type TacticalMapSnapshot,
+} from './tactical-map-model'
 import { renderTacticalMap } from './tactical-map'
+import type { MapCoverageMode } from '../campaign/presentation/briefing-map'
+import type { WorldSectorPreset } from '../world'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
@@ -131,8 +138,11 @@ async function start() {
     element('abandonDogfight').hidden = false
   }
 
-  const view = createView(canvas, flightQuality(display), isDrill)
-  const game = new Flight(view.gear, startMode)
+  const rawSector = params.get('sector')
+  const sectorPreset: WorldSectorPreset =
+    rawSector === '4km' || rawSector === '8km' || rawSector === '20km' ? rawSector : '8km'
+  const view = createView(canvas, flightQuality(display), isDrill, sectorPreset)
+  const game = new Flight(view.gear, startMode, undefined, view.worldSpec.sizeMeters)
   const drill = isDrill ? loadDrill(game) : null
   const mission = campaign ? new CampaignMission(campaign, missionKey, game, initialDifficulty) : undefined
   const ground = mission ?? drill
@@ -203,13 +213,34 @@ async function start() {
   const tacticalMapBtn = element('tacticalMapBtn')
   const tacticalMapView = element('tacticalMapView')
   const tacticalMapBody = element('tacticalMapBody')
+  const toggleMapScaleBtn = element('toggleMapScale')
   const closeTacticalMapBtn = element('closeTacticalMap')
   let tacticalMapOpen = false
+  let tacticalMapSnapshot: TacticalMapSnapshot | null = null
+  let tacticalMapCoverage: MapCoverageMode = 'operational'
+
+  const canOpenTacticalMap = () => !filing && !isDogfightMode && !isDrill && (!!(mission && team) || !mission)
+
+  function renderCurrentTacticalMap() {
+    if (!tacticalMapSnapshot) return
+    tacticalMapBody.replaceChildren(renderTacticalMap(tacticalMapSnapshot, view.worldSpec, tacticalMapCoverage))
+    const canToggleScale = view.worldSpec.sizeMeters > 4000
+    toggleMapScaleBtn.hidden = !canToggleScale
+    if (canToggleScale) {
+      const sectorKm = Math.round(view.worldSpec.sizeMeters / 1000)
+      toggleMapScaleBtn.textContent = tacticalMapCoverage === 'sector'
+        ? 'Airfield 3 km'
+        : `Sector ${sectorKm} km`
+    }
+  }
 
   function openTacticalMap() {
-    if (!mission || !team || filing || game.mode !== 'paused' || tacticalMapOpen) return
-    const snapshot = createSnapshotFromMission(mission, team, game)
-    tacticalMapBody.replaceChildren(renderTacticalMap(snapshot))
+    if (!canOpenTacticalMap() || game.mode !== 'paused' || tacticalMapOpen) return
+    tacticalMapSnapshot = mission && team
+      ? createSnapshotFromMission(mission, team, game, view.worldSpec)
+      : createFreeFlightSnapshot(game, view.worldSpec, encounter)
+    tacticalMapCoverage = recommendMapCoverage(tacticalMapSnapshot, view.worldSpec)
+    renderCurrentTacticalMap()
     tacticalMapView.scrollTop = 0
     tacticalMapOpen = true
     pauseMenuView.hidden = true
@@ -220,9 +251,16 @@ async function start() {
     padSession.transition()
   }
 
+  function toggleTacticalMapScale() {
+    if (!tacticalMapOpen || view.worldSpec.sizeMeters <= 4000) return
+    tacticalMapCoverage = tacticalMapCoverage === 'sector' ? 'operational' : 'sector'
+    renderCurrentTacticalMap()
+  }
+
   function closeTacticalMap(restoreFocus = true) {
     if (!tacticalMapOpen) return
     tacticalMapOpen = false
+    tacticalMapSnapshot = null
     dialog.classList.remove('is-tactical-map')
     tacticalMapView.hidden = true
     pauseMenuView.hidden = false
@@ -235,6 +273,7 @@ async function start() {
   }
 
   tacticalMapBtn.onclick = () => openTacticalMap()
+  toggleMapScaleBtn.onclick = () => toggleTacticalMapScale()
   closeTacticalMapBtn.onclick = () => closeTacticalMap()
   function selectPatrol(enabled: boolean) {
     patrol = enabled
@@ -638,7 +677,7 @@ async function start() {
     last = performance.now()
 
     if (paused) {
-      tacticalMapBtn.hidden = !mission || !team || filing
+      tacticalMapBtn.hidden = !canOpenTacticalMap()
       if (mission && !filing) {
         element('restart').textContent = mission.pauseAction
         element('restart').hidden = !mission.pauseAction
@@ -740,7 +779,9 @@ async function start() {
       session?.restart()
       teamDifficulty = display.difficulty
       team = new TeamFlight(session ?? new CombatSession(surface, {
-        difficulty: teamDifficulty, friendlyBase: { x: 0, z: 210 },
+        difficulty: teamDifficulty,
+        friendlyBase: { x: 0, z: 210 },
+        sectorSizeMeters: view.worldSpec.sizeMeters,
       }))
     }
     view.enableTeam(!!team)
@@ -1058,9 +1099,19 @@ async function start() {
         tacticalMapView.scrollBy({ top: event.code === 'ArrowDown' ? 72 : -72 })
         return
       }
+      if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !toggleMapScaleBtn.hidden) {
+        event.preventDefault()
+        const target = document.activeElement === toggleMapScaleBtn ? closeTacticalMapBtn : toggleMapScaleBtn
+        target.focus({ preventScroll: true })
+        return
+      }
       if (event.code === 'Enter' || event.code === 'Space') {
         event.preventDefault()
-        closeTacticalMap()
+        if (document.activeElement === toggleMapScaleBtn && !toggleMapScaleBtn.hidden) {
+          toggleTacticalMapScale()
+        } else {
+          closeTacticalMap()
+        }
         return
       }
       return
@@ -1616,8 +1667,17 @@ async function start() {
         ? 'Release button to continue'
         : 'A / Enter to fly again · B for menu'
     } else if (tacticalMapOpen) {
-      if (action === 'back' || action === 'confirm') {
+      if (action === 'back') {
         closeTacticalMap()
+      } else if (action === 'confirm') {
+        if (document.activeElement === toggleMapScaleBtn && !toggleMapScaleBtn.hidden) {
+          toggleTacticalMapScale()
+        } else {
+          closeTacticalMap()
+        }
+      } else if ((action === 'left' || action === 'right') && !toggleMapScaleBtn.hidden) {
+        const target = document.activeElement === toggleMapScaleBtn ? closeTacticalMapBtn : toggleMapScaleBtn
+        target.focus({ preventScroll: true })
       } else if (action === 'down' || action === 'up') {
         tacticalMapView.scrollBy({ top: action === 'down' ? 88 : -88 })
       }
@@ -1740,6 +1800,11 @@ async function start() {
         boosting: game.boosting,
         speed: data.airspeed,
         clearance: game.clearance,
+        range: game.range,
+        returning: team ? team.planes.player.returning : game.returning,
+        sectorPreset,
+        envelope: game.envelope,
+        haze: view.haze,
         position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
         rollRate: game.state.rollRate,
         pitchRate: game.state.pitchRate,
