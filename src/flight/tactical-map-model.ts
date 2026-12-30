@@ -61,6 +61,8 @@ export interface TacticalMapInput {
   readonly targetId: string | null
   readonly contacts: readonly Pick<Contact, 'role' | 'id' | 'friendly' | 'range'>[]
   readonly aircraft: Record<Role, TacticalAircraftInput>
+  readonly recon?: TacticalReconSnapshot | null
+  readonly escort?: TacticalEscortSnapshot | null
 }
 
 export interface TacticalPlayerSnapshot {
@@ -106,6 +108,27 @@ export interface TacticalHomeSnapshot {
   readonly highlightReturn: boolean
 }
 
+export interface TacticalReconSnapshot {
+  readonly x: number
+  readonly z: number
+  readonly label: string
+  readonly radiusMeters: number
+  readonly requiredSeconds: number
+  readonly observedSeconds: number
+  readonly completed: boolean
+}
+
+export interface TacticalEscortSnapshot {
+  readonly label: string
+  readonly x: number
+  readonly z: number
+  readonly headingDeg: number
+  readonly waypointIndex: number
+  readonly totalWaypoints: number
+  readonly completed: boolean
+  readonly destroyed: boolean
+}
+
 export interface TacticalMapSnapshot {
   readonly mission: TacticalMapMode
   readonly missionTitle: string
@@ -127,6 +150,8 @@ export interface TacticalMapSnapshot {
   readonly hostiles: readonly TacticalHostileSnapshot[]
   readonly interceptTargetSpotted: boolean
   readonly home: TacticalHomeSnapshot
+  readonly recon?: TacticalReconSnapshot | null
+  readonly escort?: TacticalEscortSnapshot | null
 }
 
 export interface ClampedMapPoint {
@@ -352,6 +377,8 @@ export function buildTacticalMapSnapshot(input: TacticalMapInput): TacticalMapSn
       distanceMeters: homeNav.distanceMeters,
       highlightReturn: input.objective !== undefined,
     }),
+    recon: input.recon ? Object.freeze({ ...input.recon }) : null,
+    escort: input.escort ? Object.freeze({ ...input.escort }) : null,
   })
 }
 
@@ -364,7 +391,9 @@ export function recommendMapCoverage(
   world: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
 ): MapCoverageMode {
   if (world.sizeMeters <= 4000) return 'operational'
-  if (snapshot.mission === 'free-flight') return 'sector'
+  if (snapshot.mission === 'free-flight' || snapshot.mission === 'recon' || snapshot.mission === 'escort') {
+    return 'sector'
+  }
   if (!isPointInOperationalBounds(snapshot.player.x, snapshot.player.z, 100)) return 'sector'
   if (
     snapshot.wingman.spotted &&
@@ -409,6 +438,8 @@ export function createSnapshotFromMission(
 ): TacticalMapSnapshot {
   const playerRaw = readAircraft(team, 'player')
   const playerAltitude = game.grounded ? 0 : Math.max(0, game.clearance)
+  const escortLive = mission.session.escort
+  const reconLive = mission.reconProgress
   return buildTacticalMapSnapshot({
     mission: mission.mission,
     objective: mission.objective,
@@ -441,6 +472,17 @@ export function createSnapshotFromMission(
       enemyLead: readAircraft(team, 'enemyLead'),
       enemyWing: readAircraft(team, 'enemyWing'),
     },
+    recon: reconLive,
+    escort: escortLive ? {
+      label: escortLive.label,
+      x: Math.round(escortLive.state.position.x * 10) / 10,
+      z: Math.round(escortLive.state.position.z * 10) / 10,
+      headingDeg: headingDegreesFromOrientation(escortLive.state.orientation),
+      waypointIndex: escortLive.waypointIndex,
+      totalWaypoints: escortLive.totalWaypoints,
+      completed: escortLive.completed,
+      destroyed: escortLive.destroyed,
+    } : null,
   })
 }
 
