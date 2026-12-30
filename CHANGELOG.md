@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- D04 drives [engine smoke, cowling fire and fuel leaks](docs/DAMAGE_EFFECTS.md) from the actual damage snapshot through the pooled `DamageEffects` renderer. Adds D03-aligned cowl/fuel anchors on the Camel and Fokker Dr.I, white fuel vapour, heavy engine-out oil smoke, short player cowl-side flames clear of the upper wing/sight/forward view, structural-breakup versus burning-loss distinction, and per-source cleanup for repair, extinguishing, aircraft swaps, view changes and restarts. One pooled renderer now serves all four 2v2 aircraft at 3 constant instanced draw calls with 2v2 cost unchanged against the intact scenario; captures are in `docs/screenshots/d04/`.
+
 - D03 extends the snapshot-driven [in-world visual damage](docs/DAMAGE_VISUALS.md) layer to fuselage structure, engine cowling, fuel tank area and gun mounts on the Camel and Fokker Dr.I. Localized punctures, torn fabric, cowling damage, restrained oil marks, leaking-only fuel staining and gun-mount debris follow existing thresholds and snapshot fields, stay deterministic across repair/restart/quality/replacement, and clear cleanly; the old HUD damage panel, pilot pose, animated fire/smoke and audio are retained for later slices. Captures are in `docs/screenshots/d03/`.
 
 - DS20 connects the campaign wingman's **Return to Base** order to the DS19 landing controller: the wingman holds for runway traffic, goes around when the player commits to final, lands and taxis clear with real ground controls, reports concise No. 2 statuses, and records early filing, safe return and loss without changing campaign saves or strategic rules.

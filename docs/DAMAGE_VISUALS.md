@@ -121,5 +121,5 @@ Known readability limitation: at exact level chase directly behind the Camel, th
 ## Next slices (from PR #85)
 
 1. Pilot posture/injury rig and cockpit readability separate from airframe state.
-2. Player smoke/fire tuning and cowl-side flame anchors reusing `DamageEffects` (still no fire marks derived from holes/fabric).
+2. **D04 implemented** — player smoke/fire tuning and cowl-side flame anchors reusing `DamageEffects`; see [DAMAGE_EFFECTS.md](DAMAGE_EFFECTS.md). Still no fire marks derived from holes/fabric.
 3. Down/crash variants, HUD damage-plate removal once all sections are readable in-world, and a physical-device performance pass on the required hardware matrix.
