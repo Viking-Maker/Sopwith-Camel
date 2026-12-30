@@ -48,6 +48,17 @@ import {
 } from './dogfight'
 import type { Difficulty } from '../ai'
 import type { AircraftDamage, AircraftDamageSnapshot } from './damage'
+import {
+  DAMAGE_PART_LABELS,
+  DAMAGE_PART_ORDER,
+  damagePartSummaries,
+  damageStatusLabel,
+  damageWarnings,
+  gunHeatSummary,
+  neutralDamageSnapshot,
+  type DamagePartKey,
+  type DamageWarningKey,
+} from './damage-hud'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { Quaternion, Vector3 } from 'three'
 
@@ -528,8 +539,120 @@ async function start() {
   const injuryEffectsSelect = element('injuryEffects') as HTMLSelectElement
   const hudControls = createHudControls(preferences)
   element('resetSettings').before(hudControls.group)
+
+  // On-demand pause condition summary and concise in-flight safety warnings (D06).
+  const conditionPartRows = new Map<DamagePartKey, { root: HTMLElement; value: HTMLElement; state: HTMLElement }>()
+  for (const key of DAMAGE_PART_ORDER) {
+    const row = document.createElement('div')
+    row.className = 'condition-part'
+    row.dataset.part = key
+    const term = document.createElement('dt')
+    term.textContent = DAMAGE_PART_LABELS[key]
+    const detail = document.createElement('dd')
+    const value = document.createElement('b')
+    const state = document.createElement('span')
+    detail.append(value, state)
+    row.append(term, detail)
+    element('conditionParts').append(row)
+    conditionPartRows.set(key, { root: row, value, state })
+  }
+  const safetyWarningEls = new Map<DamageWarningKey, HTMLElement>()
+  const safetyWarnings = element('safetyWarnings')
+  for (const key of [
+    'fire', 'engine-failed', 'pilot-incapacitated', 'pilot-critical', 'pilot-wounded', 'fuel-leak', 'guns-disabled',
+  ] as const) {
+    const chip = document.createElement('span')
+    chip.className = 'safety-warning'
+    chip.dataset.warning = key
+    chip.hidden = true
+    safetyWarnings.append(chip)
+    safetyWarningEls.set(key, chip)
+  }
+  const silhouetteParts: Record<DamagePartKey, string> = {
+    structure: 'dmgStructure',
+    engine: 'dmgEngine',
+    leftWing: 'dmgWingLeft',
+    rightWing: 'dmgWingRight',
+    tail: 'dmgTail',
+    fuel: 'dmgFuel',
+    guns: 'dmgGuns',
+    pilot: 'pilotHealthBar',
+  }
+
+  function currentPlayerDamageSnapshot(): AircraftDamageSnapshot | null {
+    if (encounter.active) {
+      return team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
+    }
+    return game.damage?.getSnapshot(ground?.ready ?? game.serviceEligible) ?? null
+  }
+
+  function refreshDamageHud() {
+    const live = currentPlayerDamageSnapshot()
+    const snapshot = live ?? neutralDamageSnapshot()
+    const panelVisible = encounter.active && display.damagePanel
+    const statusText = damageStatusLabel(snapshot)
+    const damagePlate = element('damagePlate')
+    damagePlate.hidden = !panelVisible
+    damagePlate.dataset.alert = String(statusText !== 'Intact')
+    damagePlate.dataset.critical = String(
+      snapshot.destroyed || snapshot.onFire || snapshot.engineFailed || snapshot.smokeLevel === 'heavy',
+    )
+    element('damageStatus').textContent = statusText
+
+    const parts = damagePartSummaries(snapshot)
+    for (const part of parts) {
+      const condition = snapshot.condition[part.key]
+      if (part.key === 'pilot') {
+        const pilotBar = element('pilotHealthBar')
+        pilotBar.style.width = `${Math.round(condition * 100)}%`
+        pilotBar.setAttribute('data-state', part.tier)
+      } else {
+        element(silhouetteParts[part.key]).setAttribute('data-state', part.tier)
+      }
+      const row = conditionPartRows.get(part.key)!
+      row.root.dataset.state = part.tier
+      row.value.textContent = part.percentText
+      row.state.textContent = part.stateLabel
+    }
+
+    const warnings = live ? damageWarnings(live, { panelStatus: panelVisible ? statusText : undefined }) : []
+    const activeWarnings = new Map(warnings.map(warning => [warning.key, warning]))
+    for (const [key, chip] of safetyWarningEls) {
+      const warning = activeWarnings.get(key)
+      if (chip.hidden === !warning) continue
+      if (warning) {
+        chip.textContent = warning.label
+        chip.dataset.severity = warning.severity
+        chip.hidden = false
+      } else {
+        chip.hidden = true
+        chip.textContent = ''
+        chip.removeAttribute('data-severity')
+      }
+    }
+    const hideWarnings = warnings.length === 0
+    if (safetyWarnings.hidden !== hideWarnings) safetyWarnings.hidden = hideWarnings
+
+    const conditionStatus = element('conditionStatus')
+    conditionStatus.textContent = statusText
+    conditionStatus.dataset.alert = String(statusText !== 'Intact')
+    conditionStatus.dataset.critical = String(
+      snapshot.destroyed || snapshot.onFire || snapshot.engineFailed || snapshot.smokeLevel === 'heavy',
+    )
+    const heat = currentGunHeat()
+    const gunHeat = gunHeatSummary(heat.heat, heat.overheated)
+    const gunHeatEl = element('conditionGunHeat')
+    gunHeatEl.textContent = gunHeat.label
+    gunHeatEl.dataset.state = gunHeat.state
+  }
+
+  function currentGunHeat(): { heat: number; overheated: boolean } {
+    if (team) return { heat: team.observer.heat, overheated: team.observer.overheated }
+    return gunnery.getHudSnapshot()
+  }
+
   const getDialogItems = () =>
-    Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a')).filter(
+    Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a,[tabindex="0"]')).filter(
       el => !el.hidden && !el.matches(':disabled') && !el.closest('[hidden]') && el.offsetParent !== null,
     )
   const preflightItems = () =>
@@ -594,6 +717,7 @@ async function start() {
     input('music').checked = next.musicEnabled && next.musicRequested
     if (next.musicVolume !== old.musicVolume) syncAllMusicVolume(next.musicVolume)
     syncDogfightMusic()
+    refreshDamageHud()
     lastHud = -Infinity
   }
   syncAllMusicVolume(display.musicVolume)
@@ -739,6 +863,7 @@ async function start() {
 
     syncObserveBanner()
     syncDogfightMusic()
+    refreshDamageHud()
     lastHud = -Infinity
   }
 
@@ -1344,23 +1469,10 @@ async function start() {
     element('gunHeatBar').style.width = `${heatPct}%`
     element('gunHeatArc').setAttribute('stroke-dashoffset', arcStrokeOffset(clampedHeat, 88).toFixed(1))
     element('fireHeatRing').setAttribute('stroke-dashoffset', arcStrokeOffset(clampedHeat, 251.3).toFixed(1))
-    const gunState = g.overheated
-      ? (g.heat < 0.72 ? 'cooling' : 'overheated')
-      : g.heat >= 0.75
-        ? 'hot'
-        : g.heat >= 0.4
-          ? 'warm'
-          : 'cool'
-    element('gunCell').dataset.state = gunState
-    element('fire').dataset.state = gunState
-    element('gunState').textContent =
-      gunState === 'overheated'
-        ? 'Overheat'
-        : gunState === 'cooling'
-          ? 'Cooling'
-          : gunState === 'hot'
-            ? 'Hot'
-            : 'Ready'
+    const gunState = gunHeatSummary(g.heat, g.overheated)
+    element('gunCell').dataset.state = gunState.state
+    element('fire').dataset.state = gunState.state
+    element('gunState').textContent = gunState.label
 
     // Campaign order, compass pip and outer altimeter supply arcs
     const baseSubtitle = mission ? orders[missionKey].title : drill ? 'Airfield Drill' : isDogfightMode
@@ -1431,43 +1543,7 @@ async function start() {
     }
     element('practiceComplete').hidden = !(g.practiceComplete && game.mode === 'flying')
 
-    const partState = (val: number, lost = false) =>
-      lost ? 'lost' : val < 0.35 ? 'critical' : val < 0.72 ? 'damaged' : 'intact'
-
-    const damagePlate = element('damagePlate')
-    damagePlate.hidden = !encounter.active
-    if (encounter.active) {
-      const pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
-      const c = pDmgSnap.condition
-      element('dmgEngine').setAttribute('data-state', partState(c.engine))
-      element('dmgGuns').setAttribute('data-state', partState(c.guns))
-      element('dmgFuel').setAttribute('data-state', partState(c.fuel))
-      element('dmgStructure').setAttribute('data-state', partState(c.structure))
-      element('dmgWingLeft').setAttribute('data-state', partState(c.leftWing, pDmgSnap.wingDetached === 'left'))
-      element('dmgWingRight').setAttribute('data-state', partState(c.rightWing, pDmgSnap.wingDetached === 'right'))
-      element('dmgTail').setAttribute('data-state', partState(c.tail))
-
-      const pilotBar = element('pilotHealthBar')
-      pilotBar.style.width = `${Math.round(c.pilot * 100)}%`
-      pilotBar.setAttribute('data-state', partState(c.pilot))
-
-      const statusText = pDmgSnap.destroyed
-        ? 'Down'
-        : pDmgSnap.onFire
-          ? 'On fire'
-          : pDmgSnap.engineFailed
-            ? 'Engine out'
-            : pDmgSnap.smokeLevel === 'heavy'
-              ? 'Critical'
-              : (mission ? game.damage?.isDamaged : team ? pDmgSnap.hitCount > 0 : encounter.playerDamage.isDamaged)
-                ? 'Damaged'
-                : 'Intact'
-      element('damageStatus').textContent = statusText
-      damagePlate.dataset.alert = String(statusText !== 'Intact')
-      damagePlate.dataset.critical = String(
-        pDmgSnap.destroyed || pDmgSnap.onFire || pDmgSnap.engineFailed || pDmgSnap.smokeLevel === 'heavy',
-      )
-    }
+    refreshDamageHud()
 
     if (now - sample >= 500) {
       element('fps').textContent = input('showFps').checked ? Math.round(frames * 1000 / (now - sample)) + ' FPS' : ''
@@ -1866,6 +1942,18 @@ async function start() {
         planeVisible: view.planeVisible,
         wingmanVisible: view.wingmanVisible,
         physicalSight: view.physicalSight,
+        damageHud: {
+          panelVisible: !element('damagePlate').hidden,
+          status: element('conditionStatus').textContent,
+          warnings: Array.from(document.querySelectorAll<HTMLElement>('#safetyWarnings .safety-warning'))
+            .filter(chip => !chip.hidden).map(chip => chip.dataset.warning),
+          gunHeat: element('conditionGunHeat').textContent,
+          parts: Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('#conditionParts .condition-part')).map(row => {
+            const value = row.querySelector('b')?.textContent ?? ''
+            const state = row.querySelector('span')?.textContent ?? ''
+            return [row.dataset.part, { value, state, tier: row.dataset.state }]
+          })),
+        },
       }
     },
     setCameraMode(mode: CameraMode, persist = true) {
