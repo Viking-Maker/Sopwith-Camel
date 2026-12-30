@@ -135,6 +135,17 @@ test('legacy camera and pilot survive malformed shared data, then reset across s
   expect(storage.getItem('campaign')).toBe('untouched')
 })
 
+test('defaults injury effects to Full and sanitizes Reduced and Off', () => {
+  expect(createDefaultPreferences().injuryEffects).toBe('Full')
+  expect(sanitizePreferences({ injuryEffects: 'Reduced' }).injuryEffects).toBe('Reduced')
+  expect(sanitizePreferences({ injuryEffects: 'Off' }).injuryEffects).toBe('Off')
+  expect(sanitizePreferences({ injuryEffects: 'gore' }).injuryEffects).toBe('Full')
+  const storage = createMemoryStorage()
+  const store = createPreferencesStore(storage, false)
+  expect(store.update({ injuryEffects: 'Reduced' }).injuryEffects).toBe('Reduced')
+  expect(createPreferencesStore(storage, false).get().injuryEffects).toBe('Reduced')
+})
+
 test('rejects invalid controller settings and retains changes when writes fail', () => {
   expect(sanitizePreferences({
     deadZone: 1, sensitivity: Number.NaN, chaseDistance: -1, difficulty: 'Ace', effectsVolume: 'loud',

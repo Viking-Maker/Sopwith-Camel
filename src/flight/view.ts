@@ -3,8 +3,8 @@ import type { AircraftView, CombatTick } from '../simulation/combat-session'
 import { attitude, readGear, surface } from './ground'
 import * as T from 'three'
 import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, FOKKER_LIVERY_JASTA11_152,
-  type AircraftInstance, type AircraftVisualDamage, createAircraftVisualDamage,
-  getVisualDamageResourceStats } from '../aircraft'
+  type AircraftInstance, type AircraftPilotPosture, type AircraftVisualDamage, type InjuryEffects,
+  createAircraftPilotPosture, createAircraftVisualDamage, getVisualDamageResourceStats } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
   WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset } from '../world'
 import type { Flight } from './simulation'
@@ -100,6 +100,8 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   let world: CountrysideWorldInstance
   let plane: AircraftInstance
   let planeVisual: AircraftVisualDamage
+  let planePosture: AircraftPilotPosture
+  let injuryEffects: InjuryEffects = 'Full'
   let cameraMode: CameraMode = 'chase'
   let dirty = true
   let snap = true
@@ -199,19 +201,22 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     const guns = new GunEffects(), damage = new DamageEffects()
     const camelVisual = createAircraftVisualDamage(camel)
     const dr1Visual = createAircraftVisualDamage(dr1)
+    const camelPosture = createAircraftPilotPosture(camel)
+    camelPosture.setEffects(injuryEffects)
     damage.setQuality(world.quality)
     scene.add(camel.root, dr1.root, guns.root, damage.root)
-    return { camel, dr1, guns, damage, camelVisual, dr1Visual }
+    return { camel, dr1, guns, damage, camelVisual, dr1Visual, camelPosture }
   }
   let wings: ReturnType<typeof createWings> | undefined
 
   function enableTeam(active: boolean) {
     if (active && !wings) wings = createWings()
     if (!active && wings) {
-      const { camel, dr1, guns, damage, camelVisual, dr1Visual } = wings
+      const { camel, dr1, guns, damage, camelVisual, dr1Visual, camelPosture } = wings
       scene.remove(camel.root, dr1.root, guns.root, damage.root)
       camelVisual.dispose()
       dr1Visual.dispose()
+      camelPosture.dispose()
       camel.dispose()
       dr1.dispose()
       guns.dispose()
@@ -267,6 +272,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     if (world) {
       scene.remove(world.root, plane.root)
       planeVisual.dispose()
+      planePosture.dispose()
       world.dispose()
       plane.dispose()
     }
@@ -278,6 +284,8 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     world.setEnvironment({ windSpeedMps: 6 })
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
     planeVisual = createAircraftVisualDamage(plane)
+    planePosture = createAircraftPilotPosture(plane)
+    planePosture.setEffects(injuryEffects)
     syncPilotVisibility()
     damageEffects.setQuality(preset)
     wings?.damage.setQuality(preset)
@@ -355,7 +363,10 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     if (!dirty && game.mode !== 'flying') return
     const { previous, state } = team?.planes.player ?? game
     const alpha = team?.alpha ?? game.alpha
-    plane.root.visible = !team?.planes.player.damage.destroyed
+    const playerDmg = team?.planes.player.damage ?? game.damage?.getSnapshot(game.serviceEligible) ?? null
+    // D05: keep the player Camel visible during incapacitated (zero pilot health)
+    // uncontrolled descent so the limp pilot pose is readable in chase view.
+    plane.root.visible = !(playerDmg?.destroyed && playerDmg.outcome !== 'uncontrolled-descent')
     const root = plane.root
     root.position.lerpVectors(previous.position, state.position, alpha)
     root.quaternion.slerpQuaternions(previous.orientation, state.orientation, alpha)
@@ -365,8 +376,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     shadow.scale.set(plane.spec.dimensions.wingspan.value * 1.3, plane.spec.dimensions.length.value, 1)
     shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))
     shadow.visible = root.visible && shadow.material.opacity > 0
-    const playerDmg = team?.planes.player.damage ?? game.damage?.getSnapshot(game.serviceEligible) ?? null
     planeVisual.update(playerDmg)
+    planePosture.setEffects(injuryEffects)
+    planePosture.update(playerDmg, dt)
     const enemyDmg: AircraftDamageSnapshot | null = (!team && encounter && encounter.active)
       ? encounter.getEnemyDamageSnapshot()
       : null
@@ -403,6 +415,8 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       enemyVisual?.update(team.planes.enemyLead.damage)
       wings.camelVisual.update(team.planes.wingman.damage)
       wings.dr1Visual.update(team.planes.enemyWing.damage)
+      wings.camelPosture.setEffects(injuryEffects)
+      wings.camelPosture.update(team.planes.wingman.damage, dt)
       companion(enemyPlane, team.planes.enemyLead, team, dt)
       companion(wings.camel, team.planes.wingman, team, dt)
       companion(wings.dr1, team.planes.enemyWing, team, dt)
@@ -602,6 +616,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     setCameraMode,
     get practiceRangeVisible(): boolean { return practiceRangeView?.root.visible ?? false },
     get pilotVisible(): boolean { return plane ? plane.components.pilot.visible : true },
+    get planeVisible(): boolean { return plane ? plane.root.visible : true },
     gear: readGear(plane!),
     get muzzles(): MuzzleOffsets { return readMuzzles() },
     get enemyMuzzles(): MuzzleOffsets | null { return readEnemyMuzzles() },
@@ -625,6 +640,18 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
         resources: getVisualDamageResourceStats(),
       }
     },
+    setInjuryEffects(mode: InjuryEffects) {
+      injuryEffects = mode
+      planePosture?.setEffects(mode)
+      wings?.camelPosture.setEffects(mode)
+      dirty = true
+    },
+    pilotPostureStats() {
+      return {
+        player: planePosture.getState(),
+        wingman: wings ? wings.camelPosture.getState() : null,
+      }
+    },
     renderInfo() {
       return {
         calls: renderer.info.render.calls,
@@ -639,10 +666,12 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       wings?.damage.reset()
       wings?.camelVisual.clear()
       wings?.dr1Visual.clear()
+      wings?.camelPosture.reset()
       gunEffects.reset()
       damageEffects.reset()
       planeVisual.clear()
       enemyVisual?.clear()
+      planePosture.reset()
       snap = dirty = true
     },
     dispose() {
@@ -656,6 +685,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       enemyPlane?.dispose()
       world.dispose()
       planeVisual.dispose()
+      planePosture.dispose()
       plane.dispose()
       textures.dispose()
       map.dispose()

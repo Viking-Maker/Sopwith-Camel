@@ -1,6 +1,10 @@
 # Work queue
 
-## DS22 — Live campaign wingman departure and formation join — In review
+## D05 - Pilot injury posture and animation - In review
+
+Implemented on `deepseek/d05` (synced with `develop` `ac11e13` including D03 #95): see [Pilot Posture](PILOT_POSTURE.md) and `docs/screenshots/d05/`. Maps the existing pilot health bands (`>=0.72` upright, `0.35-<0.72` wounded, `>0-<0.35` critical, zero-only incapacitated) to articulated torso/head/arm/scarf poses blended over 0.4 s on the Camel pilot and wingman. Injury marks are subtle and optional via the shared **Injury effects** preference (Full/Reduced/Off) in Settings and pause. Airframe-only damage and structural loss leave a healthy pilot upright; treatment, transfer of the same pilot and healthy-recruit replacement are covered by unit tests. Camel remains inside the High/Low draw-call ceilings (`<=50`/`<=44`); low-detail actual render cost is 112 intact -> 113 calls / +72 triangles with Full marks -> 112 calls in Reduced. The old `#damagePlate` panel stays for comparison until D06. Physical Xbox Series X Edge, Android phone and iPad mini 4 verification remains pending.
+
+## DS22 - Live campaign wingman departure and formation join - In review
 
 A present campaign wingman starts grounded at the clear east parking spot and uses the DS21 controller with real Camel gear for taxi, player-priority hold, takeoff, climb, join and formation handoff; solo missions have no ground wingman. Orders, damage, fuel, ammunition, player abort/loss, blocked strip, grounded/airborne Return to Base, early filing and all three mission objectives/filings are covered. See [Wingman Departure](WINGMAN_DEPARTURE.md#ds22---live-campaign-wingman-departure-and-formation-join), `docs/screenshots/ds22/` and PR #105 for AG17.5 expanded-boundary coordination. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
 

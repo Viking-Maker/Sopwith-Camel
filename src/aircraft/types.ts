@@ -154,6 +154,15 @@ export interface AircraftAttachmentPoints {
   }
 }
 
+/** Optional articulated pilot pivots used by the D05 injury posture controller. */
+export interface AircraftPilotRig {
+  readonly torso: THREE.Object3D
+  readonly head: THREE.Object3D
+  readonly leftArm: THREE.Object3D
+  readonly rightArm: THREE.Object3D
+  readonly injuryMarks: THREE.Object3D | null
+}
+
 /** Named structural, animated and breakaway component groups exposed for simulation and damage. */
 export interface AircraftComponents {
   readonly fuselage: THREE.Group
@@ -187,6 +196,8 @@ export interface AircraftComponents {
   readonly cockpit: THREE.Group
   readonly pilot: THREE.Group
   readonly scarf: THREE.Group
+  /** Articulated torso/head/arm pivots when the model supports pilot posture. */
+  readonly pilotRig?: AircraftPilotRig
   /** Logical sub-assemblies intended for future combat damage and detachment states. */
   readonly breakaway: {
     readonly leftWingBay: THREE.Group

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- D05 adds [pilot injury posture and animation](docs/PILOT_POSTURE.md): the existing pilot health bands drive upright, wounded, critically wounded and zero-only incapacitated poses on the Camel pilot/wingman, blended over 0.4 s with aligned torso/head/arms/scarf and optional subtle injury marks. Injury effects can be set to Full/Reduced/Off in Settings and pause; physics, damage values, control modifiers and fate logic are unchanged, the old damage panel remains for D06, and captures are in `docs/screenshots/d05/`.
+
 - DS22 connects the [DS21 departure controller](docs/WINGMAN_DEPARTURE.md) to live campaign missions: a present wingman starts grounded at the east parking spot, taxis and holds for the player, takes off, joins and hands off to formation AI after a stable join, while preserving orders, damage, fuel, ammunition, Return to Base, early filing and player service without resetting the sortie. Replay traces and browser evidence are in `docs/screenshots/ds22/`.
 
 - D03 extends the snapshot-driven [in-world visual damage](docs/DAMAGE_VISUALS.md) layer to fuselage structure, engine cowling, fuel tank area and gun mounts on the Camel and Fokker Dr.I. Localized punctures, torn fabric, cowling damage, restrained oil marks, leaking-only fuel staining and gun-mount debris follow existing thresholds and snapshot fields, stay deterministic across repair/restart/quality/replacement, and clear cleanly; the old HUD damage panel, pilot pose, animated fire/smoke and audio are retained for later slices. Captures are in `docs/screenshots/d03/`.
