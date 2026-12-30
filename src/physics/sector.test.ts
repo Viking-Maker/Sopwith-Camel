@@ -7,6 +7,7 @@ import { recruit } from '../campaign/personnel'
 import { readGear, surface } from '../flight/ground'
 import { Flight } from '../flight/simulation'
 import { TeamFlight } from '../flight/team-flight'
+import { CombatSession } from '../simulation/combat-session'
 import { createFlightState, STEP_SECONDS } from './flight'
 import { deriveSectorEnvelope, SectorTurn } from './sector'
 import { getWesternFrontWorldSpec } from '../world/terrain'
@@ -194,41 +195,41 @@ describe('AG17.5 · Sector envelope derivation & boundary flight', () => {
   })
 
   test('campaign wingman returns safely from beyond 2 km (Bapaume sector) and parks off-strip', () => {
-    const campaign = newCampaign('ag17-5-wing-rtb', 101, recruit(() => 0.3), 1)
-    const flight = new Flight(gear, 'ground')
-    const mission = new CampaignMission(campaign, 'patrol', flight, 'Recruit')
-    const team = new TeamFlight(mission.session, mission)
-    flight.fly()
+    const playerPose = createFlightState(40)
+    playerPose.position.set(450, 320, -2100)
+    const wingPose = createFlightState(38)
+    wingPose.position.set(520, surface(520, -2550) + 260, -2550)
+    wingPose.orientation.copy(headingQuat(Math.PI))
+    const enemyDead = createFlightState(40)
+    enemyDead.position.set(0, -10, -1500)
 
-    // Move player airborne clear of the runway and place wingman past 2 km near Bapaume
-    const playerState = createFlightState(40)
-    playerState.position.set(450, 320, -2100)
-    flight.state = flight.previous = playerState
-    flight.phase = 'Airborne'
-    flight.throttle = 0.64
+    const env = deriveSectorEnvelope(8000)
+    const session = new CombatSession(surface, {
+      continuous: true,
+      difficulty: 'Recruit',
+      seed: 101,
+      area: { x: 0, z: 0, radius: env.aiBoundaryRadius },
+      sectorSizeMeters: env.sizeMeters,
+      friendlyBase: { x: 0, z: 0 },
+      poses: { player: playerPose, wingman: wingPose, enemyLead: enemyDead, enemyWing: enemyDead },
+      wingmanReturn: { gear, sectorSizeMeters: env.sizeMeters },
+    })
 
-    const wingState = mission.session.aircraft('wingman').state
-    wingState.position.set(520, surface(520, -2550) + 260, -2550)
-    wingState.orientation.copy(headingQuat(Math.PI))
-    // Remove enemies so they do not interfere with the long-range RTB landing test
-    for (const role of ['enemyLead', 'enemyWing'] as const) {
-      mission.session.aircraft(role).state.position.y = -10
-    }
-    const zero = { power: 0, roll: 0, pitch: 0, boost: false }
-    team.advance(STEP_SECONDS, flight, zero, () => {})
+    const holdPlayer = { flight: { throttle: 0.64, pitch: 0, roll: 0 }, trigger: false, sectorAid: true }
+    session.step(holdPlayer)
+    expect(session.command('return-to-base')).toBe(true)
 
-    expect(mission.session.command('return-to-base')).toBe(true)
     let parked = false
     for (let i = 0; i < 360 * 60; i++) {
-      team.advance(STEP_SECONDS, flight, zero, () => {})
-      if (mission.session.wingmanReturn?.parked) {
+      session.step(holdPlayer)
+      if (session.wingmanReturn?.parked) {
         parked = true
         break
       }
     }
     expect(parked).toBe(true)
-    expect(mission.session.wingmanReturn?.touchdown?.onRunway).toBe(true)
-    expect(mission.session.wingmanReturn?.onRunway).toBe(false)
+    expect(session.wingmanReturn?.touchdown?.onRunway).toBe(true)
+    expect(session.wingmanReturn?.onRunway).toBe(false)
   })
 
   test('Airfield Defence 1 km perimeter rule remains strictly enforced on the 8 km sector', () => {
