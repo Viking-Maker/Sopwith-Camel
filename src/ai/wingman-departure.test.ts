@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import {
   DEPARTURE_ACCEPTANCE,
+  initialWingmanFlight,
+  VERT_GALANT_FIELD,
   runDepartureTrial,
   summarizeDepartureTrials,
   trialGear,
@@ -91,6 +93,34 @@ describe('DS21 autonomous wingman departure and formation join', () => {
     expect(result.maxBlockedRunwayThrottle).toBe(0)
     expect(result.liftoffSeconds!).toBeGreaterThan(70)
     expect(result.elapsedSeconds).toBeLessThan(180)
+  })
+
+  test('a blockage during lineup on the strip allows alignment to resume after clearance', () => {
+    const flight = initialWingmanFlight(findDepartureScenario('east-parked-gentle-left').start, gear)
+    const controller = createWingmanDepartureController()
+    function advance(occupied: boolean) {
+      const decision = controller.step({
+        field: VERT_GALANT_FIELD, runway: { occupied },
+        flight: { state: flight.state, throttle: flight.throttle, phase: flight.phase,
+          grounded: flight.grounded, lead: null },
+      })
+      flight.tick({ ...decision.controls })
+      return decision
+    }
+
+    for (let i = 0; i < 100 * 60 && flight.state.position.x > 34; i++) advance(false)
+    expect(controller.phase).toBe('lineup')
+    expect(flight.state.position.x).toBeLessThanOrEqual(34)
+    for (let i = 0; i < 5 * 60; i++) {
+      const decision = advance(true)
+      expect(decision.phase).toBe('hold')
+      expect(decision.controls.brake).toBe(true)
+    }
+    expect(flight.state.speed).toBe(0)
+    expect(advance(false).phase).toBe('lineup')
+    for (let i = 0; i < 40 * 60 && flight.grounded; i++) advance(false)
+    expect(flight.grounded).toBe(false)
+    expect(flight.phase).toBe('Airborne')
   })
 
   test('aborted player takeoff is waited out safely before the wingman launches', () => {

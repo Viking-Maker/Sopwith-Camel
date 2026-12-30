@@ -586,7 +586,8 @@ export function createWingmanDepartureController(options: WingmanDepartureOption
       if (!runway.occupied) {
         if (onRunwayNow && Math.abs(wrap(heading - geometry!.axisHeading)) < 0.2) {
           phase = 'takeoff'
-        } else if (!onRunwayNow && speed < 0.4) {
+        } else if (speed < 0.4) {
+          // Traffic may have interrupted lineup after crossing the runway edge.
           phase = 'lineup'
         }
       }
