@@ -1,8 +1,8 @@
 # D04 — Engine smoke, cowling fire and fuel leaks
 
-**Status:** implemented for review · builds on the approved D01 design (PR #85), D02/D03 rendering (PR #88/#95), and the existing A09 `DamageEffects` pool. Physics, damage rules, warnings and the HUD damage panel are unchanged.
+**Status:** implemented for review · builds on the approved D01 design (PR #85), D02/D03 rendering (PR #88/#95), and the existing A09 `DamageEffects` pool. D04 itself changed only effects; D06 later retired the default HUD panel and added warnings/Pause summary.
 
-D04 turns the existing animated damage effects into snapshot-driven cues for the player and all 2v2 aircraft: light/heavy engine smoke, white fuel vapour, heavy smoke from an engine-out aircraft and short cowl-side fuel flames. Structural breakups stay distinct from burning losses. The old `#damagePlate` panel and `#warnings` behaviour remain in place.
+D04 turns the existing animated damage effects into snapshot-driven cues for the player and all 2v2 aircraft: light/heavy engine smoke, white fuel vapour, heavy smoke from an engine-out aircraft and short cowl-side fuel flames. Structural breakups stay distinct from burning losses. At D04 time the old `#damagePlate` panel and `#warnings` behaviour remained; D06 later makes the panel optional in Arcade and replaces the removed `#warnings` banner with concise `#safetyWarnings` ([Damage HUD](DAMAGE_HUD.md)).
 
 ![Live cowl-side fire in chase view](screenshots/d04/07-fire-chase.png)
 
@@ -56,7 +56,7 @@ The last row is a measured 2v2 `updateAll()` steady-state benchmark (range acros
 
 ## Visual evidence
 
-All captures are real game frames from `e2e/damage-effects-d04.spec.ts` at 1280×720 desktop Chromium/SwiftShader, default chase distance or cockpit view. Player snapshots are isolated per row; the old damage panel is visible in every frame.
+All captures are real game frames from `e2e/damage-effects-d04.spec.ts` at 1280×720 desktop Chromium/SwiftShader, default chase distance or cockpit view. Player snapshots are isolated per row; these historical D04 frames opt into Arcade so the old damage panel remains visible for comparison with the current Standard layout in [docs/screenshots/d06/](screenshots/d06/README.md).
 
 | Frame | State | What it shows |
 | --- | --- | --- |
@@ -99,4 +99,4 @@ Actual results on this branch (desktop Chromium/SwiftShader):
 - **Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 verification remains pending.** Viewport/device emulation is not a physical-device pass.
 - The production bundle still targets `safari15`; no new textures, geometries or materials were added (the existing shared smoke texture and three instanced meshes are reused).
 - No dedicated extinguishing control exists in gameplay; extinguishing is covered as a snapshot transition (`onFire: true → false`) and via repair/restart flows. Aircraft swap is covered by source-ID transition and browser restart/quality rebuilds.
-- Pilot posture, down/crash variants, removal of the old damage panel and audio tuning remain later slices from the D01 design.
+- Pilot posture (D05) and removal of the old damage panel from Standard/Immersive (D06) are implemented; down/crash variants and audio tuning remain later slices from the D01 design. See [Damage HUD](DAMAGE_HUD.md).

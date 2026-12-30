@@ -4,6 +4,8 @@ export interface HudOptions {
   enemyIdentification: 'Full' | 'Fade' | 'Off'
   directionalArrows: boolean
   flightInstruments: boolean
+  /** Optional permanent Arcade silhouette/pilot-bar panel; off in Standard and Immersive. */
+  damagePanel: boolean
 }
 
 const standard: HudOptions = {
@@ -12,10 +14,11 @@ const standard: HudOptions = {
   enemyIdentification: 'Fade',
   directionalArrows: true,
   flightInstruments: true,
+  damagePanel: false,
 }
 
 export const hudPresets = {
-  Arcade: { ...standard, enemyIdentification: 'Full' },
+  Arcade: { ...standard, enemyIdentification: 'Full', damagePanel: true },
   Standard: standard,
   Immersive: {
     targetingAssistance: false,
@@ -23,6 +26,7 @@ export const hudPresets = {
     enemyIdentification: 'Off',
     directionalArrows: false,
     flightInstruments: false,
+    damagePanel: false,
   },
 } as const satisfies Record<string, HudOptions>
 
@@ -36,5 +40,6 @@ export function sanitizeHud(data: Record<string, unknown>, fallback: HudOptions)
     enemyIdentification: id === 'Full' || id === 'Fade' || id === 'Off' ? id : fallback.enemyIdentification,
     directionalArrows: flag('directionalArrows'),
     flightInstruments: flag('flightInstruments'),
+    damagePanel: flag('damagePanel'),
   }
 }

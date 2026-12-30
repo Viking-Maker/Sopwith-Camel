@@ -13,6 +13,7 @@
   <canvas aria-label="Free flight over Vert Galant"></canvas>
   <div id="hitVignette" aria-hidden="true"></div>
   <main>
+    <div id="safetyWarnings" class="safety-warnings" role="status" aria-live="polite" hidden></div>
     <header class="hud-header">
       <div class="top-controls">
         <button id="pause" class="brass-icon-btn" type="button" aria-label="Pause and settings" title="Pause"><span aria-hidden="true"></span></button>
@@ -334,6 +335,14 @@
       <h1 id="title">Flight paused</h1>
       <p id="reason"></p>
       <p id="storageWarning" hidden>Preferences may only last on this page.</p>
+      <section id="conditionSummary" class="condition-summary" aria-labelledby="conditionTitle" tabindex="0">
+        <div class="condition-summary-head">
+          <h2 id="conditionTitle">Aircraft condition</h2>
+          <b id="conditionStatus">Intact</b>
+        </div>
+        <dl id="conditionParts" class="condition-parts"></dl>
+        <p class="condition-heat"><span>Gun heat</span><b id="conditionGunHeat" data-state="cool">Ready</b></p>
+      </section>
       <div class="options">
         <button id="resume">Resume flight</button><button id="restart">Restart flight</button>
         <button id="tacticalMapBtn" type="button" hidden>Tactical map</button>
