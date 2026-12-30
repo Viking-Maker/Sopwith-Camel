@@ -331,39 +331,53 @@
   </section>
 
   <dialog aria-labelledby="title">
-    <h1 id="title">Flight paused</h1>
-    <p id="reason"></p>
-    <p id="storageWarning" hidden>Preferences may only last on this page.</p>
-    <div class="options">
-      <button id="resume">Resume flight</button><button id="restart">Restart flight</button>
-      <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-      <label>Camera <select id="cameraMode"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
-      <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
-      <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
-      <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
-      <label id="encounterLabel">First Contact <input id="encounter" type="checkbox"></label>
-      <label>AI Pilot <select id="difficulty"><option>Recruit</option><option>Regular</option><option>Veteran</option></select></label>
-      <label id="practiceLabel">Target practice <input id="practice" type="checkbox"></label>
-      <label>Music <input id="music" type="checkbox"></label>
-      <label>Music volume <input id="musicVolume" type="range" min="0" max="1" step=".01"></label>
-      <label>Effects volume <input id="volume" type="range" value=".35" min="0" max="1" step=".01"></label>
-      <label>Leveling <input id="leveling" type="checkbox"></label>
-      <label>Landing aid <input id="landingAid" type="checkbox"></label>
-      <label>Stick navigation <input id="controllerStickNavigation" type="checkbox"></label>
-      <label>Show FPS <input id="showFps" type="checkbox"></label>
-      <button id="resetSettings" type="button">Reset defaults</button>
-      <button id="abandonDogfight" type="button" hidden>Abandon mission</button>
-      <a id="pauseHomeLink" href="/">Return home</a>
-      <div id="abandonConfirm" role="alertdialog" aria-label="Confirm abandon mission" hidden>
-        <span>Abandon this sortie and return to the main menu?</span>
-        <div class="abandon-btns">
-          <button id="cancelAbandon" type="button">Keep flying</button>
-          <button id="confirmAbandon" type="button">Abandon</button>
+    <div id="pauseMenuView">
+      <h1 id="title">Flight paused</h1>
+      <p id="reason"></p>
+      <p id="storageWarning" hidden>Preferences may only last on this page.</p>
+      <div class="options">
+        <button id="resume">Resume flight</button><button id="restart">Restart flight</button>
+        <button id="tacticalMapBtn" type="button" hidden>Tactical map</button>
+        <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label>Camera <select id="cameraMode"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
+        <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
+        <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
+        <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
+        <label id="encounterLabel">First Contact <input id="encounter" type="checkbox"></label>
+        <label>AI Pilot <select id="difficulty"><option>Recruit</option><option>Regular</option><option>Veteran</option></select></label>
+        <label id="practiceLabel">Target practice <input id="practice" type="checkbox"></label>
+        <label>Music <input id="music" type="checkbox"></label>
+        <label>Music volume <input id="musicVolume" type="range" min="0" max="1" step=".01"></label>
+        <label>Effects volume <input id="volume" type="range" value=".35" min="0" max="1" step=".01"></label>
+        <label>Leveling <input id="leveling" type="checkbox"></label>
+        <label>Landing aid <input id="landingAid" type="checkbox"></label>
+        <label>Stick navigation <input id="controllerStickNavigation" type="checkbox"></label>
+        <label>Show FPS <input id="showFps" type="checkbox"></label>
+        <button id="resetSettings" type="button">Reset defaults</button>
+        <button id="abandonDogfight" type="button" hidden>Abandon mission</button>
+        <a id="pauseHomeLink" href="/">Return home</a>
+        <div id="abandonConfirm" role="alertdialog" aria-label="Confirm abandon mission" hidden>
+          <span>Abandon this sortie and return to the main menu?</span>
+          <div class="abandon-btns">
+            <button id="cancelAbandon" type="button">Keep flying</button>
+            <button id="confirmAbandon" type="button">Abandon</button>
+          </div>
         </div>
       </div>
+      <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. Hold LT, Shift or T to focus enemy while airborne (brakes on ground). A or Space boosts.</p>
+      <p>Y or V toggles cockpit view. Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
     </div>
-    <p>Steer with left stick, arrows or drag. Look with right stick or WASD. LB / RB or Q / E adjust power. Hold RT or F to fire. Hold LT, Shift or T to focus enemy while airborne (brakes on ground). A or Space boosts.</p>
-    <p>Y or V toggles cockpit view. Click sticks or use L / R for leveling and rear view. D-pad up or C changes distance. Menu, B or P pauses.</p>
+    <section id="tacticalMapView" class="tactical-map-sheet" aria-labelledby="tacticalMapTitle" hidden>
+      <div class="tactical-map-bar">
+        <div class="tactical-map-heading">
+          <span class="tactical-map-kicker">Royal Flying Corps · Flight Paused</span>
+          <h2 id="tacticalMapTitle" class="tactical-map-title">Tactical map</h2>
+        </div>
+        <button id="closeTacticalMap" class="tactical-map-close" type="button">Back to Pause</button>
+      </div>
+      <div id="tacticalMapBody" class="tactical-map-body"></div>
+      <p class="tactical-map__footer-hint">D-pad up/down to scroll · B / A / Esc to return to Pause</p>
+    </section>
   </dialog>
   <noscript>Enable JavaScript for Free Flight.</noscript>
 </body>

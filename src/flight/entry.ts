@@ -6,6 +6,8 @@ import { createWorkshop, loadDrill } from './airfield-hud'
 import { CombatSession, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
+import { createSnapshotFromMission } from './tactical-map-model'
+import { renderTacticalMap } from './tactical-map'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
@@ -196,6 +198,43 @@ async function start() {
   const signals = element('signals')
   const signalItems = () => Array.from(signals.querySelectorAll<HTMLButtonElement>('button:enabled'))
     .filter(button => !button.closest('[hidden]'))
+  const pauseMenuView = element('pauseMenuView')
+  const tacticalMapBtn = element('tacticalMapBtn')
+  const tacticalMapView = element('tacticalMapView')
+  const tacticalMapBody = element('tacticalMapBody')
+  const closeTacticalMapBtn = element('closeTacticalMap')
+  let tacticalMapOpen = false
+
+  function openTacticalMap() {
+    if (!mission || !team || filing || game.mode !== 'paused' || tacticalMapOpen) return
+    const snapshot = createSnapshotFromMission(mission, team, game)
+    tacticalMapBody.replaceChildren(renderTacticalMap(snapshot))
+    tacticalMapView.scrollTop = 0
+    tacticalMapOpen = true
+    pauseMenuView.hidden = true
+    tacticalMapView.hidden = false
+    dialog.classList.add('is-tactical-map')
+    closeTacticalMapBtn.focus({ preventScroll: true })
+    nav.reset()
+    padSession.transition()
+  }
+
+  function closeTacticalMap(restoreFocus = true) {
+    if (!tacticalMapOpen) return
+    tacticalMapOpen = false
+    dialog.classList.remove('is-tactical-map')
+    tacticalMapView.hidden = true
+    pauseMenuView.hidden = false
+    tacticalMapBody.replaceChildren()
+    nav.reset()
+    padSession.transition()
+    if (restoreFocus && dialog.open) {
+      (!tacticalMapBtn.hidden ? tacticalMapBtn : element('resume')).focus({ preventScroll: true })
+    }
+  }
+
+  tacticalMapBtn.onclick = () => openTacticalMap()
+  closeTacticalMapBtn.onclick = () => closeTacticalMap()
   function selectPatrol(enabled: boolean) {
     patrol = enabled
     element('duel').setAttribute('aria-pressed', String(!enabled))
@@ -602,6 +641,7 @@ async function start() {
     last = performance.now()
 
     if (paused) {
+      tacticalMapBtn.hidden = !mission || !team || filing
       if (mission && !filing) {
         element('restart').textContent = mission.pauseAction
         element('restart').hidden = !mission.pauseAction
@@ -613,8 +653,10 @@ async function start() {
         dogfight?.cancelAbandon()
       }
       if (!dialog.open) dialog.showModal()
-      element('resume').focus()
+      if (!tacticalMapOpen) element('resume').focus()
     } else {
+      tacticalMapBtn.hidden = true
+      closeTacticalMap(false)
       dialog.close()
     }
 
@@ -715,11 +757,13 @@ async function start() {
 
   async function fileMission(sortie: CampaignMission) {
     if (saving) return
+    closeTacticalMap(false)
     filing = saving = true
     game.mode = 'paused'
     reason = 'Filing mission report…'
     element('resume').hidden = true
     element('restart').hidden = true
+    tacticalMapBtn.hidden = true
     sync()
     try {
       const result = sortie.result()
@@ -737,7 +781,7 @@ async function start() {
   }
 
   function fly(restart = false) {
-    if (filing || (mission && restart)) return
+    if (tacticalMapOpen || filing || (mission && restart)) return
     audioActivated = true
     gunAudio.unlock()
     if (isDogfightMode && dogfight) {
@@ -763,6 +807,10 @@ async function start() {
 
   function pause(why = '') {
     if (!signals.hidden) return
+    if (tacticalMapOpen) {
+      reason = why
+      return
+    }
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
     if (game.mode === 'crashed' && !isDogfightMode) return
     if (game.mode === 'crashed' && isDogfightMode) return
@@ -813,7 +861,11 @@ async function start() {
   }
   element('restartPractice').onclick = () => fly(true)
   element('pause').onclick = () => pause()
-  dialog.oncancel = event => { event.preventDefault(); fly() }
+  dialog.oncancel = event => {
+    event.preventDefault()
+    if (tacticalMapOpen) closeTacticalMap()
+    else fly()
+  }
 
   // Quick Dogfight preflight, report, and abandon handlers
   for (const chip of diffChips) {
@@ -991,6 +1043,28 @@ async function start() {
       if (event.code === 'Escape' && !event.repeat && dogfight.phase === 'report') {
         event.preventDefault()
         location.href = '/'
+        return
+      }
+      return
+    }
+    if (tacticalMapOpen) {
+      if (event.repeat && (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape' || event.code === 'KeyP')) {
+        event.preventDefault()
+        return
+      }
+      if (event.code === 'Escape' || event.code === 'KeyP') {
+        event.preventDefault()
+        closeTacticalMap()
+        return
+      }
+      if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
+        event.preventDefault()
+        tacticalMapView.scrollBy({ top: event.code === 'ArrowDown' ? 72 : -72 })
+        return
+      }
+      if (event.code === 'Enter' || event.code === 'Space') {
+        event.preventDefault()
+        closeTacticalMap()
         return
       }
       return
@@ -1540,7 +1614,8 @@ async function start() {
     const action = nav.sample(menuPad, now)
     if (action && !audioActivated) activateAudio()
     if (controller.status === 'connected' && document.activeElement === document.body) {
-      if (dialog.open) element('resume').focus()
+      if (tacticalMapOpen) closeTacticalMapBtn.focus({ preventScroll: true })
+      else if (dialog.open) element('resume').focus()
       else if (dogfight?.phase === 'preflight') element('preflightLaunch').focus()
       else if (dogfight?.phase === 'report') element('reportFlyAgain').focus()
     }
@@ -1569,6 +1644,12 @@ async function start() {
       element('reportHint').textContent = !allowed && confirmHeld && dogfight.phase === 'report'
         ? 'Release button to continue'
         : 'A / Enter to fly again · B for menu'
+    } else if (tacticalMapOpen) {
+      if (action === 'back' || action === 'confirm') {
+        closeTacticalMap()
+      } else if (action === 'down' || action === 'up') {
+        tacticalMapView.scrollBy({ top: action === 'down' ? 88 : -88 })
+      }
     } else if (game.mode === 'paused') {
       menu(action)
     } else if (controls.pause && !previous.pause) {
