@@ -105,9 +105,11 @@ test('Brass Aviator HUD avoids overlaps on Android phone, iPad, and TV layouts',
       }
       const bezel = document.querySelector('.top-bezel')?.getBoundingClientRect()
       const controls = document.querySelector('.top-controls')?.getBoundingClientRect()
+      const footerLeft = document.querySelector('.footer-left')?.getBoundingClientRect()
       return {
         bezel: bezel ? { x: bezel.x, y: bezel.y, right: bezel.right, bottom: bezel.bottom } : null,
         controls: controls ? { x: controls.x, y: controls.y, right: controls.right, bottom: controls.bottom } : null,
+        footerLeft: footerLeft ? { x: footerLeft.x, y: footerLeft.y, right: footerLeft.right, bottom: footerLeft.bottom } : null,
         throttle: rect('throttleControl'),
         asi: rect('airspeedDial'),
         alt: rect('altimeterDial'),
@@ -118,9 +120,16 @@ test('Brass Aviator HUD avoids overlaps on Android phone, iPad, and TV layouts',
         brake: rect('brakeBtn'),
         gunCell: rect('gunCell'),
         pause: rect('pause'),
+        tools: rect('toolsBtn'),
       }
     })
-    expect(boxes.bezel && boxes.controls && boxes.bezel.right <= boxes.controls.x + 2, `${label}: bezel vs controls`).toBe(true)
+    // Upper sky is clear: winged compass bezel sits in the bottom footer without overlapping dials or gun badge
+    expect(boxes.bezel && boxes.bezel.y > height * 0.6, `${label}: bezel in bottom footer`).toBe(true)
+    expect(boxes.bezel && boxes.footerLeft && boxes.footerLeft.right <= boxes.bezel.x + 2, `${label}: footer-left vs bezel`).toBe(true)
+    expect(boxes.bezel && boxes.gunCell && boxes.bezel.right <= boxes.gunCell.x + 2, `${label}: bezel vs gunCell`).toBe(true)
+    // Pause and Tools stack vertically along the top-right edge
+    expect(boxes.pause && boxes.tools && boxes.tools.y >= boxes.pause.bottom - 1, `${label}: tools stacked below pause`).toBe(true)
+    expect(boxes.pause && boxes.tools && Math.abs(boxes.tools.x - boxes.pause.x) <= 2, `${label}: pause and tools aligned vertically`).toBe(true)
     expect(boxes.throttle && boxes.asi && boxes.throttle.bottom <= boxes.asi.y + 4, `${label}: throttle vs ASI dial`).toBe(true)
     expect(boxes.controls && boxes.fire && boxes.controls.bottom <= boxes.fire.y, `${label}: controls vs fire`).toBe(true)
     expect(boxes.brake, `${label}: brake hidden at combat altitude`).toBeNull()
@@ -132,10 +141,13 @@ test('Brass Aviator HUD avoids overlaps on Android phone, iPad, and TV layouts',
   await checkClear('ipad-landscape', 1024, 768)
   await checkClear('tv-1280x720', 1280, 720)
 
-  // Tools popover opens cleanly and toggles Landing Aid without overlapping dials
+  // Tools popover opens cleanly to the left of the vertical stack, contains View toggle and Landing Aid
   await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.locator('#cameraBtn')).toBeHidden()
   await page.locator('#toolsBtn').tap()
   await expect(page.locator('#toolsMenu')).toBeVisible()
+  await expect(page.locator('#cameraBtn')).toBeVisible()
+  await expect(page.locator('#cameraState')).toHaveText('Chase')
   await page.screenshot({ path: 'test-results/hud/brass-phone-tools.png' })
   await page.locator('#aid').tap()
   await expect(page.locator('#aidState')).toHaveText('On')

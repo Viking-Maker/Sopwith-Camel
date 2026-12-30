@@ -425,6 +425,7 @@ async function start() {
     cameraBtn.setAttribute('aria-pressed', String(next === 'cockpit'))
     cameraBtn.setAttribute('aria-label', next === 'cockpit' ? 'Switch to chase view' : 'Toggle cockpit view')
     cameraBtn.title = next === 'cockpit' ? 'Chase view' : 'Cockpit view'
+    element('cameraState').textContent = next === 'cockpit' ? 'Cockpit' : 'Chase'
     if (persist) preferences.update({ cameraMode: next })
     lastHud = -Infinity
   }

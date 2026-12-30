@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clear-sky [flight HUD](docs/HUD.md#brass-aviator-gauges-layout) moves the winged brass compass bezel to the bottom-center footer, stacks Pause above Flight Tools vertically along the top-right edge, moves the Camera view toggle into the left-opening Tools popover, and relaxes top enemy cue margins so the upper sky stays unobstructed.
+
 - Brass Aviator Gauges [flight HUD](docs/HUD.md#brass-aviator-gauges-layout) redesigns the in-flight display for Android phone, iPad, and TV with a top winged brass compass bezel, top-right Camera/Tools/Pause row, curved left-edge brass throttle slider, vintage analog Airspeed/Altimeter micro-dials with outer Fuel/Ammo arcs, borderless Camel damage silhouette, integrated gun-heat ring around `FIRE`, ground-only service drawer, contextual `Brake`, and automatic touch hide on active gamepad input.
 
 - Astra18 adds [Mission Orders](docs/CAMPAIGN.md#astra18--mission-orders), three playable operations from Vert Galant, live ground service and persistent squadron outcomes.

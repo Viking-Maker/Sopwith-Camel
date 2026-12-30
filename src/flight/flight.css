@@ -48,14 +48,14 @@ small {
   color: var(--gold);
 }
 
-/* ── Top Header: Winged Brass Compass Bezel + Horizontal Top-Right Medallions ── */
+/* ── Top Header: Clear Upper Sky + Vertical Top-Right Medallions ── */
 .hud-header {
   position: relative;
   display: flex;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: flex-end;
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   z-index: 8;
 }
 
@@ -63,7 +63,10 @@ small {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  max-width: calc(100% - 156px);
+  justify-self: center;
+  align-self: flex-end;
+  max-width: 100%;
+  margin-bottom: 2px;
   filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.45));
 }
 
@@ -221,13 +224,14 @@ small {
   border: 1px solid #fff4cd99;
 }
 
-/* ── Top-Right Horizontal Brushed-Brass Medallion Controls ── */
+/* ── Top-Right Vertical Brushed-Brass Medallion Controls ── */
 .top-controls {
   position: absolute;
   top: 0;
   right: 0;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
   pointer-events: none;
   z-index: 6;
@@ -270,8 +274,8 @@ small {
 
 .brass-popover {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: 0;
+  right: calc(100% + 8px);
   width: min(210px, 68vw);
   padding: 8px;
   display: flex;
@@ -370,19 +374,20 @@ small {
 }
 .throttle-readout small { display: inline; font-size: 9px; color: var(--gold); letter-spacing: 0 }
 
-/* ── Bottom Footer: Vintage Brass Analog Micro-Dials + Glowing Camel Silhouette ── */
+/* ── Bottom Footer: Vintage Brass Analog Micro-Dials + Bottom-Center Compass Bezel ── */
 .hud-footer {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   align-items: flex-end;
-  justify-content: space-between;
   width: 100%;
-  gap: 10px;
+  gap: 8px;
   z-index: 4;
 }
 .footer-left {
   display: flex;
   align-items: flex-end;
+  justify-self: start;
   gap: 10px;
 }
 .brass-cluster {
@@ -515,6 +520,7 @@ small {
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
+  justify-self: end;
 }
 .gun-badge {
   display: inline-flex;
@@ -818,7 +824,7 @@ strong {
 #restartPractice { color: #172321; background: #ffdf9d; font: 700 .95em Georgia, serif; padding: .48em 1.15em }
 #practiceComplete .practice-hint { margin-top: .55em; color: #e4decb; font-size: .68em }
 :empty:is(#warnings, #message, #fps) { display: none }
-#fps { position: absolute; top: 64px; right: var(--safe-right); font-size: 12px; text-shadow: 0 1px 3px black }
+#fps { position: absolute; top: var(--safe-top); right: calc(var(--safe-right) + 56px); font-size: 12px; text-shadow: 0 1px 3px black }
 
 /* Pause & Settings Dialog */
 dialog {
@@ -854,7 +860,7 @@ a { text-align: center }
 #enemyIdentification {
   position: absolute;
   left: clamp(2.25rem, var(--contact-x), calc(100% - 2.25rem));
-  top: max(3.6rem, var(--contact-y));
+  top: max(1.6rem, var(--contact-y));
   transform: translate(-50%, calc(-100% - 12px));
   pointer-events: none;
   font: 600 11px system-ui, -apple-system, sans-serif;
@@ -943,11 +949,10 @@ a { text-align: center }
 /* ── Responsive Phone (Landscape & Portrait), iPad & TV Tuning ── */
 @media (max-height: 500px), (max-width: 860px) {
   .top-bezel {
-    max-width: calc(100% - 140px);
-    font-size: .88em;
+    font-size: .82em;
   }
-  .bezel-wing { padding: .22em .62em; min-height: 26px }
-  #compass { min-width: clamp(104px, 16vw, 152px); padding: .18em .45em .22em }
+  .bezel-wing { padding: .2em .54em; min-height: 24px }
+  #compass { min-width: clamp(94px, 14vw, 138px); padding: .16em .4em .2em }
   .top-controls { gap: 6px }
   .brass-icon-btn { width: 40px; height: 40px; min-width: 40px; min-height: 40px }
   .brass-icon-btn::after { content: ''; position: absolute; inset: -3px }
@@ -960,13 +965,22 @@ a { text-align: center }
   #practiceComplete { top: 17%; padding: .65em 1em; font-size: .88em }
 }
 
-@media (max-width: 660px) {
-  .hud-header { justify-content: flex-start }
+@media (max-width: 640px) {
+  .hud-footer {
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+  }
+  .top-bezel {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+  .footer-left { grid-column: 1; grid-row: 2 }
+  .footer-right { grid-column: 2; grid-row: 2 }
 }
 
 @media (max-width: 540px) {
-  .hud-header { flex-wrap: nowrap }
-  .top-bezel { max-width: calc(100% - 122px); font-size: .74em }
+  .top-bezel { font-size: .74em }
   .bezel-wing { padding: .16em .38em; gap: .24em }
   .wing-hits { display: none }
   #compass { min-width: 68px; padding: .14em .28em .18em }

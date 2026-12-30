@@ -14,36 +14,13 @@
   <div id="hitVignette" aria-hidden="true"></div>
   <main>
     <header class="hud-header">
-      <div class="top-bezel" aria-label="Flight instruments and mission status">
-        <div class="bezel-wing bezel-wing--left">
-          <div id="sector"><i></i><span id="modeSubtitle">Free Flight</span></div>
-        </div>
-        <div id="compass">
-          <div id="tape"><i id="basePip" aria-hidden="true" hidden></i></div>
-          <b id="heading">N 000°</b>
-        </div>
-        <div id="encounterHud" class="bezel-wing bezel-wing--right" hidden>
-          <span class="enemy-cross" aria-hidden="true"></span>
-          <span class="wing-target">
-            <b id="enemyRange">485 m</b>
-            <span id="enemyDown" role="status" hidden>Enemy down</span>
-          </span>
-          <span class="wing-hits" aria-label="Hits landed"><small>Hits</small><b id="combatHits">0</b></span>
-        </div>
-        <div id="practiceHud" class="bezel-wing bezel-wing--right" hidden>
-          <span class="bullseye-dot" aria-hidden="true"></span>
-          <span class="wing-target"><small>Targets</small><b id="targetsCount">0 / 5</b></span>
-        </div>
-      </div>
       <div class="top-controls">
-        <button id="cameraBtn" class="brass-icon-btn" type="button" aria-label="Toggle cockpit view" aria-pressed="false" title="Toggle cockpit view">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9 5l-1.5 2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2.5L15 5H9zm3 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
-        </button>
+        <button id="pause" class="brass-icon-btn" type="button" aria-label="Pause and settings" title="Pause"><span aria-hidden="true"></span></button>
         <button id="toolsBtn" class="brass-icon-btn" type="button" aria-label="Flight tools" aria-expanded="false" aria-controls="toolsMenu" title="Flight tools">
           <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d="M21.7 18.9l-6.4-6.4a5.5 5.5 0 0 0-7.4-7.1l3.1 3.1-2.5 2.5-3.1-3.1a5.5 5.5 0 0 0 7.1 7.4l6.4 6.4a1.4 1.4 0 0 0 2 0l.8-.8a1.4 1.4 0 0 0 0-2z"/></svg>
         </button>
-        <button id="pause" class="brass-icon-btn" type="button" aria-label="Pause and settings" title="Pause"><span aria-hidden="true"></span></button>
         <div id="toolsMenu" class="brass-popover" role="region" aria-label="Flight tools" hidden>
+          <button id="cameraBtn" type="button" aria-label="Toggle cockpit view" aria-pressed="false" title="Toggle cockpit view"><span>View</span><b id="cameraState">Chase</b></button>
           <button id="aid" type="button" aria-pressed="false"><span>Landing aid</span><b id="aidState">Off</b></button>
           <button id="levelToggle" type="button" aria-pressed="true"><span>Leveling</span><b id="level">On</b></button>
           <button id="fullscreenBtn" type="button" aria-pressed="false" hidden><span>Fullscreen</span><b id="fullscreenState">Off</b></button>
@@ -180,6 +157,27 @@
             <span class="pilot-track"><span id="pilotHealthBar"></span></span>
             <b id="damageStatus">Intact</b>
           </div>
+        </div>
+      </div>
+      <div class="top-bezel" aria-label="Flight instruments and mission status">
+        <div class="bezel-wing bezel-wing--left">
+          <div id="sector"><i></i><span id="modeSubtitle">Free Flight</span></div>
+        </div>
+        <div id="compass">
+          <div id="tape"><i id="basePip" aria-hidden="true" hidden></i></div>
+          <b id="heading">N 000°</b>
+        </div>
+        <div id="encounterHud" class="bezel-wing bezel-wing--right" hidden>
+          <span class="enemy-cross" aria-hidden="true"></span>
+          <span class="wing-target">
+            <b id="enemyRange">485 m</b>
+            <span id="enemyDown" role="status" hidden>Enemy down</span>
+          </span>
+          <span class="wing-hits" aria-label="Hits landed"><small>Hits</small><b id="combatHits">0</b></span>
+        </div>
+        <div id="practiceHud" class="bezel-wing bezel-wing--right" hidden>
+          <span class="bullseye-dot" aria-hidden="true"></span>
+          <span class="wing-target"><small>Targets</small><b id="targetsCount">0 / 5</b></span>
         </div>
       </div>
       <div class="footer-right">

@@ -1,6 +1,10 @@
 # Project status
 
-## Brass Aviator Gauges HUD · In review
+## Clear-Sky Flight HUD · Ready for merge
+
+Based on develop `b893b4d` on `antigravity/hud-clear-sky`, moves the winged brass compass bezel (mode wing, heading tape, enemy range/hits) from the top edge to the bottom-center footer between the Camel damage silhouette and `GUNS Ready` so the upper sky stays unobstructed for spotting enemies, stacks **Pause** above **Flight Tools** vertically along the top-right edge, moves the **View** (`#cameraBtn`) toggle into the left-opening Tools popover (preserving Xbox `Y` and keyboard `V`), lifts `#wingStatus` above the bottom bezel, and relaxes the upper off-screen enemy cue margin. Verified with typecheck, lint, 299 unit tests, production build, and Chromium Playwright HUD/cockpit/flight suites across phone, iPad, and 1280×720 TV viewports. Physical Xbox, Android phone, and iPad mini verification remain pending.
+
+## Brass Aviator Gauges HUD · Merged in PR #72
 
 Based on develop `9fb1369` on `antigravity/brass-aviator-hud`, the flight [HUD](HUD.md#brass-aviator-gauges-layout) switches to the Brass Aviator Gauges layout (Mockup 2): a centered winged brass compass bezel with base bearing pip, a horizontal top-right Camera/Tools/Pause medallion row, a curved left-edge brass throttle arc slider, vintage analog Airspeed/Altimeter micro-dials with outer Fuel/Ammo supply arcs, a borderless translucent Camel damage silhouette, an integrated gun-heat ring around `FIRE`, contextual `Brake`, ground-only `.workshop` servicing, safe-zone off-screen cues, and automatic touch-cluster hide on active gamepad input. Physical Xbox, Android phone, and iPad mini verification remain pending.
 
