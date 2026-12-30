@@ -1,4 +1,4 @@
-import type { WorldQualityPreset, WorldTimeOfDay } from '../world/index.ts'
+import type { WorldQualityPreset, WorldSectorPreset, WorldTimeOfDay } from '../world/index.ts'
 
 export type WorldViewPresetId =
   | 'airfield-overview'
@@ -8,6 +8,8 @@ export type WorldViewPresetId =
   | 'river-bridge'
   | 'village-church'
   | 'approach-final'
+  | 'front-trenches'
+  | 'supply-depot'
 
 export interface WorldViewPreset {
   readonly id: WorldViewPresetId
@@ -31,6 +33,7 @@ export interface WorldOrbitState {
 
 export interface WorldPreviewState {
   preset: WorldViewPresetId
+  sectorPreset: WorldSectorPreset
   quality: WorldQualityPreset
   timeOfDay: WorldTimeOfDay
   windPresetIndex: number
@@ -51,9 +54,10 @@ export const WIND_PRESETS: ReadonlyArray<{
 ]
 
 export const TIME_OF_DAY_ORDER: readonly WorldTimeOfDay[] = ['morning', 'midday', 'dusk']
+export const SECTOR_PRESET_ORDER: readonly WorldSectorPreset[] = ['8km', '4km', '20km']
 
 export const MIN_WORLD_DISTANCE = 18
-export const MAX_WORLD_DISTANCE = 1400
+export const MAX_WORLD_DISTANCE = 2200
 export const MIN_WORLD_ELEVATION = 0.04
 export const MAX_WORLD_ELEVATION = 1.46
 
@@ -115,6 +119,22 @@ export const WORLD_VIEW_PRESETS: readonly WorldViewPreset[] = [
     distance: 320,
     target: [0, 4, 150],
   },
+  {
+    id: 'front-trenches',
+    label: 'Front Trenches',
+    azimuth: 0.32,
+    elevation: 0.34,
+    distance: 340,
+    target: [-460, 16, -1080],
+  },
+  {
+    id: 'supply-depot',
+    label: 'Supply Depot',
+    azimuth: 0.85,
+    elevation: 0.30,
+    distance: 215,
+    target: [-420, 12, -520],
+  },
 ] as const
 
 export function getWorldViewPreset(id: WorldViewPresetId): WorldViewPreset {
@@ -127,9 +147,10 @@ export function cycleWorldViewPreset(current: WorldViewPresetId, step: 1 | -1): 
   return WORLD_VIEW_PRESETS[next]!
 }
 
-export function createInitialWorldPreviewState(): WorldPreviewState {
+export function createInitialWorldPreviewState(sectorPreset: WorldSectorPreset = '8km'): WorldPreviewState {
   return {
     preset: 'airfield-overview',
+    sectorPreset,
     quality: 'high',
     timeOfDay: 'morning',
     windPresetIndex: 0,

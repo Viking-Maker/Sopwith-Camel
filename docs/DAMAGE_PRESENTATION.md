@@ -1,10 +1,9 @@
 # D01 — In-world damage & pilot injury presentation (proposal)
 
-**Status:** proposal for owner review · **not implemented** · mockups only
+Archived D01 concept art. See [D06 and the current HUD](DAMAGE_HUD.md) for the implemented design. The original proposal follows for reference.
 
 This package shows how damage taken could be displayed **on the aircraft and pilot themselves** instead of through the bottom-left HUD damage plate (`#damagePlate`: silhouette, pilot bar, status text). It keeps the Brass Aviator HUD and the existing damage rules; it changes only how damage is communicated.
 
-The current implemented system in [Aircraft Damage](AIRCRAFT_DAMAGE.md) and `src/flight/entry.ts` remains authoritative until this proposal is approved and implemented separately.
 
 ![Damage redesign overview](screenshots/brass-hud/damage-redesign/00-overview.png)
 

@@ -367,7 +367,7 @@ export class FirstContactEncounter {
    * using `flight.previous` as the player's tick-start observation pose and `flight.state`
    * as the player's tick-end collision pose.
    */
-  stepFromFlight(flight: Flight, terrain: Terrain = surface): void {
+  stepFromFlight(flight: Flight, terrain: Terrain = flight.surface): void {
     this.stepTick(flight.previous, flight.state, terrain)
   }
 

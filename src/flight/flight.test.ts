@@ -97,10 +97,14 @@ test('terrain strike stops time until restart', () => {
   expect(flight.mode).toBe('flying')
 })
 
-test('automatic turn stays inside the sector and returns control', () => {
+test('automatic turn stays inside the expanded 8 km sector and preserves 4 km fallback', () => {
   const flight = new Flight(gear)
   flight.state.position.z = -1599
   flight.fly()
+  flight.advance(0.2, cruise)
+  expect(flight.returning).toBe(false)
+
+  flight.state.position.z = -3599
   flight.advance(0.1, cruise)
   expect(flight.returning).toBe(true)
   let max = flight.range
@@ -108,9 +112,23 @@ test('automatic turn stays inside the sector and returns control', () => {
     flight.advance(0.1, cruise)
     max = Math.max(max, flight.range)
   }
-  expect(max).toBeLessThan(2000)
-  expect(flight.range).toBeLessThan(1400)
+  expect(max).toBeLessThan(4000)
+  expect(flight.range).toBeLessThan(3400)
   expect(flight.returning).toBe(false)
+
+  const fallback = new Flight(gear, 'air', undefined, 4000)
+  fallback.state.position.z = -1599
+  fallback.fly()
+  fallback.advance(0.1, cruise)
+  expect(fallback.returning).toBe(true)
+  let maxFallback = fallback.range
+  for (let i = 0; i < 150; i++) {
+    fallback.advance(0.1, cruise)
+    maxFallback = Math.max(maxFallback, fallback.range)
+  }
+  expect(maxFallback).toBeLessThan(2000)
+  expect(fallback.range).toBeLessThan(1400)
+  expect(fallback.returning).toBe(false)
 })
 
 test('chase remains continuous and keeps the aircraft framed through a loop', () => {

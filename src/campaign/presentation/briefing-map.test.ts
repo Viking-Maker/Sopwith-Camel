@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { orders } from '../orders'
 import {
+  getAllWorldLandmarks,
+  getWesternFrontWorldSpec,
   sampleRiverCenterX,
   WESTERN_FRONT_AIRFIELD,
   WESTERN_FRONT_WORLD_SPEC,
@@ -10,6 +12,7 @@ import {
   BRIEFING_MAP_FRAME,
   BRIEFING_MAP_GEOMETRY,
   buildRiverPolygonPath,
+  deriveSectorMapProjection,
   projectBoundsToMap,
   projectMetersToMap,
   projectWorldToMap,
@@ -99,4 +102,29 @@ test('world landmarks and Somme river project inside the map frame', () => {
   const bridge = WESTERN_FRONT_WORLD_SPEC.landmarks.find(lm => lm.id === 'river-bridge')!
   const riverAtBridge = sampleRiverCenterX(bridge.position[2])
   expect(Math.abs(riverAtBridge - bridge.position[0])).toBeLessThan(15)
+})
+
+test('sector projection is isotropic and frames Bapaume, Albert, and ±3,600 m flyable bounds inside the neatline', () => {
+  const { innerX, innerY, innerWidth, innerHeight } = BRIEFING_MAP_FRAME
+  const proj8 = deriveSectorMapProjection(getWesternFrontWorldSpec('8km'))
+  expect(proj8.mode).toBe('sector')
+  expect(innerWidth / (proj8.bounds.maxX - proj8.bounds.minX)).toBeCloseTo(proj8.scale, 6)
+  expect(innerHeight / (proj8.bounds.maxZ - proj8.bounds.minZ)).toBeCloseTo(proj8.scale, 6)
+  expect(proj8.scaleBarMeters).toBe(2000)
+
+  for (const lm of getAllWorldLandmarks(getWesternFrontWorldSpec('8km'))) {
+    const pt = projectWorldToMap(lm.position[0], lm.position[2], proj8)
+    expect(pt.x).toBeGreaterThan(innerX)
+    expect(pt.x).toBeLessThan(innerX + innerWidth)
+    expect(pt.y).toBeGreaterThan(innerY)
+    expect(pt.y).toBeLessThan(innerY + innerHeight)
+  }
+
+  for (const [x, z] of [[-3600, -3600], [3600, -3600], [3600, 3600], [-3600, 3600]] as const) {
+    const pt = projectWorldToMap(x, z, proj8)
+    expect(pt.x).toBeGreaterThan(innerX)
+    expect(pt.x).toBeLessThan(innerX + innerWidth)
+    expect(pt.y).toBeGreaterThan(innerY)
+    expect(pt.y).toBeLessThan(innerY + innerHeight)
+  }
 })

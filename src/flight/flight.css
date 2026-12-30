@@ -718,8 +718,37 @@ small {
   .brass-circle-btn--sm { right: 74px; bottom: 106px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 9px }
 }
 
+/* Concise safety annunciators (D06): never a permanent panel or centered banner. */
+.safety-warnings {
+  position: absolute;
+  top: calc(var(--safe-top) + 4px);
+  left: var(--safe-left);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: min(44vw, 240px);
+  pointer-events: none;
+  z-index: 7;
+}
+.safety-warnings[hidden] { display: none }
+.safety-warning {
+  padding: 4px 9px 4px 8px;
+  border-left: 3px solid #ffba6e;
+  border-radius: 2px;
+  background: rgba(16, 25, 21, 0.78);
+  color: #ffe4b5;
+  font: 700 clamp(11px, 1.05vw, 17px)/1.15 system-ui, -apple-system, sans-serif;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.safety-warning[hidden] { display: none }
+.safety-warning[data-severity="critical"] { border-left-color: #ff7f66; color: #ffd0c6 }
+
 /* ── Center Reticle, Prompts, Warnings & Combat Cues ── */
-#reticle, #prompt, #warnings, #message, #practiceComplete {
+#reticle, #prompt, #message, #practiceComplete {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -795,8 +824,8 @@ strong {
   height: 1.55em;
 }
 #hint { margin-top: .55em; color: white; text-shadow: 0 1px 3px black, 0 0 6px black }
-#warnings, #message {
-  top: 16%;
+#message {
+  top: 32%;
   color: #ffdf9d;
   background: rgba(16, 25, 21, 0.86);
   border: 1px solid rgba(226, 194, 122, 0.45);
@@ -806,7 +835,6 @@ strong {
   font-size: .88em;
   z-index: 4;
 }
-#message { top: 32% }
 #practiceComplete {
   top: 20%;
   background: #162421eb;
@@ -823,7 +851,7 @@ strong {
 #practiceComplete p { margin: 0 0 .75em; font-size: .92em; color: #fff7e2 }
 #restartPractice { color: #172321; background: #ffdf9d; font: 700 .95em Georgia, serif; padding: .48em 1.15em }
 #practiceComplete .practice-hint { margin-top: .55em; color: #e4decb; font-size: .68em }
-:empty:is(#warnings, #message, #fps) { display: none }
+:empty:is(#message, #fps) { display: none }
 #fps { position: absolute; top: var(--safe-top); right: calc(var(--safe-right) + 56px); font-size: 12px; text-shadow: 0 1px 3px black }
 
 /* Pause & Settings Dialog */
@@ -838,6 +866,74 @@ dialog {
   overflow-y: auto;
 }
 dialog::backdrop { background: #08111155 }
+.condition-summary {
+  margin-top: .8em;
+  padding: .55em .65em;
+  border: 1px solid #dfc38c66;
+  border-radius: 4px;
+  background: #10161066;
+}
+.condition-summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+.condition-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .6em;
+}
+.condition-summary-head h2 {
+  margin: 0;
+  color: #ffdb8c;
+  font: bold 1.05em Georgia, serif;
+}
+#conditionStatus { color: #9fe4bc; font-size: .95em; letter-spacing: .04em }
+#conditionStatus[data-alert="true"] { color: #ffba6e }
+#conditionStatus[data-critical="true"] { color: #ff7f66 }
+.condition-parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 8px;
+  margin: .45em 0 .25em;
+}
+.condition-part { display: flex; flex-direction: column; gap: 1px; min-width: 0 }
+.condition-part dt {
+  color: #d9c69a;
+  font: 700 10px/1.15 system-ui, -apple-system, sans-serif;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.condition-part dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  font-size: .85em;
+}
+.condition-part dd b { color: #fff8e6; font-variant-numeric: tabular-nums }
+.condition-part dd span {
+  color: #9fd9b2;
+  font-size: .78em;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.condition-part[data-state="damaged"] dd b { color: #ffe0a7 }
+.condition-part[data-state="damaged"] dd span { color: #ffcf82 }
+.condition-part[data-state="critical"] dd b { color: #ffb3a5 }
+.condition-part[data-state="critical"] dd span { color: #ff9c8a }
+.condition-part[data-state="lost"] dd span { color: #d6a29a }
+.condition-heat {
+  display: flex;
+  justify-content: space-between;
+  gap: .6em;
+  margin: .25em 0 0;
+  color: #e6d7b1;
+  font-size: .78em;
+}
+.condition-heat b { color: #9fe4bc; letter-spacing: .04em; text-transform: uppercase }
+.condition-heat b[data-state="warm"] { color: #ffcf82 }
+.condition-heat b[data-state="hot"] { color: #ffba6e }
+.condition-heat b[data-state="overheated"],
+.condition-heat b[data-state="cooling"] { color: #ff7f66 }
 h1 { font: bold 1.65em Georgia, serif; margin: 0; color: var(--gold) }
 p { font-weight: 400; line-height: 1.45; margin: .8em 0 0 }
 .options { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75em; margin-top: 1em }
@@ -958,7 +1054,6 @@ a { text-align: center }
   .brass-icon-btn::after { content: ''; position: absolute; inset: -3px }
   .brass-popover { padding: 6px; gap: 4px; width: min(192px, 64vw) }
   .brass-popover button { min-height: 36px; padding: 5px 9px; font-size: 12px }
-  #warnings { top: 18%; font-size: .8em }
   #incomingDir { width: 132px; height: 132px }
   #prompt { top: 21% }
   #launch { font-size: 1.1em }
@@ -992,6 +1087,7 @@ a { text-align: center }
   .dial-asi { width: 72px; height: 72px }
   .dial-alt { width: 64px; height: 64px }
   #damageSilhouette { width: 42px }
+  .condition-parts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .options { grid-template-columns: 1fr }
   input { max-width: 40vw }
   #prompt { top: 24% }
@@ -1006,6 +1102,32 @@ a { text-align: center }
   }
   .dial-asi { width: 122px; height: 122px }
   .dial-alt { width: 108px; height: 108px }
+}
+
+/* A single campaign readout clears the compass rim without shifting the tape. */
+#compass > #modeSubtitle {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 clamp(12px, 1.1vw, 17px)/1.3 system-ui, sans-serif;
+  padding: .2em .68em;
+  border: 1px solid var(--brass-mid);
+  border-radius: .35em;
+  background: var(--ink-deep);
+}
+#sector > #wingStatus {
+  position: static;
+  transform: none;
+  font: inherit;
+  letter-spacing: normal;
+}
+@media (max-width: 640px) {
+  .campaign-flight .workshop {
+    bottom: calc(var(--safe-bottom) + 146px);
+    max-height: min(46vh, 100vh - 160px - var(--safe-bottom));
+  }
 }
 
 /* Immersive HUD Preset */
