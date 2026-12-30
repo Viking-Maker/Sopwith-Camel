@@ -614,9 +614,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
     damageEffectsStats(): DamageEffectsStats { return damageEffects.getStats() },
     visualDamageStats() {
+      const snapshot = (controller: AircraftVisualDamage | null | undefined) =>
+        controller ? { ...controller.getStats(), state: controller.getState() } : null
       return {
         player: { ...planeVisual.getStats(), state: planeVisual.getState() },
-        enemy: enemyVisual ? { ...enemyVisual.getStats(), state: enemyVisual.getState() } : null,
+        enemy: snapshot(enemyVisual),
+        wingman: snapshot(wings?.camelVisual),
+        enemyWing: snapshot(wings?.dr1Visual),
         resources: getVisualDamageResourceStats(),
       }
     },

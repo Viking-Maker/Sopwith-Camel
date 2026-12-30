@@ -1,5 +1,9 @@
 # Work queue
 
+## D03 · Fuselage, cowling, fuel and gun visual damage · In review
+
+Second slice of the approved PR #85 design: see [Damage Visuals](DAMAGE_VISUALS.md). Adds localized fuselage structure, engine cowling/oil, leaking-only fuel staining and gun-mount damage to the shared snapshot-driven controller on both models, keeping the old damage panel and later pilot/fire/HUD slices untouched. Budget: 1 shared geometry, 3 textures, 4 materials, up to 4 instanced draw calls per damaged aircraft, 173 instances. Physical Xbox, Android and iPad verification is pending.
+
 ## DS20 · In review
 
 Return to Base now flies a real campaign landing with player runway priority, ground taxi clear and concise No. 2 status feedback. See [WINGMAN_RETURN.md](WINGMAN_RETURN.md). Review the dedicated simulation, campaign integration and Chromium checks; physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
