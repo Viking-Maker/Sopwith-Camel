@@ -112,6 +112,13 @@ test('D05 four pilot injury poses at normal chase distance with the old panel re
   page.on('pageerror', error => errors.push(error.message))
 
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })
@@ -190,6 +197,13 @@ test('D05 timed 0.4s transition, reduced effects, airframe independence and trea
   page.on('pageerror', error => errors.push(error.message))
 
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })
@@ -344,6 +358,13 @@ test('D05 low-detail rendering cost and shared preference row', async ({ page })
     }
   })
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })

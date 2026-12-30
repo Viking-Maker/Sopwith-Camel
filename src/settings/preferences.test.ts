@@ -108,6 +108,23 @@ test('HUD defaults migrate v1 saves, validate overrides and reset without storin
   expect(sanitizePreferences({ enemyIdentification: 'yes', directionalArrows: 0 })).toMatchObject(hudPresets.Standard)
 })
 
+test('optional damage panel is off in Standard and Immersive and on only in Arcade', () => {
+  expect(hudPresets.Standard.damagePanel).toBe(false)
+  expect(hudPresets.Immersive.damagePanel).toBe(false)
+  expect(hudPresets.Arcade.damagePanel).toBe(true)
+  expect(createDefaultPreferences().damagePanel).toBe(false)
+  expect(sanitizePreferences({}).damagePanel).toBe(false)
+  expect(sanitizePreferences({ damagePanel: 'yes' }).damagePanel).toBe(false)
+  expect(sanitizePreferences({ damagePanel: true }).damagePanel).toBe(true)
+  const storage = createMemoryStorage({ [PREFERENCES_STORAGE_KEY]: JSON.stringify({ version: 1, musicEnabled: false }) })
+  const store = createPreferencesStore(storage)
+  expect(store.get().damagePanel).toBe(false)
+  store.update({ damagePanel: true })
+  expect(createPreferencesStore(storage).get().damagePanel).toBe(true)
+  store.reset()
+  expect(store.get()).toMatchObject(hudPresets.Standard)
+})
+
 test('legacy camera and pilot survive malformed shared data, then reset across stores', () => {
   const storage = createMemoryStorage({
     [PREFERENCES_STORAGE_KEY]: '{bad',
