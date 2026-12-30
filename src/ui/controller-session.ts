@@ -33,7 +33,7 @@ export function createReleaseGuard() {
 
 // Only a tab-local hint crosses navigation. Never serialize live inputs or device IDs.
 const key = 'sopwith-camel.controller-session'
-export function createControllerSession() {
+export function createControllerSession(onWindowInactive?: () => void) {
   const guard = createReleaseGuard()
   let expected = false
   let focused = document.hasFocus()
@@ -59,17 +59,47 @@ export function createControllerSession() {
     } catch { /* Browser-owned input mode. */ }
   }
 
+  // During flight a momentary window blur must not disarm a held trigger.
+  // Visibility changes and pagehide still suspend the session immediately.
+  let blurTimer: number | undefined
+  function cancelBlur() {
+    if (blurTimer !== undefined) window.clearTimeout(blurTimer)
+    blurTimer = undefined
+  }
   function suspend() {
+    cancelBlur()
     focused = false
     guard.reset()
   }
   function resume() {
+    cancelBlur()
     focused = document.hasFocus()
     guard.reset()
     requestControl()
   }
-  window.addEventListener('blur', suspend)
-  window.addEventListener('focus', resume)
+  function inactive() {
+    suspend()
+    onWindowInactive?.()
+  }
+  window.addEventListener('blur', () => {
+    if (!onWindowInactive || !focused || document.hidden || index === undefined) {
+      inactive()
+      return
+    }
+    // Repeated blur events cannot extend the deadline.
+    if (blurTimer !== undefined) return
+    blurTimer = window.setTimeout(() => {
+      blurTimer = undefined
+      if (document.hidden || !document.hasFocus()) inactive()
+    }, 150)
+  })
+  window.addEventListener('focus', () => {
+    if (blurTimer !== undefined && !document.hidden && document.hasFocus()) {
+      cancelBlur()
+      return
+    }
+    resume()
+  })
   window.addEventListener('pageshow', resume)
   window.addEventListener('pagehide', suspend)
   window.addEventListener('gamepaddisconnected', guard.reset)
