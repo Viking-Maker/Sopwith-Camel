@@ -1,5 +1,9 @@
 # Work queue
 
+## DS26 — Emergency wingman response during departure — In review
+
+DeepSeek track follow-up to DS22 (#96). Adds a single early departure-to-combat handoff in `CombatSession` and the live wingman departure adapter for credible visible threats, attacks on the lead and explicit assistance orders once safely airborne (55 m AGL, 26 m/s, 20 m separation). Calm five-second formation joining, grounded holds, player runway priority, aborts, Return to Base, solo flight, fuel/ammo/damage and mission timers are preserved; No. 2 regroups under existing AI after danger clears. Fixed-step response times, safety margins, campaign live-enemy demo, screenshots and limits are in [Wingman Departure](WINGMAN_DEPARTURE.md#ds26---emergency-wingman-response-during-departure), `docs/screenshots/ds26/` and PR #108. Physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
+
 ## DS22 — Live campaign wingman departure and formation join — In review
 
 A present campaign wingman starts grounded at the clear east parking spot and uses the DS21 controller with real Camel gear for taxi, player-priority hold, takeoff, climb, join and formation handoff; solo missions have no ground wingman. Orders, damage, fuel, ammunition, player abort/loss, blocked strip, grounded/airborne Return to Base, early filing and all three mission objectives/filings are covered. See [Wingman Departure](WINGMAN_DEPARTURE.md#ds22---live-campaign-wingman-departure-and-formation-join), `docs/screenshots/ds22/` and PR #105 for AG17.5 expanded-boundary coordination. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.

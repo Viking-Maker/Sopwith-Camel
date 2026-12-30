@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- DS26 adds an emergency departure-to-combat handoff for the live campaign wingman: once safely airborne (55 m AGL, 26 m/s, 20 m separation), a credible visible threat, an attack on the lead or an explicit assistance order transfers No. 2 once to the existing combat AI before the normal five-second formation handoff, preserving calm joins, grounded holds, runway priority, aborts, Return to Base, solo flight, orders, damage, fuel, ammunition, mission timers and combat balance, and regrouping when danger clears. Fixed-step measurements, live-enemy campaign demo, tests and screenshots are in `docs/WINGMAN_DEPARTURE.md` and `docs/screenshots/ds26/`.
+
 - DS22 connects the [DS21 departure controller](docs/WINGMAN_DEPARTURE.md) to live campaign missions: a present wingman starts grounded at the east parking spot, taxis and holds for the player, takes off, joins and hands off to formation AI after a stable join, while preserving orders, damage, fuel, ammunition, Return to Base, early filing and player service without resetting the sortie. Replay traces and browser evidence are in `docs/screenshots/ds22/`.
 
 - D03 extends the snapshot-driven [in-world visual damage](docs/DAMAGE_VISUALS.md) layer to fuselage structure, engine cowling, fuel tank area and gun mounts on the Camel and Fokker Dr.I. Localized punctures, torn fabric, cowling damage, restrained oil marks, leaking-only fuel staining and gun-mount debris follow existing thresholds and snapshot fields, stay deterministic across repair/restart/quality/replacement, and clear cleanly; the old HUD damage panel, pilot pose, animated fire/smoke and audio are retained for later slices. Captures are in `docs/screenshots/d03/`.
