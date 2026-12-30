@@ -6,7 +6,8 @@ import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, FOKK
   type AircraftInstance, type AircraftVisualDamage, createAircraftVisualDamage,
   getVisualDamageResourceStats } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
-  WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset } from '../world'
+  WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset,
+  type WorldSectorPreset } from '../world'
 import type { Flight } from './simulation'
 import { Chase, type CameraMode } from './camera'
 import type { readControls } from './input'
@@ -53,7 +54,12 @@ export interface CombatHudProjection {
   readonly incomingAngleDeg: number | null
 }
 
-export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQualityPreset = 'medium', drill = false) {
+export function createView(
+  canvas: HTMLCanvasElement,
+  initialQuality: WorldQualityPreset = 'medium',
+  drill = false,
+  sectorPreset: WorldSectorPreset = '8km',
+) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.1
@@ -301,7 +307,8 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       world.dispose()
       plane.dispose()
     }
-    world = createCountrysideWorld({ quality: preset, timeOfDay: 'midday', castShadows: false })
+    world = createCountrysideWorld({ quality: preset, sectorPreset, timeOfDay: 'midday', castShadows: false })
+    chase.setTerrain((x, z) => surface(x, z, world.spec))
     if (drill) {
       world.setZoneGuidesVisible(true)
       world.groups.zoneGuides.scale.y = 0.08
@@ -390,7 +397,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     root.position.lerpVectors(previous.position, state.position, alpha)
     root.quaternion.slerpQuaternions(previous.orientation, state.orientation, alpha)
     const { x, z } = root.position
-    shadow.position.set(x, surface(x, z) + 0.08, z)
+    shadow.position.set(x, surface(x, z, world.spec) + 0.08, z)
     shadow.rotation.y = shadowAngles.setFromQuaternion(root.quaternion, 'YXZ').y
     shadow.scale.set(plane.spec.dimensions.wingspan.value * 1.3, plane.spec.dimensions.length.value, 1)
     shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))
@@ -608,7 +615,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     }
 
     const halfSector = world.spec.sizeMeters * 0.5
-    haze.far = Math.min(2600, Math.max(260, halfSector - game.range))
+    const cameraRange = Math.max(Math.abs(chase.camera.position.x), Math.abs(chase.camera.position.z))
+    const edgeDistance = Math.max(0, halfSector - Math.max(game.range, cameraRange))
+    haze.far = Math.min(2600, Math.max(220, edgeDistance))
     haze.near = Math.min(560, haze.far * 0.35)
     sky.position.copy(chase.camera.position)
     if (render) {
@@ -627,6 +636,8 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     quality,
     resize,
     chase,
+    get worldSpec() { return world.spec },
+    get haze() { return { near: haze.near, far: haze.far } },
     get cameraMode(): CameraMode { return cameraMode },
     setCameraMode,
     get practiceRangeVisible(): boolean { return practiceRangeView?.root.visible ?? false },

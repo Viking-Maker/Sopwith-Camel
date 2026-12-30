@@ -49,6 +49,8 @@ export interface SessionOptions {
   layout?: Layout
   poses?: Partial<Record<Role, FlightState>>
   area?: { x: number, z: number, radius: number }
+  /** Active world square extent in meters for SectorTurn bounds (defaults to WESTERN_FRONT_WORLD_SPEC.sizeMeters). */
+  sectorSizeMeters?: number
   friendlyBase?: { x: number, z: number }
   enemyBase?: { x: number, z: number }
   /** Enables the DS19 landing controller for a living campaign wingman's Return to Base order. */
@@ -127,7 +129,7 @@ export class CombatSession {
     this.continuous = !!options.continuous
     this.solo = !!options.solo
     this.difficulty = options.difficulty ?? 'Recruit'
-    this.sim = new Sortie(terrain, options.area && { ...options.area })
+    this.sim = new Sortie(terrain, options.area && { ...options.area }, options.sectorSizeMeters)
     this.layout = options.layout ? { ...options.layout } : { shape: 'v', spacing: 60 }
     this.initial = opening(terrain, options, this.layout)
     this.returnSystem = options.wingmanReturn ? new WingmanReturn(options.wingmanReturn) : undefined

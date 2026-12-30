@@ -9,12 +9,13 @@ import {
   type WingmanDeparturePhase,
   type WingmanDepartureControls,
 } from '../ai/wingman-departure'
-import { VERT_GALANT_FIELD } from '../ai/wingman-landing-field'
+import { createVertGalantField, VERT_GALANT_FIELD } from '../ai/wingman-landing-field'
 import type { Layout } from '../ai/formation'
 import type { AircraftDamage } from '../flight/damage'
 import { groundPose, type Gear } from '../flight/ground'
 import { Flight, type Controls } from '../flight/simulation'
 import { STEP_SECONDS, type FlightState } from '../physics/flight'
+import type { CountrysideWorldSpec } from '../world/types'
 
 export type { DepartureDirection, DepartureFieldGeometry, WingmanDeparturePhase }
 
@@ -41,6 +42,7 @@ export function wingmanDeparturePose(
   gear: Gear,
   field: DepartureFieldGeometry = VERT_GALANT_FIELD,
   start: { readonly x: number; readonly z: number; readonly headingDeg: number } = WINGMAN_DEPARTURE_START,
+  worldSpec?: CountrysideWorldSpec,
 ): FlightState {
   const headingRad = start.headingDeg * Math.PI / 180
   return groundPose(
@@ -48,6 +50,8 @@ export function wingmanDeparturePose(
     0,
     -headingRad,
     gear,
+    0,
+    worldSpec,
   )
 }
 
@@ -80,6 +84,7 @@ export interface WingmanDepartureOptions {
   readonly layout?: Layout
   /** Continuous stable formation time before handing back to Sortie AI. */
   readonly handoffSeconds?: number
+  readonly worldSpec?: CountrysideWorldSpec
 }
 
 export type WingmanDepartureEmergencyReason = 'visible-threat' | 'lead-attacked' | 'assistance-order'
@@ -166,6 +171,7 @@ export class WingmanDeparture {
   private readonly holdLimitSeconds: number
   private readonly layout: Layout
   private readonly handoffTicks: number
+  private readonly worldSpec?: CountrysideWorldSpec
   private controller?: WingmanDepartureController
   private flight?: Flight
   private activeFlag = false
@@ -180,7 +186,8 @@ export class WingmanDeparture {
 
   constructor(options: WingmanDepartureOptions) {
     this.gear = options.gear
-    this.field = options.field ?? VERT_GALANT_FIELD
+    this.worldSpec = options.worldSpec
+    this.field = options.field ?? createVertGalantField(options.worldSpec)
     this.holdLimitSeconds = options.holdLimitSeconds ?? 60
     this.layout = options.layout ? { ...options.layout } : { shape: 'v', spacing: 60 }
     this.handoffTicks = Math.max(1, Math.round((options.handoffSeconds ?? 5) / STEP_SECONDS))
@@ -201,7 +208,7 @@ export class WingmanDeparture {
     const { x, y, z } = state.position
     const clearance = y - this.field.surface(x, z)
     const start: 'ground' | 'air' = clearance <= 2 ? 'ground' : 'air'
-    const flight = new Flight(this.gear, start, damage)
+    const flight = new Flight(this.gear, start, damage, this.worldSpec)
     flight.state = state
     flight.previous = previous
     flight.throttle = throttle
