@@ -219,14 +219,19 @@ export class CombatSession {
     return this.selectTarget(enemies[(index + direction + enemies.length) % enemies.length]!.id)
   }
 
+  // After touchdown ground physics must own the wingman through rollout, taxi and parking.
+  get wingmanLanded() {
+    return !!this.returnSystem?.snapshot()?.touchdown
+  }
+
   formation(layout: Layout) {
-    if (this.solo || !this.canDirect || this.member('wingman').damage.isDestroyed) return false
+    if (this.solo || !this.canDirect || this.wingmanLanded || this.member('wingman').damage.isDestroyed) return false
     this.sim.formation(PLAYER_TEAM, layout)
     return true
   }
 
   command(kind: WingmanCommand) {
-    if (!this.canDirect) return false
+    if (!this.canDirect || this.wingmanLanded) return false
     const wing = aircraftIds.wingman
     let accepted: boolean
     switch (kind) {
@@ -297,7 +302,7 @@ export class CombatSession {
     const losses = this.ledger.record(this.sim)
     this.refreshContacts()
     if (losses.some(loss => loss.aircraftId === aircraftIds.player)) {
-      if (this.sim.command(aircraftIds.wingman, { kind: 'engage-freely' })) this.returnSystem?.cancel()
+      if (!this.wingmanLanded && this.sim.command(aircraftIds.wingman, { kind: 'engage-freely' })) this.returnSystem?.cancel()
     }
 
     const shots: Shot[] = [], impacts: Impact[] = []

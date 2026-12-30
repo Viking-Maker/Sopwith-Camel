@@ -4,6 +4,8 @@
 
 - DS20 connects the campaign wingman's **Return to Base** order to the DS19 landing controller: the wingman holds for runway traffic, goes around when the player commits to final, lands and taxis clear with real ground controls, reports concise No. 2 statuses, and records early filing, safe return and loss without changing campaign saves or strategic rules.
 
+- D02 adds a reusable snapshot-driven [in-world visual damage prototype](docs/DAMAGE_VISUALS.md) for independent left wing, right wing and tail damage on the Camel and Fokker Dr.I. Progressive bullet holes, torn fabric, exposed ribs and fabric strips follow existing damage thresholds and clear on repair, restart or aircraft replacement; the current HUD damage panel is retained for comparison. Captures are in `docs/screenshots/d02/`.
+
 - Campaign flights keep training balloons off the battlefield. Orders above the compass distinguish success, failure and withdrawal, show remaining patrol work and track defence distance.
 
 - Clear-sky [flight HUD](docs/HUD.md#brass-aviator-gauges-layout) moves the winged brass compass bezel to the bottom-center footer, stacks Pause above Flight Tools vertically along the top-right edge, moves the Camera view toggle into the left-opening Tools popover, and relaxes top enemy cue margins so the upper sky stays unobstructed.

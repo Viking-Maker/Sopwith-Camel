@@ -2,7 +2,9 @@ import type { TeamFlight } from './team-flight'
 import type { AircraftView, CombatTick } from '../simulation/combat-session'
 import { attitude, readGear, surface } from './ground'
 import * as T from 'three'
-import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, FOKKER_LIVERY_JASTA11_152, type AircraftInstance } from '../aircraft'
+import { createFokkerDrI, createSopwithCamel, FOKKER_LIVERY_RICHTHOFEN_425, FOKKER_LIVERY_JASTA11_152,
+  type AircraftInstance, type AircraftVisualDamage, createAircraftVisualDamage,
+  getVisualDamageResourceStats } from '../aircraft'
 import { createCountrysideWorld, createWorldTextureSet, getAtmospherePalette,
   WESTERN_FRONT_WORLD_SPEC, type CountrysideWorldInstance, type WorldQualityPreset } from '../world'
 import type { Flight } from './simulation'
@@ -93,9 +95,11 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   scene.add(gunEffects.root, damageEffects.root)
   let practiceRangeView: PracticeRangeView | null = null
   let enemyPlane: AircraftInstance | null = null
+  let enemyVisual: AircraftVisualDamage | null = null
   let enemyEnabled = false
   let world: CountrysideWorldInstance
   let plane: AircraftInstance
+  let planeVisual: AircraftVisualDamage
   let cameraMode: CameraMode = 'chase'
   let dirty = true
   let snap = true
@@ -167,6 +171,8 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
 
   function ensureEnemyPlane() {
     if (enemyPlane) {
+      enemyVisual?.dispose()
+      enemyVisual = null
       scene.remove(enemyPlane.root)
       enemyPlane.dispose()
       enemyPlane = null
@@ -176,6 +182,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       detailLevel: world.quality === 'low' ? 'low' : 'high',
       markings: FOKKER_LIVERY_RICHTHOFEN_425,
     })
+    enemyVisual = createAircraftVisualDamage(enemyPlane)
     scene.add(enemyPlane.root)
   }
 
@@ -190,19 +197,25 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     const camel = createSopwithCamel({ detailLevel: 'low' })
     const dr1 = createFokkerDrI({ detailLevel: 'low', markings: FOKKER_LIVERY_JASTA11_152 })
     const guns = new GunEffects(), damage = new DamageEffects()
+    const camelVisual = createAircraftVisualDamage(camel)
+    const dr1Visual = createAircraftVisualDamage(dr1)
     damage.setQuality(world.quality)
     scene.add(camel.root, dr1.root, guns.root, damage.root)
-    return { camel, dr1, guns, damage }
+    return { camel, dr1, guns, damage, camelVisual, dr1Visual }
   }
   let wings: ReturnType<typeof createWings> | undefined
 
   function enableTeam(active: boolean) {
     if (active && !wings) wings = createWings()
     if (!active && wings) {
-      for (const item of Object.values(wings)) {
-        scene.remove(item.root)
-        item.dispose()
-      }
+      const { camel, dr1, guns, damage, camelVisual, dr1Visual } = wings
+      scene.remove(camel.root, dr1.root, guns.root, damage.root)
+      camelVisual.dispose()
+      dr1Visual.dispose()
+      camel.dispose()
+      dr1.dispose()
+      guns.dispose()
+      damage.dispose()
       wings = undefined
     }
     plane.root.visible = true
@@ -253,6 +266,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   function quality(preset: WorldQualityPreset) {
     if (world) {
       scene.remove(world.root, plane.root)
+      planeVisual.dispose()
       world.dispose()
       plane.dispose()
     }
@@ -263,6 +277,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     }
     world.setEnvironment({ windSpeedMps: 6 })
     plane = createSopwithCamel({ detailLevel: preset === 'low' ? 'low' : 'high' })
+    planeVisual = createAircraftVisualDamage(plane)
     syncPilotVisibility()
     damageEffects.setQuality(preset)
     wings?.damage.setQuality(preset)
@@ -351,6 +366,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))
     shadow.visible = root.visible && shadow.material.opacity > 0
     const playerDmg = team?.planes.player.damage ?? game.damage?.getSnapshot(game.serviceEligible) ?? null
+    planeVisual.update(playerDmg)
     const enemyDmg: AircraftDamageSnapshot | null = (!team && encounter && encounter.active)
       ? encounter.getEnemyDamageSnapshot()
       : null
@@ -384,6 +400,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     let focusTarget: T.Vector3 | null = null
     const showEnemy = !team && !!encounter && encounter.active && !!enemyPlane
     if (team && wings && enemyPlane) {
+      enemyVisual?.update(team.planes.enemyLead.damage)
+      wings.camelVisual.update(team.planes.wingman.damage)
+      wings.dr1Visual.update(team.planes.enemyWing.damage)
       companion(enemyPlane, team.planes.enemyLead, team, dt)
       companion(wings.camel, team.planes.wingman, team, dt)
       companion(wings.dr1, team.planes.enemyWing, team, dt)
@@ -392,6 +411,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
         if (input.focus) focusTarget = enemyWorldPos
       }
     } else if (showEnemy && enemyPlane) {
+      enemyVisual?.update(enemyDmg)
       enemyPlane.root.visible = true
       enemyPlane.root.position.lerpVectors(encounter.enemyPrevious.position, encounter.enemyState.position, alpha)
       enemyPlane.root.quaternion.slerpQuaternions(encounter.enemyPrevious.orientation, encounter.enemyState.orientation, alpha)
@@ -411,6 +431,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
         focusTarget = enemyWorldPos
       }
     } else if (enemyPlane) {
+      enemyVisual?.update(null)
       enemyPlane.root.visible = false
     }
 
@@ -592,6 +613,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     ingestDamageEvents,
     gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
     damageEffectsStats(): DamageEffectsStats { return damageEffects.getStats() },
+    visualDamageStats() {
+      return {
+        player: { ...planeVisual.getStats(), state: planeVisual.getState() },
+        enemy: enemyVisual ? { ...enemyVisual.getStats(), state: enemyVisual.getState() } : null,
+        resources: getVisualDamageResourceStats(),
+      }
+    },
     renderInfo() {
       return {
         calls: renderer.info.render.calls,
@@ -604,8 +632,12 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     reset() {
       wings?.guns.reset()
       wings?.damage.reset()
+      wings?.camelVisual.clear()
+      wings?.dr1Visual.clear()
       gunEffects.reset()
       damageEffects.reset()
+      planeVisual.clear()
+      enemyVisual?.clear()
       snap = dirty = true
     },
     dispose() {
@@ -614,8 +646,11 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       damageEffects.dispose()
       practiceRangeView?.dispose()
       spare?.dispose()
+      enemyVisual?.dispose()
+      enemyVisual = null
       enemyPlane?.dispose()
       world.dispose()
+      planeVisual.dispose()
       plane.dispose()
       textures.dispose()
       map.dispose()

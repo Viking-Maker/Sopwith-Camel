@@ -590,7 +590,7 @@ async function start() {
     if (team) team.session.paused = paused || inReport || !signals.hidden
     document.body.classList.toggle('patrol', !!team && !team.spectating)
     element('cycle').hidden = !team || team.spectating
-    element('orders').hidden = !team || team.session.solo || team.spectating || team.planes.wingman.damage.destroyed
+    element('orders').hidden = !team || team.session.solo || team.spectating || team.session.wingmanLanded || team.planes.wingman.damage.destroyed
     element('focusBtn').hidden = !encounter.active || game.grounded || !!team?.spectating
     element('brakeBtn').hidden = !!team?.spectating || (!game.grounded && game.clearance > 45)
     armed = false
@@ -773,7 +773,7 @@ async function start() {
 
   function openSignals(loss = false) {
     if (!team || team.session.solo || game.mode !== 'flying' || team.session.phase !== 'active' ||
-      team.spectating || team.planes.wingman.damage.destroyed) return
+      team.spectating || team.session.wingmanLanded || team.planes.wingman.damage.destroyed) return
     game.mode = 'ready'
     signalMenu(team, () => {
       signals.hidden = true
@@ -1292,7 +1292,7 @@ async function start() {
       status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
         : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal
           : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
-      element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating
+      element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating || team.session.wingmanLanded
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
       element('combatHits').textContent = String(team.observer.stats.hits)
@@ -1718,6 +1718,7 @@ async function start() {
           : null,
         gunEffects: view.gunEffectsStats(),
         damageEffects: view.damageEffectsStats(),
+        visualDamage: view.visualDamageStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
         cameraMode: view.cameraMode,

@@ -134,7 +134,11 @@ describe('DS20 wingman Return to Base', () => {
       statuses.add(snap.status)
       if (snap.status === 'taxiing' && taxiStart < 0) taxiStart = s.tick
       if (snap.parked && snap.onRunway) parkedWhileOnRunway = true
-      if (snap.touchdown && !touchdown) touchdown = snap.touchdown
+      if (snap.touchdown && !touchdown) {
+        touchdown = snap.touchdown
+        expect(s.command('form-up')).toBe(false)
+        expect(s.command('return-to-base')).toBe(false)
+      }
       const position = wing.state.position.toArray()
       if (snap.status === 'taxiing' && previousPosition) {
         maxTaxiStep = Math.max(maxTaxiStep, Math.hypot(
@@ -170,6 +174,11 @@ describe('DS20 wingman Return to Base', () => {
     expect(wing.throttle).toBe(0)
     expect(wing.damage.destroyed).toBe(false)
     expect(wing.id).toBe(aircraftIds.wingman)
+    expect(s.command('engage-freely')).toBe(false)
+    expect(s.command('return-to-base')).toBe(false)
+    for (let i = 0; i < 60; i++) step()
+    expect(s.wingmanReturn?.parked).toBe(true)
+    expect(s.aircraft('wingman').damage.destroyed).toBe(false)
   })
 
   test('holds for a blocked field, then lands only after clearance', () => {
