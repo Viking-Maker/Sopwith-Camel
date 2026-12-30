@@ -931,6 +931,7 @@ function buildMissionOverlayLayer(
   patrolCenterZ: number,
   patrolRadiusMeters: number,
   defenceRadiusMeters: number,
+  projection: MapProjection = OPERATIONAL_MAP_PROJECTION,
 ): SVGGElement {
   const g = svgEl('g', {
     class: `briefing-map__mission briefing-map__mission--${mission}`,
@@ -1077,6 +1078,63 @@ function buildMissionOverlayLayer(
         'Stay inside perimeter · 90 s airborne',
       ),
     )
+  } else if (mission === 'recon') {
+    const target = orders.recon.reconTarget
+    const center = projectWorldToMap(target.x, target.z, projection)
+    const radiusPx = Math.max(8, projectMetersToMap(target.radiusMeters, projection))
+    const runwayNorth = projectWorldToMap(0, world.airfield.runwayBounds.minZ - 30, projection)
+    g.append(
+      svgEl('line', {
+        x1: runwayNorth.x,
+        y1: runwayNorth.y,
+        x2: center.x,
+        y2: center.y,
+        class: 'briefing-map__schematic-track',
+        'data-schematic': 'true',
+      }),
+      svgEl('circle', {
+        cx: center.x,
+        cy: center.y,
+        r: radiusPx,
+        class: 'briefing-map__patrol-circle',
+        'data-feature': 'recon-target',
+      }),
+      svgEl('circle', { cx: center.x, cy: center.y, r: 3, class: 'briefing-map__patrol-dot' }),
+      svgEl(
+        'text',
+        { x: center.x, y: roundCoord(center.y - radiusPx - 8), class: 'briefing-map__objective-label' },
+        `RECON · ${target.radiusMeters} m · ${target.observeSeconds} s`,
+      ),
+    )
+  } else if (mission === 'escort') {
+    const route = orders.escort.escortRoute
+    const pts = [route.spawn, ...route.waypoints].map(p => projectWorldToMap(p.x, p.z, projection))
+    const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')
+    g.append(
+      svgEl('path', {
+        d: pathD,
+        class: 'briefing-map__schematic-track',
+        fill: 'none',
+        'data-feature': 'escort-route',
+      }),
+    )
+    route.waypoints.forEach((wp, i) => {
+      const p = projectWorldToMap(wp.x, wp.z, projection)
+      g.append(
+        svgEl('circle', {
+          cx: p.x,
+          cy: p.y,
+          r: 6,
+          class: 'briefing-map__patrol-circle',
+          'data-feature': `escort-wp-${i + 1}`,
+        }),
+        svgEl(
+          'text',
+          { x: roundCoord(p.x + 10), y: roundCoord(p.y + 4), class: 'briefing-map__bearing-note' },
+          `WP ${i + 1}`,
+        ),
+      )
+    })
   }
 
   return g
@@ -1346,7 +1404,7 @@ export function createBriefingMap(data: BriefingMapData): HTMLElement {
 
   // Mission-specific tactical overlay
   interior.append(
-    buildMissionOverlayLayer(data.mission, world, patrolCenterZ, patrolRadiusMeters, defenceRadiusMeters),
+    buildMissionOverlayLayer(data.mission, world, patrolCenterZ, patrolRadiusMeters, defenceRadiusMeters, projection),
   )
 
   // Cartographic instruments inside the neatline

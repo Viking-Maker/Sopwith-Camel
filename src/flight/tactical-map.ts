@@ -1,5 +1,6 @@
 import '../campaign/presentation/briefing-map.css'
 import './tactical-map.css'
+import { orders } from '../campaign/orders'
 import {
   BRIEFING_MAP_FRAME,
   OPERATIONAL_MAP_PROJECTION,
@@ -251,6 +252,64 @@ function buildObjectiveOverlay(
         'SEARCH NORTH (SCHEMATIC)',
       ),
     )
+  } else if (snapshot.mission === 'recon' && snapshot.recon) {
+    const r = snapshot.recon
+    const center = projectWorldToMap(r.x, r.z, projection)
+    const radiusPx = Math.max(8, projectMetersToMap(r.radiusMeters, projection))
+    g.append(
+      svgEl('circle', {
+        cx: center.x,
+        cy: center.y,
+        r: radiusPx,
+        class: 'briefing-map__patrol-circle',
+        'data-feature': 'recon-target',
+      }),
+      svgEl('circle', { cx: center.x, cy: center.y, r: 3, class: 'briefing-map__patrol-dot' }),
+      svgEl(
+        'text',
+        { x: center.x, y: roundCoord(center.y - radiusPx - 8), class: 'briefing-map__objective-label' },
+        r.completed ? 'OBSERVED' : `RECON · ${Math.ceil(r.requiredSeconds - r.observedSeconds)} s`,
+      ),
+    )
+  } else if (snapshot.mission === 'escort') {
+    const route = orders.escort.escortRoute
+    const pts = [route.spawn, ...route.waypoints].map(p => projectWorldToMap(p.x, p.z, projection))
+    g.append(
+      svgEl('path', {
+        d: pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' '),
+        class: 'briefing-map__schematic-track',
+        fill: 'none',
+        'data-feature': 'escort-route',
+      }),
+    )
+    route.waypoints.forEach((wp, i) => {
+      const p = projectWorldToMap(wp.x, wp.z, projection)
+      g.append(
+        svgEl('circle', {
+          cx: p.x,
+          cy: p.y,
+          r: 5.5,
+          class: 'briefing-map__patrol-circle',
+          'data-feature': `escort-wp-${i + 1}`,
+        }),
+        svgEl('text', { x: roundCoord(p.x + 9), y: roundCoord(p.y + 4), class: 'briefing-map__bearing-note' }, `WP ${i + 1}`),
+      )
+    })
+    if (snapshot.escort && !snapshot.escort.destroyed) {
+      const ep = projectWorldToMap(snapshot.escort.x, snapshot.escort.z, projection)
+      g.append(
+        svgEl('circle', {
+          cx: ep.x,
+          cy: ep.y,
+          r: 5.5,
+          fill: '#235e3e',
+          stroke: '#f7f1e1',
+          'stroke-width': 1.5,
+          'data-feature': 'escort-aircraft',
+        }),
+        svgEl('text', { x: roundCoord(ep.x + 9), y: roundCoord(ep.y - 6), class: 'briefing-map__objective-label' }, 'ESCORT'),
+      )
+    }
   }
 
   return g
@@ -753,6 +812,8 @@ export function renderTacticalMap(
   addLegendItem(legend, 'apron', 'Service apron')
   if (snapshot.mission === 'patrol') addLegendItem(legend, 'patrol', 'Patrol circle (300 m)')
   else if (snapshot.mission === 'defence') addLegendItem(legend, 'defence', 'Defence ring (1 km)')
+  else if (snapshot.mission === 'recon') addLegendItem(legend, 'patrol', 'Recon target (450 m)')
+  else if (snapshot.mission === 'escort') addLegendItem(legend, 'patrol', 'Escort route (3 WPs)')
   else if (snapshot.mission === 'intercept' && !snapshot.interceptTargetSpotted && !snapshot.objective) {
     addLegendItem(legend, 'intercept', 'Search sector (schematic)')
   }

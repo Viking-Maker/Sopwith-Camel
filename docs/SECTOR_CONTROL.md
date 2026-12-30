@@ -65,6 +65,14 @@ penalty.
   read-only view of control, balance, enemyAdvanceMetres and the last turn.
   The last turn is absent before the first strategic filing. HQ continues
   reading `battlefield.control`. All existing orders exports remain unchanged.
+- The combat report's single strategic summary matches `sectorTurns` by the
+  filed mission ID even when later operations exist. It displays the recorded
+  objective, available failure reason, start/end control, actual
+  `endControl - startControl` change in percentage points, supply outcome,
+  enemy stage movement (including a stage held at its cap) and an emergency
+  serial when issued. Historical saves without a matching turn show only the
+  recorded result and omit unsupported consequences. Viewing reports is
+  read-only.
 
 ## Verification
 

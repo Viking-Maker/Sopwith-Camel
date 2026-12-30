@@ -38,9 +38,35 @@ export const aircraftIds = Object.freeze({
   player: PLAYER_AIRCRAFT_ID, wingman: 'camel-2',
   enemyLead: ENEMY_AIRCRAFT_ID, enemyWing: 'dr1-2',
 })
+export const ESCORT_AIRCRAFT_ID = 'camel-escort'
 export const roles = Object.freeze(['player', 'wingman', 'enemyLead', 'enemyWing'] as const)
 export type Role = typeof roles[number]
 export type WingmanCommand = Order['kind']
+
+export interface EscortRouteOptions {
+  readonly label: string
+  readonly model: 'camel'
+  readonly altitudeMeters: number
+  readonly speedMps: number
+  readonly waypointRadiusMeters: number
+  readonly spawn: { readonly x: number, readonly z: number }
+  readonly waypoints: readonly { readonly x: number, readonly z: number }[]
+}
+
+export interface EscortAircraftSnapshot {
+  readonly id: string
+  readonly label: string
+  readonly previous: FlightState
+  readonly state: FlightState
+  readonly velocity: ReturnType<typeof createFlightState>['position']
+  readonly damage: ReturnType<Aircraft['damage']['getSnapshot']>
+  readonly destroyed: boolean
+  readonly waypointIndex: number
+  readonly totalWaypoints: number
+  readonly completed: boolean
+  readonly nextWaypoint: { readonly x: number, readonly z: number } | null
+}
+
 export interface SessionOptions {
   continuous?: boolean
   solo?: boolean
@@ -57,6 +83,8 @@ export interface SessionOptions {
   wingmanReturn?: WingmanReturnOptions
   /** Enables the DS21 departure controller for a living campaign wingman starting on the ground. */
   wingmanDeparture?: WingmanDepartureOptions
+  /** Spawns a protected Allied aircraft flying a deterministic waypoint route (AG18 Escort). */
+  escort?: EscortRouteOptions
 }
 
 export interface Contact {
@@ -116,6 +144,10 @@ export class CombatSession {
   private readonly manual = new Map<string, Controls>()
   private readonly returnSystem?: WingmanReturn
   private readonly departureSystem?: WingmanDeparture
+  private readonly escortOptions?: EscortRouteOptions
+  private readonly escortSeed: number
+  private escortWaypointIndex = 0
+  private escortCompleted = false
   private ledger!: CombatLedger
   private selected: string | null = null
   private tracked: Contact[] = []
@@ -129,6 +161,8 @@ export class CombatSession {
     this.continuous = !!options.continuous
     this.solo = !!options.solo
     this.difficulty = options.difficulty ?? 'Recruit'
+    this.escortOptions = options.escort
+    this.escortSeed = (options.seed ?? 91) + 41
     this.sim = new Sortie(terrain, options.area && { ...options.area }, options.sectorSizeMeters)
     this.layout = options.layout ? { ...options.layout } : { shape: 'v', spacing: 60 }
     this.initial = opening(terrain, options, this.layout)
@@ -149,9 +183,33 @@ export class CombatSession {
     this.selected = null
     this.tracked = []
     this.handoff = null
+    this.escortWaypointIndex = 0
+    this.escortCompleted = false
     this.sim.formation(PLAYER_TEAM, this.layout)
     this.sim.formation(ENEMY_TEAM, this.layout)
     for (const spec of this.initial) this.sim.spawn(spec)
+    if (this.escortOptions) {
+      const opt = this.escortOptions
+      const spawnY = Math.max(opt.altitudeMeters, this.terrain(opt.spawn.x, opt.spawn.z) + 80)
+      const pose = createFlightState(opt.speedMps)
+      pose.position.set(opt.spawn.x, spawnY, opt.spawn.z)
+      const first = opt.waypoints[0]
+      if (first) {
+        const yaw = Math.atan2(-(first.x - opt.spawn.x), -(first.z - opt.spawn.z))
+        pose.orientation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, yaw)
+      }
+      this.sim.spawn({
+        id: ESCORT_AIRCRAFT_ID,
+        pilotId: 'pilot-' + ESCORT_AIRCRAFT_ID,
+        team: PLAYER_TEAM,
+        base: { x: 0, z: 0 },
+        model: opt.model,
+        difficulty: this.difficulty,
+        seed: this.escortSeed,
+        state: pose,
+        order: { kind: 'form-up' },
+      })
+    }
     this.ledger = new CombatLedger(this.sim.aircraft.values())
     this.playerHitsSeen = this.sim.aircraft.get(aircraftIds.player)?.damage.hitsReceived ?? 0
     this.playerAttackTick = -Infinity
@@ -245,6 +303,26 @@ export class CombatSession {
 
   get wingmanDepartureHandoff(): DepartureHandoff | null {
     return this.handoff ? { ...this.handoff } : null
+  }
+
+  get escort(): EscortAircraftSnapshot | null {
+    if (!this.escortOptions) return null
+    const a = this.sim.aircraft.get(ESCORT_AIRCRAFT_ID)
+    if (!a) return null
+    const wp = this.escortCompleted ? null : (this.escortOptions.waypoints[this.escortWaypointIndex] ?? null)
+    return {
+      id: a.id,
+      label: this.escortOptions.label,
+      previous: a.previous,
+      state: a.state,
+      velocity: a.velocity,
+      damage: a.damage.getSnapshot(),
+      destroyed: a.damage.isDestroyed,
+      waypointIndex: this.escortWaypointIndex,
+      totalWaypoints: this.escortOptions.waypoints.length,
+      completed: this.escortCompleted,
+      nextWaypoint: wp ? { ...wp } : null,
+    }
   }
 
   private get canDirect() {
@@ -465,8 +543,65 @@ export class CombatSession {
         this.departureSystem.stop()
       }
     }
+    if (this.escortOptions) {
+      const escort = this.sim.aircraft.get(ESCORT_AIRCRAFT_ID)
+      if (escort && !escort.damage.isDestroyed) {
+        const opt = this.escortOptions
+        const wp = this.escortCompleted
+          ? opt.waypoints[opt.waypoints.length - 1]
+          : opt.waypoints[this.escortWaypointIndex]
+        if (wp) {
+          const dx = wp.x - escort.state.position.x
+          const dz = wp.z - escort.state.position.z
+          const dist = Math.hypot(dx, dz)
+          if (!this.escortCompleted && dist <= opt.waypointRadiusMeters) {
+            this.escortWaypointIndex++
+            if (this.escortWaypointIndex >= opt.waypoints.length) {
+              this.escortCompleted = true
+            }
+          }
+          const targetWp = this.escortCompleted
+            ? opt.waypoints[opt.waypoints.length - 1]!
+            : (opt.waypoints[this.escortWaypointIndex] ?? wp)
+          const tdx = targetWp.x - escort.state.position.x
+          const tdz = targetWp.z - escort.state.position.z
+          const desiredYaw = Math.atan2(-tdx, -tdz)
+          const targetY = Math.max(opt.altitudeMeters, this.terrain(escort.state.position.x, escort.state.position.z) + 80)
+          this.manual.set(ESCORT_AIRCRAFT_ID, {
+            flight: { throttle: 0.72, roll: 0, pitch: 0 },
+            trigger: false,
+            boost: false,
+            leveling: true,
+            advancePose: () => {
+              const live = this.sim.aircraft.get(ESCORT_AIRCRAFT_ID)!
+              const p = live.state.position.clone()
+              const q = live.state.orientation.clone().normalize()
+              const fx = -(2 * (q.x * q.z + q.w * q.y))
+              const fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+              const currentYaw = Math.atan2(-fx, -fz)
+              let diff = desiredYaw - currentYaw
+              while (diff > Math.PI) diff -= Math.PI * 2
+              while (diff < -Math.PI) diff += Math.PI * 2
+              const maxTurn = 0.55 * STEP_SECONDS
+              const nextYaw = currentYaw + Math.max(-maxTurn, Math.min(maxTurn, diff))
+              const nextQ = q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, nextYaw)
+              const speed = opt.speedMps * live.damage.getControlModifiers().powerFactor
+              const effSpeed = Math.max(18, speed)
+              p.x += -Math.sin(nextYaw) * effSpeed * STEP_SECONDS
+              p.z += -Math.cos(nextYaw) * effSpeed * STEP_SECONDS
+              const dy = targetY - p.y
+              p.y += Math.max(-8 * STEP_SECONDS, Math.min(8 * STEP_SECONDS, dy * 0.5))
+              return { position: p, orientation: nextQ, speed: effSpeed, pitchRate: 0, rollRate: 0 }
+            },
+          })
+        }
+      } else {
+        this.manual.delete(ESCORT_AIRCRAFT_ID)
+      }
+    }
     this.sim.step(this.manual)
     this.manual.delete(wingId)
+    this.manual.delete(ESCORT_AIRCRAFT_ID)
     const wingAfter = this.sim.aircraft.get(wingId)
     if (emergencyReason) this.handoff = { tick: this.sim.tick, reason: emergencyReason }
     if (this.returnSystem?.active &&

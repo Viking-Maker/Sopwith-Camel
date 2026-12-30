@@ -3,7 +3,7 @@ import './squadron-news.css'
 
 export type SquadronNewsFate = 'returned' | 'killed' | 'captured'
 export type SquadronNewsCondition = 'serviceable' | 'damaged' | 'lost'
-export type SquadronNewsMission = 'patrol' | 'intercept' | 'defence'
+export type SquadronNewsMission = 'patrol' | 'intercept' | 'defence' | 'recon' | 'escort'
 export type SquadronNewsObjective = 'completed' | 'failed' | 'withdrawn'
 export type SquadronNewsEnemySupply = 'delivered' | 'denied' | 'unchanged'
 
@@ -168,12 +168,16 @@ const MISSION_TITLES: Record<SquadronNewsMission, string> = {
   patrol: 'Combat Patrol',
   intercept: 'Interception',
   defence: 'Airfield Defence',
+  recon: 'Reconnaissance',
+  escort: 'Escort',
 }
 
 const MISSION_ARTICLES: Record<SquadronNewsMission, string> = {
   patrol: 'a',
   intercept: 'an',
   defence: 'an',
+  recon: 'a',
+  escort: 'an',
 }
 
 const OBJECTIVE_SENTENCES: Record<SquadronNewsObjective, string> = {
@@ -217,7 +221,7 @@ const NUMBER_WORDS = [
 ] as const
 
 function isMission(value: unknown): value is SquadronNewsMission {
-  return value === 'patrol' || value === 'intercept' || value === 'defence'
+  return value === 'patrol' || value === 'intercept' || value === 'defence' || value === 'recon' || value === 'escort'
 }
 
 function isObjective(value: unknown): value is SquadronNewsObjective {

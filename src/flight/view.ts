@@ -247,9 +247,15 @@ export function createView(
     return { camel, dr1, guns, camelVisual, dr1Visual, camelPosture }
   }
   let wings: ReturnType<typeof createWings> | undefined
+  let escortCamel: ReturnType<typeof createSopwithCamel> | undefined
 
   function enableTeam(active: boolean) {
     if (active && !wings) wings = createWings()
+    if (!active && escortCamel) {
+      scene.remove(escortCamel.root)
+      escortCamel.dispose()
+      escortCamel = undefined
+    }
     if (!active && wings) {
       const { camel, dr1, guns, camelVisual, dr1Visual, camelPosture } = wings
       scene.remove(camel.root, dr1.root, guns.root)
@@ -458,6 +464,28 @@ export function createView(
       companion(enemyPlane, team.planes.enemyLead, team, dt)
       companion(wings.camel, team.planes.wingman, team, dt)
       companion(wings.dr1, team.planes.enemyWing, team, dt)
+      const escortLive = team.session.escort
+      if (escortLive) {
+        if (!escortCamel) {
+          escortCamel = createSopwithCamel({ detailLevel: world.quality === 'low' ? 'low' : 'high' })
+          escortCamel.root.name = 'escort-camel'
+          scene.add(escortCamel.root)
+        }
+        escortCamel.root.visible = !escortLive.destroyed
+        if (!escortLive.destroyed) {
+          escortCamel.root.position.lerpVectors(escortLive.previous.position, escortLive.state.position, alpha)
+          escortCamel.root.quaternion.slerpQuaternions(escortLive.previous.orientation, escortLive.state.orientation, alpha)
+          escortCamel.setAnimationState({
+            propellerRadPerSec: 112 * (1 - Number(escortLive.damage.engineFailed)),
+            aileron: 0,
+            elevator: 0,
+            rudder: 0,
+          })
+          escortCamel.update(dt)
+        }
+      } else if (escortCamel) {
+        escortCamel.root.visible = false
+      }
       if (team.target) {
         enemyWorldPos.copy(team.target.role === 'enemyLead' ? enemyPlane.root.position : wings.dr1.root.position)
         if (input.focus) focusTarget = enemyWorldPos
