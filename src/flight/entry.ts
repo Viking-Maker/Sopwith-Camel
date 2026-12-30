@@ -525,6 +525,7 @@ async function start() {
   }
   const distance = element('distance') as HTMLSelectElement
   const quality = element('quality') as HTMLSelectElement
+  const injuryEffectsSelect = element('injuryEffects') as HTMLSelectElement
   const hudControls = createHudControls(preferences)
   element('resetSettings').before(hudControls.group)
   const getDialogItems = () =>
@@ -567,6 +568,8 @@ async function start() {
     if (next.cameraMode !== old.cameraMode) setCameraMode(next.cameraMode, false)
     distance.selectedIndex = view.chase.distance = next.chaseDistance
     quality.value = next.graphicsQuality
+    injuryEffectsSelect.value = next.injuryEffects
+    view.setInjuryEffects(next.injuryEffects)
     if (flightQuality(old) !== flightQuality(next)) {
       view.quality(flightQuality(next))
       gunnery.setMuzzles(view.muzzles)
@@ -940,6 +943,8 @@ async function start() {
 
   quality.onchange = () => preferences.update({ graphicsQuality: quality.value as GamePreferences['graphicsQuality'] })
   distance.onchange = () => preferences.update({ chaseDistance: distance.selectedIndex })
+  injuryEffectsSelect.onchange = () =>
+    preferences.update({ injuryEffects: injuryEffectsSelect.value as GamePreferences['injuryEffects'] })
   element('resetSettings').onclick = () => {
     setCameraMode(preferences.reset().cameraMode, false)
   }
@@ -1853,10 +1858,13 @@ async function start() {
         gunEffects: view.gunEffectsStats(),
         damageEffects: view.damageEffectsStats(),
         visualDamage: view.visualDamageStats(),
+        pilotPosture: view.pilotPostureStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
         cameraMode: view.cameraMode,
         pilotVisible: view.pilotVisible,
+        planeVisible: view.planeVisible,
+        wingmanVisible: view.wingmanVisible,
         physicalSight: view.physicalSight,
       }
     },

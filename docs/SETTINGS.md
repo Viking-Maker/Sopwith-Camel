@@ -10,6 +10,7 @@ Open **Settings** on the airfield or pause with Menu, View, B, P or the pause bu
 | Music and effects | Independent 35% levels. Ready means music is allowed and waiting for activation. Use the music button to opt in. The existing quieter flight music mix remains. M or the pause music control toggles playback. A browser can require a fresh tap or key press after navigation. |
 | AI pilots | Quick Dogfight starts on Regular, First Contact on Recruit. Each remembers its own selection. Explicit difficulty links select the corresponding pilot. |
 | Controls | 14% dead zone, 100% sensitivity, stick navigation on, leveling on, landing aid off. Disabling stick navigation leaves steering and D-pad navigation available. |
+| Injury effects | Full keeps the four pilot injury poses with subtle shoulder/scarf marks. Reduced keeps the poses and hides marks. Off keeps the pilot upright and mark-free. Stored locally, default Full, resets to Full. |
 | Other | FPS off. Reduced menu animation initially follows the device motion preference. |
 
 ## Storage and recovery
