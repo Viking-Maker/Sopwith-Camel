@@ -1,5 +1,9 @@
 # Project status
 
+## D01 — In-world damage & pilot injury presentation · Proposal in review
+
+Docs-only [design proposal](DAMAGE_PRESENTATION.md) with nine mockups under `docs/screenshots/brass-hud/damage-redesign/`. It suggests replacing the bottom-left damage silhouette, pilot bar and status text with section-localised aircraft damage (six old statuses plus a tail-only example), restrained cowl-side fire, enemy-style smoke/debris, and a four-tier pilot body-language ladder. No game code, HUD markup, settings or tuning changed. Image dimensions, retained-HUD pixel checks and relative links were verified; unit, browser and build checks were skipped because no runtime files changed. Owner decisions on guns, isolated section examples, Down variants, warnings and accessibility remain open; physical device checks belong to a later implementation PR.
+
 ## Clear-Sky Flight HUD · Ready for merge
 
 Based on develop `b893b4d` on `antigravity/hud-clear-sky`, moves the winged brass compass bezel (mode wing, heading tape, enemy range/hits) from the top edge to the bottom-center footer between the Camel damage silhouette and `GUNS Ready` so the upper sky stays unobstructed for spotting enemies, stacks **Pause** above **Flight Tools** vertically along the top-right edge, moves the **View** (`#cameraBtn`) toggle into the left-opening Tools popover (preserving Xbox `Y` and keyboard `V`), lifts `#wingStatus` above the bottom bezel, and relaxes the upper off-screen enemy cue margin. Verified with typecheck, lint, 299 unit tests, production build, and Chromium Playwright HUD/cockpit/flight suites across phone, iPad, and 1280×720 TV viewports. Physical Xbox, Android phone, and iPad mini verification remain pending.
