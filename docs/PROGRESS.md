@@ -1,6 +1,10 @@
 # Project status
 
-## DS26 — Emergency wingman response during departure — In review
+## DS23 - Show strategic stakes in Mission Orders - In review
+
+Synced with latest `develop` (`4d1761b`, including DS21 #94 and DS26 #108) on `deepseek/ds23` (PR #107). Adds a read-only strategic situation and per-mission stakes view from `sectorRules`, `sectorSummary` and `enemyRecovery` in `src/campaign/presentation/strategic-stakes.ts`: current Allied control and balance, relative priority derived from each mission's largest possible control swing (Airfield Defence High, Interception Moderate, Combat Patrol Low), actual success/failure/withdrawal percentage-point changes bounded to 0-100%, and known enemy resupply stage/advance projected at stage limits 0 and 2. Fresh campaigns and legacy v1/v2 saves without sector turns show stage 0 with no prior reports. Browsing, cancelling and returning leave the save and date untouched; the existing briefing objective, map, assignment, Launch/Back controls and `src/campaign/panel.ts` Mission Orders scope are preserved. Unit, full Vitest, typecheck, lint, build, dedicated Chromium touch/controller tests and related campaign/briefing regressions passed; screenshots are in `docs/screenshots/ds23/`. Physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
+
+## DS26 - Emergency wingman response during departure - In review
 
 From latest `develop` (`ac11e13`, including DS22 #96) on `deepseek/ds26` (PR #108). Adds a single emergency departure-to-combat handoff for No. 2 when a visible threat, an attack on the lead or an explicit assistance order arrives before the normal five-second formation handoff, gated by 55 m AGL clearance, 26 m/s airspeed and 20 m lead separation. Preserves calm formation joining, grounded holds, player runway priority, aborts, Return to Base, solo flight, order/identity/fuel/ammo/damage state and mission timers; reuses existing C10 combat AI with fresh terrain LOS check before handoff and no double tick or immunity. Fixed-step response/margins, live-enemy campaign demo, screenshots in `docs/screenshots/ds26/`, tests and limits are in [Wingman Departure](WINGMAN_DEPARTURE.md#ds26---emergency-wingman-response-during-departure). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
 

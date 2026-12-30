@@ -1,6 +1,10 @@
 # Work queue
 
-## DS26 — Emergency wingman response during departure — In review
+## DS23 - Show strategic stakes in Mission Orders - In review
+
+Synced with `develop` (`4d1761b`) on `deepseek/ds23` (PR #107). Mission Orders and each operation briefing show read-only current Allied control, derived relative priority, bounded success/failure/withdrawal percentage-point effects and known enemy resupply stages before launch. Fresh and legacy saves without sector turns show stage 0; browsing or cancelling never advances the date. See [Campaign](CAMPAIGN.md#strategic-stakes-ds23), `docs/screenshots/ds23/` and `src/campaign/presentation/strategic-stakes.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## DS26 - Emergency wingman response during departure - In review
 
 DeepSeek track follow-up to DS22 (#96). Adds a single early departure-to-combat handoff in `CombatSession` and the live wingman departure adapter for credible visible threats, attacks on the lead and explicit assistance orders once safely airborne (55 m AGL, 26 m/s, 20 m separation). Calm five-second formation joining, grounded holds, player runway priority, aborts, Return to Base, solo flight, fuel/ammo/damage and mission timers are preserved; No. 2 regroups under existing AI after danger clears. Fixed-step response times, safety margins, campaign live-enemy demo, screenshots and limits are in [Wingman Departure](WINGMAN_DEPARTURE.md#ds26---emergency-wingman-response-during-departure), `docs/screenshots/ds26/` and PR #108. Physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
 
