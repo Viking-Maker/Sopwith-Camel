@@ -138,6 +138,7 @@ async function start() {
     shooterId: drill?.aircraftId,
     muzzles: view.muzzles,
     practiceEnabled: initialPractice,
+    practiceSpecs: ground || isDogfightMode ? [] : undefined,
   })
   view.setEnemyEnabled(initialEncounter)
   const encounter = new FirstContactEncounter({
@@ -169,7 +170,8 @@ async function start() {
     element('launch').textContent = 'Airfield Drill · A / Enter'
     element('restart').textContent = 'Reset drill and inventory'
   } else if (!mission) game.damage = encounter.playerDamage
-  view.attachPracticeRange(gunnery.practiceTargets)
+  // Only free flight can switch into training. Team flights bypass range updates.
+  if (!ground && !isDogfightMode) view.attachPracticeRange(gunnery.practiceTargets)
 
   const dogfight = isDogfightMode ? new DogfightController() : null
   let patrol = false
@@ -177,6 +179,9 @@ async function start() {
   let filing = false
   let saving = false
   if (mission) {
+    // Keep the objective anchored to the heading tape, freeing the left wing for No. 2.
+    element('compass').append(element('modeSubtitle'))
+    document.body.classList.add('campaign-flight')
     team = new TeamFlight(mission.session, mission)
     view.enableTeam(true)
     document.body.classList.add('airfield-drill')
@@ -478,6 +483,11 @@ async function start() {
     element('storageWarning').hidden = preferences.storageAvailable
     hudControls.sync()
     document.body.classList.toggle('hide-instruments', !next.flightInstruments)
+    if (mission) {
+      // In immersive mode keep temporary signals outside the hidden instruments.
+      const host = next.flightInstruments ? element('sector') : document.querySelector('main')!
+      host.append(element('wingStatus'))
+    }
     if (next.cameraMode !== old.cameraMode) setCameraMode(next.cameraMode, false)
     distance.selectedIndex = view.chase.distance = next.chaseDistance
     quality.value = next.graphicsQuality
@@ -595,7 +605,7 @@ async function start() {
       if (mission && !filing) {
         element('restart').textContent = mission.pauseAction
         element('restart').hidden = !mission.pauseAction
-        reason ||= mission.guidance()
+        reason ||= mission.pauseGuidance()
       }
       element('reason').textContent = reason
       if (isDogfightMode) {
@@ -1228,7 +1238,7 @@ async function start() {
             ? 'Hot'
             : 'Ready'
 
-    // Top-left brass wing, base compass pip, and outer altimeter supply arcs
+    // Campaign order, compass pip and outer altimeter supply arcs
     const baseSubtitle = mission ? orders[missionKey].title : drill ? 'Airfield Drill' : isDogfightMode
       ? (team ? '2v2 Patrol' : 'Quick Dogfight')
       : encounter.active
@@ -1280,7 +1290,7 @@ async function start() {
       const status = element('wingStatus')
       status.hidden = !display.flightInstruments && !signal && !team.spectating
       status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
-        : signal ? 'No. 2 rocks wings · ' + team.signal : 'No. 2 · ' + wing.status
+        : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal : 'No. 2 · ' + wing.status
       element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
@@ -1667,6 +1677,7 @@ async function start() {
       return {
         airfield: ground?.snapshot,
         objective: mission?.objective,
+        practiceRangeVisible: view.practiceRangeVisible,
         team: team && structuredTeamState(team),
         mode: game.mode,
         grounded: game.grounded,
