@@ -276,12 +276,14 @@ test('A11 · Xbox Y controller toggle and landscape phone touch button', async (
   await page.locator('#launch').click()
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })
 
-  // Discreet touch camera button is visible on mobile/coarse-pointer layout and toggles to cockpit
+  // Camera toggle lives inside the Flight Tools popover to keep the upper sky clear
+  await page.locator('#toolsBtn').click()
   const cameraBtn = page.locator('#cameraBtn')
   await expect(cameraBtn).toBeVisible()
   await expect(cameraBtn).toHaveAttribute('aria-pressed', 'false')
   await cameraBtn.click()
   await expect(cameraBtn).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#toolsBtn').click()
   const afterTouch = await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightTestApi }).__FLIGHT__.getState())
   expect(afterTouch.cameraMode).toBe('cockpit')
 

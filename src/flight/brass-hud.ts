@@ -139,8 +139,8 @@ export function throttleArcPoint(fraction: number): { x: number; y: number } {
 export function clampOffscreenCue(xPct: number, yPct: number, touchMode: boolean): ClampedCue {
   const minX = touchMode ? 15 : 9
   const maxX = touchMode ? 76 : 91
-  const minY = 17
-  const maxY = 82
+  const minY = 8
+  const maxY = 80
   return {
     x: Math.max(minX, Math.min(maxX, xPct)),
     y: Math.max(minY, Math.min(maxY, yPct)),

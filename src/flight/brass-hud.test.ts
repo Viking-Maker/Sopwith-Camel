@@ -85,8 +85,8 @@ describe('brass-hud helpers', () => {
   })
 
   it('clamps off-screen cues away from gauges and right-thumb touch controls', () => {
-    expect(clampOffscreenCue(2, 95, true)).toEqual({ x: 15, y: 82 })
-    expect(clampOffscreenCue(98, 5, true)).toEqual({ x: 76, y: 17 })
+    expect(clampOffscreenCue(2, 95, true)).toEqual({ x: 15, y: 80 })
+    expect(clampOffscreenCue(98, 5, true)).toEqual({ x: 76, y: 8 })
     expect(clampOffscreenCue(98, 50, false)).toEqual({ x: 91, y: 50 })
   })
 })
