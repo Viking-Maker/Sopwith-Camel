@@ -18,7 +18,37 @@ export class CampaignMission extends FieldOperations {
   private elapsed = 0
   private airborne = 0
   private visited = false
+  private observedTicks = 0
   get patrolVisited() { return this.visited }
+  get reconProgress() {
+    if (this.mission !== 'recon') return null
+    const target = orders.recon.reconTarget
+    const requiredTicks = target.observeSeconds * 60
+    return {
+      x: target.x,
+      z: target.z,
+      label: target.label,
+      radiusMeters: target.radiusMeters,
+      requiredSeconds: target.observeSeconds,
+      observedSeconds: Math.min(target.observeSeconds, this.observedTicks / 60),
+      completed: this.observedTicks >= requiredTicks,
+    }
+  }
+  get escortProgress() {
+    if (this.mission !== 'escort') return null
+    const e = this.session.escort
+    if (!e) return null
+    return {
+      label: e.label,
+      waypointIndex: e.waypointIndex,
+      totalWaypoints: e.totalWaypoints,
+      completed: e.completed,
+      destroyed: e.destroyed,
+      x: e.state.position.x,
+      z: e.state.position.z,
+      nextWaypoint: e.nextWaypoint,
+    }
+  }
   private decision?: Objective
   private failureReason?: string
   get objective() { return this.decision }
@@ -45,7 +75,8 @@ export class CampaignMission extends FieldOperations {
     this.crew = crew
     this.used.add(plane.id)
     const enemyLead = createFlightState(40)
-    enemyLead.position.set(80, 240, orders[mission].z + sectorSummary(campaign).enemyAdvanceMetres)
+    const leadX = mission === 'recon' ? orders.recon.reconTarget.x + 120 : 80
+    enemyLead.position.set(leadX, 240, orders[mission].z + sectorSummary(campaign).enemyAdvanceMetres)
     enemyLead.orientation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI)
     const homeField = createVertGalantField(flight.worldSpec)
     const wingman = wing ? wingmanDeparturePose(flight.gear, homeField, undefined, flight.worldSpec) : undefined
@@ -62,6 +93,7 @@ export class CampaignMission extends FieldOperations {
         worldSpec: flight.worldSpec,
       },
       ...(wing ? { wingmanDeparture: { gear: flight.gear, field: homeField, worldSpec: flight.worldSpec } } : {}),
+      ...(mission === 'escort' ? { escort: orders.escort.escortRoute } : {}),
     })
     this.session.bindFriendly('player', pilot.id, flight.damage!)
     this.wingFuel = wing?.plane.fuel ?? 1
@@ -142,6 +174,25 @@ export class CampaignMission extends FieldOperations {
           this.failureReason = 'Left the 1 km defence perimeter'
           this.decision = 'failed'
         } else if (clear || this.airborne >= 90 * 60) this.decision = 'completed'
+        break
+      case 'recon': {
+        const target = orders.recon.reconTarget
+        if (!this.flight.grounded && Math.hypot(x - target.x, z - target.z) <= target.radiusMeters) {
+          this.observedTicks++
+        }
+        if (this.observedTicks >= target.observeSeconds * 60) this.decision = 'completed'
+        break
+      }
+      case 'escort': {
+        const escort = this.session.escort
+        if (!escort || escort.destroyed) {
+          this.failureReason = 'Protected aircraft lost'
+          this.decision = 'failed'
+        } else if (escort.completed) {
+          this.decision = 'completed'
+        }
+        break
+      }
     }
   }
 
@@ -161,6 +212,20 @@ export class CampaignMission extends FieldOperations {
       : (this.objective ? this.objective + ' · ' : '') + 'Off field · Pause to abandon aircraft'
     if (this.objective) return this.objective + ' · Vert Galant ' + bearing(-x, -z)
     if (this.mission === 'defence') return 'Defend · ' + Math.ceil(90 - this.airborne / 60) + ' s · Base ' + bearing(-x, -z)
+    if (this.mission === 'recon') {
+      const target = orders.recon.reconTarget
+      const remaining = Math.max(0, Math.ceil(target.observeSeconds - this.observedTicks / 60))
+      const clear = this.session.lost('enemyLead') && this.session.lost('enemyWing')
+      return `Observe · ${remaining} s · ${target.label} ` + bearing(target.x - x, target.z - z) + (clear ? ' · Both down' : '')
+    }
+    if (this.mission === 'escort') {
+      const escort = this.session.escort
+      if (!escort) return 'Escort · Vert Galant ' + bearing(-x, -z)
+      const wpNum = Math.min(escort.waypointIndex + 1, escort.totalWaypoints)
+      const clear = this.session.lost('enemyLead') && this.session.lost('enemyWing')
+      return `Escort · WP ${wpNum}/${escort.totalWaypoints} · ` +
+        bearing(escort.state.position.x - x, escort.state.position.z - z) + (clear ? ' · Both down' : '')
+    }
     if (this.mission === 'patrol' && !this.visited) {
       const clear = this.session.lost('enemyLead') && this.session.lost('enemyWing')
       return 'Patrol point ' + bearing(-x, orders.patrol.z - z) + (clear ? ' · Both down' : '')

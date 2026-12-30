@@ -143,6 +143,32 @@ describe('AG17.5 · Sector envelope derivation & boundary flight', () => {
     expect(flight.returning).toBe(false)
   })
 
+  test('worst-case high-speed boosted outward dive at NE corner stays safely inside 4,000 m edge', () => {
+    const flight = new Flight(gear)
+    flight.throttle = 1
+    flight.state = createFlightState(75)
+    flight.state.position.set(3590, surface(3590, -3590) + 520, -3590)
+    flight.state.orientation.copy(headingQuat(-Math.PI / 4, -0.35))
+    flight.fly()
+
+    let maxRange = flight.range
+    let maxSpeed = flight.state.speed
+    for (let i = 0; i < 260; i++) {
+      flight.advance(0.1, { power: 1, roll: 0, pitch: -0.05, boost: true })
+      maxRange = Math.max(maxRange, flight.range)
+      maxSpeed = Math.max(maxSpeed, flight.state.speed)
+      if (flight.phase === 'Crashed') break
+      if (i > 20 && !flight.returning && flight.range < 3400) break
+    }
+
+    expect(flight.phase).toBe('Airborne')
+    expect(maxSpeed).toBeGreaterThan(70)
+    // Corner turn requires ~135° sweep; 400 m margin still holds >200 m inside the 4,000 m rim.
+    expect(maxRange).toBeLessThan(3800)
+    expect(flight.range).toBeLessThan(3400)
+    expect(flight.returning).toBe(false)
+  })
+
   test('low-altitude boundary turn stays safely airborne above outer hills', () => {
     const flight = new Flight(gear)
     flight.state.position.set(0, surface(0, -3595) + 80, -3595)
