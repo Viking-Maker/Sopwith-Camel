@@ -88,6 +88,16 @@ dialog.is-tactical-map::backdrop {
   color: #211911;
 }
 
+.tactical-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+
+.tactical-map-scale,
 .tactical-map-close {
   flex: 0 0 auto;
   min-height: 44px;
@@ -95,18 +105,31 @@ dialog.is-tactical-map::backdrop {
   padding: 0.45rem 0.95rem;
   border: 2px solid #3c2f20;
   border-radius: 3px;
-  background: #22352d;
-  color: #f6ecd4;
   font: 700 0.85rem/1.1 'Courier New', Courier, ui-monospace, monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
 }
 
+.tactical-map-scale {
+  background: #ead8b1;
+  color: #211911;
+}
+
+.tactical-map-scale:hover {
+  background: #f5ebd2;
+}
+
+.tactical-map-close {
+  background: #22352d;
+  color: #f6ecd4;
+}
+
 .tactical-map-close:hover {
   background: #2d463c;
 }
 
+.tactical-map-scale:focus-visible,
 .tactical-map-close:focus-visible {
   outline: 3px solid #9e2a22;
   outline-offset: 2px;

@@ -1,8 +1,20 @@
 # Work queue
 
-## DS22 — Live campaign wingman departure and formation join — In review
+## D05 - Pilot injury posture and animation - In review
+
+Implemented on `deepseek/d05` (synced with `develop` `4d1761b` including D03 #95, D04 #98 and DS26 #108): see [Pilot Posture](PILOT_POSTURE.md) and `docs/screenshots/d05/`. Maps the existing pilot health bands (`>=0.72` upright, `0.35-<0.72` wounded, `>0-<0.35` critical, zero-only incapacitated) to articulated torso/head/arm/scarf poses blended over 0.4 s on the Camel pilot and wingman. Injury marks are subtle and optional via the shared **Injury effects** preference (Full/Reduced/Off) in Settings and pause. Airframe-only damage and structural loss leave a healthy pilot upright; the shared visibility policy keeps both player and wingman models visible for zero-health `uncontrolled-descent` so the limp pose renders, while other destroyed outcomes remain hidden. Treatment, transfer of the same pilot and healthy-recruit replacement are covered by unit tests. Camel remains inside the High/Low draw-call ceilings (`<=50`/`<=44`); low-detail actual render cost is 112 intact -> 113 calls / +72 triangles with Full marks -> 112 calls in Reduced. The old `#damagePlate` panel stays for comparison until D06. Physical Xbox Series X Edge, Android phone and iPad mini 4 verification remains pending.
+
+## DS26 - Emergency wingman response during departure - In review
+
+DeepSeek track follow-up to DS22 (#96). Adds a single early departure-to-combat handoff in `CombatSession` and the live wingman departure adapter for credible visible threats, attacks on the lead and explicit assistance orders once safely airborne (55 m AGL, 26 m/s, 20 m separation). Calm five-second formation joining, grounded holds, player runway priority, aborts, Return to Base, solo flight, fuel/ammo/damage and mission timers are preserved; No. 2 regroups under existing AI after danger clears. Fixed-step response times, safety margins, campaign live-enemy demo, screenshots and limits are in [Wingman Departure](WINGMAN_DEPARTURE.md#ds26---emergency-wingman-response-during-departure), `docs/screenshots/ds26/` and PR #108. Physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
+
+## DS22 - Live campaign wingman departure and formation join - In review
 
 A present campaign wingman starts grounded at the clear east parking spot and uses the DS21 controller with real Camel gear for taxi, player-priority hold, takeoff, climb, join and formation handoff; solo missions have no ground wingman. Orders, damage, fuel, ammunition, player abort/loss, blocked strip, grounded/airborne Return to Base, early filing and all three mission objectives/filings are covered. See [Wingman Departure](WINGMAN_DEPARTURE.md#ds22---live-campaign-wingman-departure-and-formation-join), `docs/screenshots/ds22/` and PR #105 for AG17.5 expanded-boundary coordination. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## D04 — Engine smoke, cowling fire and fuel leaks — In review
+
+Implementation on `deepseek/d04` (PR #98) extends the existing pooled `DamageEffects` with snapshot-driven light/heavy engine smoke, white fuel vapour, engine-out heavy oil smoke, short cowl-side player flames, structural-breakup versus burning-loss treatment, and clean trail lifecycle on repair/extinguish/swap/view/restart. D03-aligned cowl and fuel anchors are shared by both models; one rendered pool serves all four 2v2 aircraft (3 constant draw calls, 160 smoke / 48 flames / 36 parts). See [Damage Effects](DAMAGE_EFFECTS.md) and `docs/screenshots/d04/`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 verification remains pending.
 
 ## AG17 · Expand the Western Front battlefield · In review
 

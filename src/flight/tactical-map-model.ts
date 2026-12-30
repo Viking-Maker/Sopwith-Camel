@@ -3,13 +3,19 @@ import { orders, type Mission, type Objective } from '../campaign/orders'
 import {
   BRIEFING_MAP_FRAME,
   BRIEFING_MAP_GEOMETRY,
+  isPointInOperationalBounds,
+  type MapCoverageMode,
   type MapPoint,
 } from '../campaign/presentation/briefing-map'
 import type { TeamFlight } from './team-flight'
 import type { Flight } from './simulation'
+import { isLineOfSightClear, type FirstContactEncounter } from './encounter'
+import { presets } from '../ai/tuning'
 import { WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
 import type { CountrysideWorldSpec } from '../world/types'
 import type { Contact, Role } from '../simulation/combat-session'
+
+export type TacticalMapMode = Mission | 'free-flight'
 
 export interface Vec3Like {
   readonly x: number
@@ -37,7 +43,7 @@ export interface TacticalAircraftInput {
 }
 
 export interface TacticalMapInput {
-  readonly mission: Mission
+  readonly mission: TacticalMapMode
   readonly objective?: Objective
   readonly sectorLabel: string
   readonly homeAirfieldLabel: string
@@ -101,7 +107,7 @@ export interface TacticalHomeSnapshot {
 }
 
 export interface TacticalMapSnapshot {
-  readonly mission: Mission
+  readonly mission: TacticalMapMode
   readonly missionTitle: string
   readonly objective: Objective | null
   readonly sectorLabel: string
@@ -198,11 +204,14 @@ export function clampPointToFrame(point: MapPoint, padding = 14): ClampedMapPoin
  * Never extracts enemy bearings, distances, or positions from guidance strings.
  */
 export function parseMissionPhaseFromGuidance(
-  mission: Mission,
+  mission: TacticalMapMode,
   objective: Objective | undefined,
   guidanceText: string,
   patrolVisited?: boolean,
 ): ParsedGuidancePhase {
+  if (mission === 'free-flight') {
+    return { timerSeconds: null, patrolVisited: false }
+  }
   if (objective) {
     return { timerSeconds: null, patrolVisited: mission === 'patrol' && (patrolVisited ?? objective === 'completed') }
   }
@@ -309,7 +318,7 @@ export function buildTacticalMapSnapshot(input: TacticalMapInput): TacticalMapSn
 
   return Object.freeze({
     mission: input.mission,
-    missionTitle: orders[input.mission].title,
+    missionTitle: input.mission === 'free-flight' ? 'Free Flight' : orders[input.mission].title,
     objective: input.objective ?? null,
     sectorLabel: input.sectorLabel.trim() || 'Picardy',
     homeAirfieldLabel: input.homeAirfieldLabel.trim() || 'Vert Galant',
@@ -344,6 +353,31 @@ export function buildTacticalMapSnapshot(input: TacticalMapInput): TacticalMapSn
       highlightReturn: input.objective !== undefined,
     }),
   })
+}
+
+/**
+ * Pick the best initial map coverage so nearby objectives stay zoomed in and readable,
+ * while outer-sector navigation automatically switches to the full sector chart.
+ */
+export function recommendMapCoverage(
+  snapshot: TacticalMapSnapshot,
+  world: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+): MapCoverageMode {
+  if (world.sizeMeters <= 4000) return 'operational'
+  if (snapshot.mission === 'free-flight') return 'sector'
+  if (!isPointInOperationalBounds(snapshot.player.x, snapshot.player.z, 100)) return 'sector'
+  if (
+    snapshot.wingman.spotted &&
+    snapshot.wingman.x !== null &&
+    snapshot.wingman.z !== null &&
+    !isPointInOperationalBounds(snapshot.wingman.x, snapshot.wingman.z, 100)
+  ) {
+    return 'sector'
+  }
+  for (const hostile of snapshot.hostiles) {
+    if (!isPointInOperationalBounds(hostile.x, hostile.z, 100)) return 'sector'
+  }
+  return 'operational'
 }
 
 function readAircraft(team: TeamFlight, role: Role): TacticalAircraftInput {
@@ -406,6 +440,91 @@ export function createSnapshotFromMission(
       wingman: readAircraft(team, 'wingman'),
       enemyLead: readAircraft(team, 'enemyLead'),
       enemyWing: readAircraft(team, 'enemyWing'),
+    },
+  })
+}
+
+/** Capture a read-only sector navigation snapshot from Free Flight (preserving fog of war). */
+export function createFreeFlightSnapshot(
+  game: Flight,
+  world: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+  encounter?: FirstContactEncounter | null,
+): TacticalMapSnapshot {
+  const p = game.state
+  const playerAltitude = game.grounded ? 0 : Math.max(0, game.clearance)
+  const absent = (role: Role, id: string): TacticalAircraftInput => ({
+    role,
+    id,
+    present: false,
+    position: { x: 0, y: 0, z: 0 },
+    orientation: { x: 0, y: 0, z: 0, w: 1 },
+    speed: 0,
+    destroyed: false,
+    status: null,
+    returningLabel: null,
+  })
+
+  const contacts: Array<Pick<Contact, 'role' | 'id' | 'friendly' | 'range'>> = []
+  let enemyLead = absent('enemyLead', 'dr1-1')
+  if (encounter?.active) {
+    const eState = encounter.enemyState
+    const eDmg = encounter.getEnemyDamageSnapshot()
+    enemyLead = {
+      role: 'enemyLead',
+      id: 'dr1-1',
+      present: true,
+      position: { x: eState.position.x, y: eState.position.y, z: eState.position.z },
+      orientation: {
+        x: eState.orientation.x,
+        y: eState.orientation.y,
+        z: eState.orientation.z,
+        w: eState.orientation.w,
+      },
+      speed: eState.speed,
+      destroyed: eDmg.destroyed,
+      status: 'Airborne',
+      returningLabel: null,
+    }
+    if (!eDmg.destroyed) {
+      const range = p.position.distanceTo(eState.position)
+      if (range <= presets.Regular.sight && isLineOfSightClear(p.position, eState.position, game.surface)) {
+        contacts.push({ role: 'enemyLead', id: 'dr1-1', friendly: false, range })
+      }
+    }
+  }
+
+  return buildTacticalMapSnapshot({
+    mission: 'free-flight',
+    sectorLabel: world.sizeMeters >= 16000 ? 'Picardy (20 km)' : world.sizeMeters > 4000 ? 'Picardy (8 km)' : 'Picardy (4 km)',
+    homeAirfieldLabel: 'Vert Galant',
+    homePosition: { x: world.airfield.center[0], z: world.airfield.center[2] },
+    patrolCenterZ: orders.patrol.z,
+    patrolRadiusMeters: BRIEFING_MAP_GEOMETRY.patrolRadiusMeters,
+    defenceRadiusMeters: BRIEFING_MAP_GEOMETRY.defenceRadiusMeters,
+    captureLineZ: BRIEFING_MAP_GEOMETRY.captureLineZ,
+    stopped: game.phase === 'Parked' && p.speed === 0,
+    atBase: game.serviceEligible,
+    grounded: game.grounded,
+    guidanceText: '',
+    patrolVisited: false,
+    tick: 0,
+    targetId: null,
+    contacts,
+    aircraft: {
+      player: {
+        role: 'player',
+        id: 'camel-1',
+        present: true,
+        position: { x: p.position.x, y: playerAltitude, z: p.position.z },
+        orientation: { x: p.orientation.x, y: p.orientation.y, z: p.orientation.z, w: p.orientation.w },
+        speed: p.speed,
+        destroyed: game.phase === 'Crashed',
+        status: game.phase,
+        returningLabel: null,
+      },
+      wingman: absent('wingman', 'camel-2'),
+      enemyLead,
+      enemyWing: absent('enemyWing', 'dr1-2'),
     },
   })
 }

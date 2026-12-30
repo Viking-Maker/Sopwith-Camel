@@ -340,6 +340,7 @@
         <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label>Camera <select id="cameraMode"><option value="chase">Chase</option><option value="cockpit">Cockpit</option></select></label>
         <label>Chase <select id="distance"><option>Normal</option><option>Far</option><option>Near</option></select></label>
+        <label>Injury effects <select id="injuryEffects"><option>Full</option><option>Reduced</option><option>Off</option></select></label>
         <label>Dead zone <input id="dead" type="range" min="0" max="0.4" step=".02" value=".14"></label>
         <label>Sensitivity <input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1"></label>
         <label id="encounterLabel">First Contact <input id="encounter" type="checkbox"></label>
@@ -372,10 +373,13 @@
           <span class="tactical-map-kicker">Royal Air Force · Flight Paused</span>
           <h2 id="tacticalMapTitle" class="tactical-map-title">Tactical map</h2>
         </div>
-        <button id="closeTacticalMap" class="tactical-map-close" type="button">Back to Pause</button>
+        <div class="tactical-map-actions">
+          <button id="toggleMapScale" class="tactical-map-scale" type="button" hidden>Sector 8 km</button>
+          <button id="closeTacticalMap" class="tactical-map-close" type="button">Back to Pause</button>
+        </div>
       </div>
       <div id="tacticalMapBody" class="tactical-map-body"></div>
-      <p class="tactical-map__footer-hint">D-pad up/down to scroll · B / A / Esc to return to Pause</p>
+      <p class="tactical-map__footer-hint">D-pad up/down to scroll · Left/Right for scale · B / A / Esc to return to Pause</p>
     </section>
   </dialog>
   <noscript>Enable JavaScript for Free Flight.</noscript>

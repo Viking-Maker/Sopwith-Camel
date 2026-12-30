@@ -147,11 +147,31 @@ export interface AircraftAttachmentPoints {
     readonly tailSkid: THREE.Object3D
   }
   readonly engineExhaust: THREE.Object3D
+  /** D04 cowl-side fire anchors aligned with the D03 cowl side surfaces. */
+  readonly engineCowl: {
+    readonly left: THREE.Object3D
+    readonly right: THREE.Object3D
+  }
+  /** D04 fuel vapour anchors aligned with the D03 fuel tank side and rear-deck surfaces. */
+  readonly fuelTank: {
+    readonly left: THREE.Object3D
+    readonly right: THREE.Object3D
+    readonly vent: THREE.Object3D
+  }
   /** Optional physical gunsight alignment anchors (rear ring center and front bead). */
   readonly gunsight?: {
     readonly rear: THREE.Object3D
     readonly front: THREE.Object3D
   }
+}
+
+/** Optional articulated pilot pivots used by the D05 injury posture controller. */
+export interface AircraftPilotRig {
+  readonly torso: THREE.Object3D
+  readonly head: THREE.Object3D
+  readonly leftArm: THREE.Object3D
+  readonly rightArm: THREE.Object3D
+  readonly injuryMarks: THREE.Object3D | null
 }
 
 /** Named structural, animated and breakaway component groups exposed for simulation and damage. */
@@ -187,6 +207,8 @@ export interface AircraftComponents {
   readonly cockpit: THREE.Group
   readonly pilot: THREE.Group
   readonly scarf: THREE.Group
+  /** Articulated torso/head/arm pivots when the model supports pilot posture. */
+  readonly pilotRig?: AircraftPilotRig
   /** Logical sub-assemblies intended for future combat damage and detachment states. */
   readonly breakaway: {
     readonly leftWingBay: THREE.Group

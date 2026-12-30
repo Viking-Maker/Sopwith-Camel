@@ -4,12 +4,17 @@ import {
   createEnemySpawnState, ENEMY_AIRCRAFT_ID, ENEMY_TEAM, isLineOfSightClear,
   PLAYER_AIRCRAFT_ID, PLAYER_TEAM,
 } from '../flight/encounter'
-import { createFlightState, type FlightState } from '../physics/flight'
+import { createFlightState, STEP_SECONDS, type FlightState } from '../physics/flight'
 import { CombatLedger, type Loss, type TeamReport } from './combat-ledger'
 import { Sortie, station, type Aircraft, type Controls, type Layout, type Order, type Spawn } from './sortie'
 import { WingmanReturn, type RunwayTraffic, type WingmanReturnOptions, type WingmanReturnSnapshot } from './wingman-return'
 import {
+  WINGMAN_EMERGENCY_CRITERIA,
   WingmanDeparture,
+  isWingmanAssistOrder,
+  type WingmanDepartureEmergencyInput,
+  type WingmanDepartureHandoffReason,
+  type WingmanDepartureLead,
   type WingmanDepartureOptions,
   type WingmanDepartureSnapshot,
   type WingmanDepartureTraffic,
@@ -18,7 +23,16 @@ import {
 export type { AircraftResult, CombatStats, Loss, TeamReport } from './combat-ledger'
 export type { Controls, Layout, Order, Status } from './sortie'
 export type { WingmanReturnOptions, WingmanReturnSnapshot } from './wingman-return'
-export type { WingmanDepartureOptions, WingmanDepartureSnapshot } from './wingman-departure'
+export type {
+  WingmanDepartureHandoffReason,
+  WingmanDepartureOptions,
+  WingmanDepartureSnapshot,
+} from './wingman-departure'
+
+export interface DepartureHandoff {
+  readonly tick: number
+  readonly reason: WingmanDepartureHandoffReason
+}
 
 export const aircraftIds = Object.freeze({
   player: PLAYER_AIRCRAFT_ID, wingman: 'camel-2',
@@ -35,6 +49,8 @@ export interface SessionOptions {
   layout?: Layout
   poses?: Partial<Record<Role, FlightState>>
   area?: { x: number, z: number, radius: number }
+  /** Active world square extent in meters for SectorTurn bounds (defaults to WESTERN_FRONT_WORLD_SPEC.sizeMeters). */
+  sectorSizeMeters?: number
   friendlyBase?: { x: number, z: number }
   enemyBase?: { x: number, z: number }
   /** Enables the DS19 landing controller for a living campaign wingman's Return to Base order. */
@@ -92,6 +108,7 @@ function opening(terrain: Terrain, options: SessionOptions, layout: Layout): Spa
 export class CombatSession {
   private readonly sim: Sortie
   private readonly continuous: boolean
+  private readonly difficulty: Difficulty
   readonly solo: boolean
   private absentWing?: Aircraft
   private readonly initial: Spawn[]
@@ -104,11 +121,15 @@ export class CombatSession {
   private tracked: Contact[] = []
   private final: TeamReport | null = null
   private resolving = false
+  private playerHitsSeen = 0
+  private playerAttackTick = -Infinity
+  private handoff: DepartureHandoff | null = null
 
   constructor(private readonly terrain: Terrain, options: SessionOptions = {}) {
     this.continuous = !!options.continuous
     this.solo = !!options.solo
-    this.sim = new Sortie(terrain, options.area && { ...options.area })
+    this.difficulty = options.difficulty ?? 'Recruit'
+    this.sim = new Sortie(terrain, options.area && { ...options.area }, options.sectorSizeMeters)
     this.layout = options.layout ? { ...options.layout } : { shape: 'v', spacing: 60 }
     this.initial = opening(terrain, options, this.layout)
     this.returnSystem = options.wingmanReturn ? new WingmanReturn(options.wingmanReturn) : undefined
@@ -127,10 +148,13 @@ export class CombatSession {
     this.resolving = false
     this.selected = null
     this.tracked = []
+    this.handoff = null
     this.sim.formation(PLAYER_TEAM, this.layout)
     this.sim.formation(ENEMY_TEAM, this.layout)
     for (const spec of this.initial) this.sim.spawn(spec)
     this.ledger = new CombatLedger(this.sim.aircraft.values())
+    this.playerHitsSeen = this.sim.aircraft.get(aircraftIds.player)?.damage.hitsReceived ?? 0
+    this.playerAttackTick = -Infinity
     if (this.solo) {
       // Keep an invisible presentation slot, without a simulated pilot or loss.
       this.absentWing = this.member('wingman')
@@ -154,6 +178,10 @@ export class CombatSession {
     const aircraft = this.member(role)
     aircraft.pilotId = pilotId
     aircraft.damage = damage
+    if (role === 'player') {
+      this.playerHitsSeen = damage.hitsReceived
+      this.playerAttackTick = -Infinity
+    }
   }
 
   limitWing(hasFuel: boolean, hasAmmo: boolean) {
@@ -203,6 +231,7 @@ export class CombatSession {
       avoiding: role !== 'player' && a.avoiding, behavior: role === 'player' ? null : a.pilot.behavior,
       returningToBase: role === 'wingman' ? this.returnSystem?.snapshot() ?? null : null,
       departure: role === 'wingman' ? this.departureSystem?.snapshot() ?? null : null,
+      departureHandoff: role === 'wingman' && this.handoff ? { ...this.handoff } : null,
     } as const
   }
 
@@ -212,6 +241,10 @@ export class CombatSession {
 
   get wingmanDeparture(): WingmanDepartureSnapshot | null {
     return this.departureSystem?.snapshot() ?? null
+  }
+
+  get wingmanDepartureHandoff(): DepartureHandoff | null {
+    return this.handoff ? { ...this.handoff } : null
   }
 
   private get canDirect() {
@@ -307,6 +340,46 @@ export class CombatSession {
     return true
   }
 
+  private hasContactThreat(wing: Aircraft): boolean {
+    if (wing.damage.isDestroyed) return false
+    for (const id of wing.contacts) {
+      const a = this.sim.aircraft.get(id)
+      if (!a || a.team === wing.team || a.damage.isDestroyed) continue
+      const { x, y, z } = a.state.position
+      if (y - this.terrain(x, z) <= 2) continue
+      return true
+    }
+    return false
+  }
+
+  private hasFreshVisibleThreat(wing: Aircraft): boolean {
+    if (wing.damage.isDestroyed) return false
+    const sightSq = presets[this.difficulty].sight ** 2
+    for (const id of wing.contacts) {
+      const a = this.sim.aircraft.get(id)
+      if (!a || a.team === wing.team || a.damage.isDestroyed) continue
+      if (wing.state.position.distanceToSquared(a.state.position) > sightSq) continue
+      const { x, y, z } = a.state.position
+      if (y - this.terrain(x, z) <= 2) continue
+      if (isLineOfSightClear(wing.state.position, a.state.position, this.terrain)) return true
+    }
+    return false
+  }
+
+  private emergencyInput(wing: Aircraft, player: Aircraft): WingmanDepartureEmergencyInput {
+    const order = wing.order.kind
+    const threatResponseAllowed = order !== 'form-up' && order !== 'disengage' && order !== 'return-to-base'
+    const attackMemoryTicks = Math.round(WINGMAN_EMERGENCY_CRITERIA.attackMemorySeconds / STEP_SECONDS)
+    const leadAttacked = !player.damage.isDestroyed &&
+      this.sim.tick - this.playerAttackTick <= attackMemoryTicks
+    return {
+      visibleThreat: this.hasContactThreat(wing),
+      leadAttacked,
+      assistanceOrder: isWingmanAssistOrder(order),
+      threatResponseAllowed,
+    }
+  }
+
   step(input: Controls, playerGrounded?: boolean): CombatTick | null {
     if (this.paused || this.final) return null
     const wingId = aircraftIds.wingman
@@ -314,9 +387,15 @@ export class CombatSession {
     this.manual.set(aircraftIds.player, this.resolving ? { ...input, trigger: false } : input)
     const wing = this.sim.aircraft.get(wingId)
     const player = this.member('player')
+    const playerHits = player.damage.hitsReceived
+    if (playerHits !== this.playerHitsSeen) {
+      if (playerHits > this.playerHitsSeen) this.playerAttackTick = this.sim.tick
+      this.playerHitsSeen = playerHits
+    }
     const playerGround = playerGrounded ?? (
       player.state.position.y - this.terrain(player.state.position.x, player.state.position.z) <= 2
     )
+    let emergencyReason: WingmanDepartureHandoffReason | null = null
     if (player.damage.isDestroyed && this.departureSystem?.active) {
       this.departureSystem.cancel()
     }
@@ -352,22 +431,36 @@ export class CombatSession {
             grounded: a.id === aircraftIds.player ? playerGround : undefined,
           })
         }
-        this.departureSystem.prepare(traffic, wingId, {
+        const lead: WingmanDepartureLead = {
           id: aircraftIds.player,
           state: player.state,
           grounded: playerGround,
           destroyed: player.damage.isDestroyed,
-        })
-        this.manual.set(wingId, {
-          flight: { throttle: wing.throttle, roll: 0, pitch: 0 },
-          trigger: false,
-          boost: false,
-          leveling: true,
-          advancePose: () => {
-            const live = this.sim.aircraft.get(wingId)!
-            return this.departureSystem!.advance(live)
-          },
-        })
+        }
+        const emergency = this.emergencyInput(wing, player)
+        this.departureSystem.prepare(traffic, wingId, lead, emergency)
+        let reason = this.departureSystem.emergencyReady
+        if (reason === 'visible-threat' && !this.hasFreshVisibleThreat(wing)) {
+          this.departureSystem.prepare(traffic, wingId, lead, { ...emergency, visibleThreat: false })
+          reason = this.departureSystem.emergencyReady
+        }
+        if (reason) {
+          emergencyReason = reason
+          this.departureSystem.stop()
+          // Force C10's next scan so the existing AI sees the threat on this first AI tick.
+          this.sim.command(wingId, { ...wing.order })
+        } else {
+          this.manual.set(wingId, {
+            flight: { throttle: wing.throttle, roll: 0, pitch: 0 },
+            trigger: false,
+            boost: false,
+            leveling: true,
+            advancePose: () => {
+              const live = this.sim.aircraft.get(wingId)!
+              return this.departureSystem!.advance(live)
+            },
+          })
+        }
       } else {
         this.departureSystem.stop()
       }
@@ -375,13 +468,19 @@ export class CombatSession {
     this.sim.step(this.manual)
     this.manual.delete(wingId)
     const wingAfter = this.sim.aircraft.get(wingId)
+    if (emergencyReason) this.handoff = { tick: this.sim.tick, reason: emergencyReason }
     if (this.returnSystem?.active &&
         (!wingAfter || wingAfter.damage.isDestroyed || wingAfter.order.kind !== 'return-to-base' || this.solo)) {
       this.returnSystem.cancel()
     }
-    if (this.departureSystem?.active &&
-        (!wingAfter || wingAfter.damage.isDestroyed || this.solo || this.departureSystem.handoffReady)) {
-      this.departureSystem.stop()
+    if (this.departureSystem?.active) {
+      if (!wingAfter || wingAfter.damage.isDestroyed || this.solo) {
+        this.departureSystem.stop()
+      } else if (this.departureSystem.handoffReady) {
+        const reason = this.departureSystem.handoffReason ?? 'formation'
+        this.departureSystem.stop()
+        this.handoff = { tick: this.sim.tick, reason }
+      }
     }
     const losses = this.ledger.record(this.sim)
     this.refreshContacts()
