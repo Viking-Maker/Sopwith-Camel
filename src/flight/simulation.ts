@@ -1,9 +1,10 @@
 import { deriveSectorEnvelope, SectorTurn, type SectorEnvelope } from '../physics/sector'
-import { attitude, contact, evaluate, groundPose, runwayOffset, roll, surface, tuning, unsafe,
+import { attitude, contact, createSurfaceSampler, evaluate, groundPose, runwayOffset, roll, surface, tuning, unsafe,
   type Gear, type Landing, type Phase } from './ground'
 import { MathUtils, Vector3 } from 'three'
 import { createFlightState, flightTelemetry, sopwithCamel, STEP_SECONDS, stepFlight } from '../physics/flight'
-import { isPointInServiceZone, WESTERN_FRONT_AIRFIELD, WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
+import { isPointInServiceZone, WESTERN_FRONT_SECTOR_SPECS, WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
+import type { CountrysideWorldSpec } from '../world/types'
 import type { AircraftDamage } from './damage'
 
 export type Mode = 'ready' | 'flying' | 'paused' | 'crashed'
@@ -23,11 +24,18 @@ const manualBoost = { ...boosted, leveling: 0 }
 export { surface }
 export type Start = 'air' | 'ground'
 
-function spawn(start: Start, gear: Gear) {
-  const [x, , z] = WESTERN_FRONT_AIRFIELD.takeoffSpawn
-  if (start === 'ground') return groundPose(new Vector3(x, 0, z), 0, 0, gear)
+function resolveWorldSpec(specOrSize: CountrysideWorldSpec | number): CountrysideWorldSpec {
+  if (typeof specOrSize !== 'number') return specOrSize
+  if (specOrSize <= 4000) return WESTERN_FRONT_SECTOR_SPECS['4km']
+  if (specOrSize >= 16000) return WESTERN_FRONT_SECTOR_SPECS['20km']
+  return WESTERN_FRONT_SECTOR_SPECS['8km']
+}
+
+function spawn(start: Start, gear: Gear, worldSpec: CountrysideWorldSpec) {
+  const [x, , z] = worldSpec.airfield.takeoffSpawn
+  if (start === 'ground') return groundPose(new Vector3(x, 0, z), 0, 0, gear, 0, worldSpec)
   const state = createFlightState(40)
-  state.position.set(x, surface(x, z) + 300, z)
+  state.position.set(x, surface(x, z, worldSpec) + 300, z)
   return state
 }
 
@@ -40,18 +48,23 @@ export class Flight {
   braking = false
   wheelAngle = 0
   damage?: AircraftDamage
+  readonly worldSpec: CountrysideWorldSpec
+  readonly surface: (x: number, z: number) => number
   readonly envelope: SectorEnvelope
 
   constructor(
     readonly gear: Gear,
     readonly start: Start = 'air',
     damage?: AircraftDamage,
-    sectorSizeMeters: number = WESTERN_FRONT_WORLD_SPEC.sizeMeters,
+    worldSpecOrSize: CountrysideWorldSpec | number = WESTERN_FRONT_WORLD_SPEC,
   ) {
     this.damage = damage
-    this.envelope = deriveSectorEnvelope(sectorSizeMeters)
+    this.worldSpec = resolveWorldSpec(worldSpecOrSize)
+    this.surface = createSurfaceSampler(this.worldSpec)
+    const sizeMeters = typeof worldSpecOrSize === 'number' ? worldSpecOrSize : worldSpecOrSize.sizeMeters
+    this.envelope = deriveSectorEnvelope(sizeMeters)
     this.sector = new SectorTurn(this.envelope)
-    this.state = this.previous = spawn(start, gear)
+    this.state = this.previous = spawn(start, gear, this.worldSpec)
     if (start === 'ground') {
       this.phase = 'Parked'
       this.throttle = 0
@@ -62,7 +75,7 @@ export class Flight {
 
   get serviceEligible(): boolean {
     const { x, z } = this.state.position
-    return this.phase === 'Parked' && this.state.speed === 0 && isPointInServiceZone(x, z)
+    return this.phase === 'Parked' && this.state.speed === 0 && isPointInServiceZone(x, z, this.worldSpec.airfield)
   }
 
   mode: Mode = 'ready'
@@ -78,7 +91,7 @@ export class Flight {
 
   get clearance() {
     const { x, y, z } = this.state.position
-    return y - surface(x, z)
+    return y - surface(x, z, this.worldSpec)
   }
 
   get range() {
@@ -98,7 +111,7 @@ export class Flight {
   }
 
   restart() {
-    this.state = this.previous = spawn(this.start, this.gear)
+    this.state = this.previous = spawn(this.start, this.gear, this.worldSpec)
     this.phase = this.start === 'ground' ? 'Parked' : 'Airborne'
     this.throttle = this.grounded ? 0 : 0.64
     this.assist = this.braking = false
@@ -155,10 +168,10 @@ export class Flight {
         ? 0
         : (this.boosting ? 1 : this.throttle)
       const { state, lift } = roll(this.state, this.gear, effectiveThrottle,
-        input.roll, this.braking, input.pitch)
+        input.roll, this.braking, input.pitch, this.worldSpec)
       this.state = state
       this.wheelAngle -= state.speed * STEP_SECONDS / this.gear.radius
-      if (unsafe(state.position) || this.range >= this.envelope.groundLimit) {
+      if (unsafe(state.position, this.worldSpec) || this.range >= this.envelope.groundLimit) {
         this.phase = 'Crashed'
         this.damage?.recordGroundImpact(false)
       } else if (lift && (!this.landing || this.throttle >= 0.8)) {
@@ -185,10 +198,10 @@ export class Flight {
   }
 
   private touchdown(recoverableLanding: boolean) {
-    const { height, wheels } = contact(this.state, this.gear)
-    if (this.state.position.y > Math.max(height, 0.5 + surface(this.state.position.x, this.state.position.z))) return
+    const { height, wheels } = contact(this.state, this.gear, this.worldSpec)
+    if (this.state.position.y > Math.max(height, 0.5 + surface(this.state.position.x, this.state.position.z, this.worldSpec))) return
     const sink = (this.previous.position.y - this.state.position.y) / STEP_SECONDS
-    this.landing = evaluate(this.state, sink, this.state.position.y <= wheels + 0.08)
+    this.landing = evaluate(this.state, sink, this.state.position.y <= wheels + 0.08, this.worldSpec)
     if (this.landing === 'Crash') {
       this.phase = 'Crashed'
       this.damage?.recordGroundImpact(false)
@@ -199,7 +212,7 @@ export class Flight {
       this.damage.recordGroundImpact(true)
     }
     const angles = attitude(this.state)
-    this.state = groundPose(this.state.position, this.state.speed * Math.cos(angles.x), angles.y, this.gear)
+    this.state = groundPose(this.state.position, this.state.speed * Math.cos(angles.x), angles.y, this.gear, 0, this.worldSpec)
     this.phase = 'Landing rollout'
     this.sector.returning = false
   }

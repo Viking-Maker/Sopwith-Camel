@@ -4,7 +4,7 @@ import { createSopwithCamel } from '../aircraft'
 import { newCampaign } from '../campaign/campaign'
 import { CampaignMission } from '../campaign/mission'
 import { recruit } from '../campaign/personnel'
-import { readGear, surface } from '../flight/ground'
+import { groundPose, readGear, surface } from '../flight/ground'
 import { Flight } from '../flight/simulation'
 import { TeamFlight } from '../flight/team-flight'
 import { CombatSession } from '../simulation/combat-session'
@@ -247,5 +247,50 @@ describe('AG17.5 · Sector envelope derivation & boundary flight', () => {
 
     expect(mission.objective).toBe('failed')
     expect(mission.pauseGuidance()).toContain('Left the 1 km defence perimeter')
+  })
+
+  test.each([
+    { preset: '4km' as const, x: 0, z: -1550, minDeltaVs8km: 12 },
+    { preset: '20km' as const, x: 0, z: -3400, minDeltaVs8km: 25 },
+  ])('$preset preset samples active terrain for clearance, groundPose, and touchdown (not default 8 km)', ({ preset, x, z, minDeltaVs8km }) => {
+    const spec = getWesternFrontWorldSpec(preset)
+    const spec8km = getWesternFrontWorldSpec('8km')
+    const expectedGroundY = surface(x, z, spec)
+    const default8kmY = surface(x, z, spec8km)
+    expect(Math.abs(expectedGroundY - default8kmY)).toBeGreaterThan(minDeltaVs8km)
+
+    const flight = new Flight(gear, 'air', undefined, spec)
+    expect(flight.worldSpec).toBe(spec)
+    expect(flight.surface(x, z)).toBeCloseTo(expectedGroundY, 6)
+
+    // Clearance must reflect the active preset surface
+    flight.state.position.set(x, expectedGroundY + 120, z)
+    expect(flight.clearance).toBeCloseTo(120, 4)
+
+    // Ground pose must rest wheels on the active preset surface
+    const parked = groundPose(new Vector3(x, 0, z), 0, 0, gear, 0, spec)
+    expect(parked.position.y).toBeCloseTo(expectedGroundY + gear.height, 1)
+
+    // Descending onto the active preset surface triggers ground contact at expectedGroundY,
+    // not floating above or sinking below it at default8kmY.
+    const descent = createFlightState(24)
+    descent.position.set(x, expectedGroundY + gear.height + 2.5, z)
+    descent.orientation.copy(headingQuat(0, -0.18))
+    flight.state = flight.previous = descent
+    flight.throttle = 0
+    flight.phase = 'Airborne'
+    flight.fly()
+
+    let touchedDown = false
+    for (let i = 0; i < 300; i++) {
+      flight.advance(STEP_SECONDS, { power: -1, roll: 0, pitch: -0.25, brake: true, boost: false })
+      if (flight.grounded || flight.landing !== undefined) {
+        touchedDown = true
+        break
+      }
+    }
+    expect(touchedDown).toBe(true)
+    const contactGroundY = surface(flight.state.position.x, flight.state.position.z, spec)
+    expect(Math.abs(flight.state.position.y - (contactGroundY + gear.height))).toBeLessThan(1.5)
   })
 })

@@ -18,7 +18,7 @@ import type { WorldSectorPreset } from '../world'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
-import { attitude, groundPose, surface } from './ground'
+import { attitude, groundPose } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
@@ -142,7 +142,7 @@ async function start() {
   const sectorPreset: WorldSectorPreset =
     rawSector === '4km' || rawSector === '8km' || rawSector === '20km' ? rawSector : '8km'
   const view = createView(canvas, flightQuality(display), isDrill, sectorPreset)
-  const game = new Flight(view.gear, startMode, undefined, view.worldSpec.sizeMeters)
+  const game = new Flight(view.gear, startMode, undefined, view.worldSpec)
   const drill = isDrill ? loadDrill(game) : null
   const mission = campaign ? new CampaignMission(campaign, missionKey, game, initialDifficulty) : undefined
   const ground = mission ?? drill
@@ -159,12 +159,13 @@ async function start() {
     difficulty: initialDifficulty,
     muzzles: view.enemyMuzzles ?? undefined,
     playerSpawn: game.state,
+    terrain: game.surface,
   })
   // Retain projectile sequence numbers across repeat swaps to preserve hit deduplication.
   const gunsBySerial = new Map<string, GunnerySession>()
   function bindDrill() {
     if (!drill || !view.spare) return
-    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear)
+    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear, 0, view.worldSpec)
     view.spare.visible = !drill.spare.isLost
     view.spare.position.copy(pose.position)
     view.spare.quaternion.copy(pose.orientation)
@@ -764,7 +765,7 @@ async function start() {
     game.restart()
     restoreAids()
     gunnery.reset()
-    encounter.reset(game.state)
+    encounter.reset(game.state, game.surface)
     view.reset()
     gunAudio.resetEngines()
     signals.hidden = true
@@ -778,7 +779,7 @@ async function start() {
       const session = team && teamDifficulty === display.difficulty ? team.session : undefined
       session?.restart()
       teamDifficulty = display.difficulty
-      team = new TeamFlight(session ?? new CombatSession(surface, {
+      team = new TeamFlight(session ?? new CombatSession(game.surface, {
         difficulty: teamDifficulty,
         friendlyBase: { x: 0, z: 210 },
         sectorSizeMeters: view.worldSpec.sizeMeters,
@@ -836,7 +837,7 @@ async function start() {
       game.restart()
       restoreAids()
       gunnery.reset()
-      encounter.reset(game.state)
+      encounter.reset(game.state, game.surface)
       view.reset()
     }
     game.fly()
@@ -959,7 +960,7 @@ async function start() {
     }
     view.setEnemyEnabled(enabled)
     if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
-    encounter.setEnabled(enabled, game.state)
+    encounter.setEnabled(enabled, game.state, game.surface)
     syncModeLabels()
     view.markDirty()
     lastHud = -Infinity
@@ -971,7 +972,7 @@ async function start() {
     if (enabled && input('encounter').checked) {
       input('encounter').checked = false
       view.setEnemyEnabled(false)
-      encounter.setEnabled(false, game.state)
+      encounter.setEnabled(false, game.state, game.surface)
     }
     gunnery.setPracticeEnabled(enabled)
     syncModeLabels()
@@ -1794,12 +1795,19 @@ async function start() {
         team: team && structuredTeamState(team),
         mode: game.mode,
         phase: game.phase,
+        landing: game.landing ?? null,
         grounded: game.grounded,
         braking: game.braking,
         assist: game.assist,
         boosting: game.boosting,
+        throttle: game.throttle,
         speed: data.airspeed,
         clearance: game.clearance,
+        surfaceY: game.surface(game.state.position.x, game.state.position.z),
+        attitude: (() => {
+          const a = attitude(game.state)
+          return { pitch: a.x, yaw: a.y, bank: a.z }
+        })(),
         range: game.range,
         returning: team ? team.planes.player.returning : game.returning,
         sectorPreset,
@@ -2180,6 +2188,68 @@ async function start() {
       updateReticle()
       hud(performance.now())
       return gunnery.getHudSnapshot()
+    },
+    stepControls(
+      ticks: number,
+      inputControls: {
+        roll?: number
+        pitch?: number
+        power?: number
+        brake?: boolean
+        boost?: boolean
+        throttle?: number
+      } = {},
+      render = false,
+    ) {
+      if (game.mode !== 'flying') fly()
+      if (inputControls.throttle !== undefined) {
+        game.throttle = Math.max(0, Math.min(1, inputControls.throttle))
+      }
+      const ctrl = {
+        roll: inputControls.roll ?? 0,
+        pitch: inputControls.pitch ?? 0,
+        lookX: 0,
+        lookY: 0,
+        power: inputControls.power ?? 0,
+        brake: !!inputControls.brake,
+        focus: false,
+        fire: false,
+        assist: false,
+        boost: !!inputControls.boost,
+        rear: false,
+        level: false,
+        distance: false,
+        camera: false,
+        pause: false,
+      }
+      for (let i = 0; i < ticks && game.mode === 'flying'; i++) {
+        game.advance(STEP_SECONDS, ctrl, (flight, tickControls) => {
+          stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
+        })
+        processGunneryEvents()
+        if (isDogfightMode && dogfight) evaluateDogfight(STEP_SECONDS)
+      }
+      if (render) {
+        const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+        view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud, team)
+        updateReticle()
+        hud(performance.now())
+      }
+      const a = attitude(game.state)
+      return {
+        mode: game.mode,
+        phase: game.phase,
+        landing: game.landing ?? null,
+        grounded: game.grounded,
+        speed: game.state.speed,
+        throttle: game.throttle,
+        clearance: game.clearance,
+        surfaceY: game.surface(game.state.position.x, game.state.position.z),
+        range: game.range,
+        returning: game.returning,
+        position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
+        attitude: { pitch: a.x, yaw: a.y, bank: a.z },
+      }
     },
     setFrozen(value: boolean) {
       frozen = value

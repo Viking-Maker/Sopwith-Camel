@@ -487,7 +487,7 @@ export function createFreeFlightSnapshot(
     }
     if (!eDmg.destroyed) {
       const range = p.position.distanceTo(eState.position)
-      if (range <= presets.Regular.sight && isLineOfSightClear(p.position, eState.position)) {
+      if (range <= presets.Regular.sight && isLineOfSightClear(p.position, eState.position, game.surface)) {
         contacts.push({ role: 'enemyLead', id: 'dr1-1', friendly: false, range })
       }
     }

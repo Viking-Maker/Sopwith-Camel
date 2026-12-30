@@ -308,6 +308,7 @@ export function createView(
       plane.dispose()
     }
     world = createCountrysideWorld({ quality: preset, sectorPreset, timeOfDay: 'midday', castShadows: false })
+    chase.setTerrain((x, z) => surface(x, z, world.spec))
     if (drill) {
       world.setZoneGuidesVisible(true)
       world.groups.zoneGuides.scale.y = 0.08
@@ -396,7 +397,7 @@ export function createView(
     root.position.lerpVectors(previous.position, state.position, alpha)
     root.quaternion.slerpQuaternions(previous.orientation, state.orientation, alpha)
     const { x, z } = root.position
-    shadow.position.set(x, surface(x, z) + 0.08, z)
+    shadow.position.set(x, surface(x, z, world.spec) + 0.08, z)
     shadow.rotation.y = shadowAngles.setFromQuaternion(root.quaternion, 'YXZ').y
     shadow.scale.set(plane.spec.dimensions.wingspan.value * 1.3, plane.spec.dimensions.length.value, 1)
     shadow.material.opacity = 0.58 * (1 - T.MathUtils.smoothstep(game.clearance, 1, 9))

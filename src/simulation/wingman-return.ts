@@ -8,11 +8,12 @@ import {
   type WingmanLandingControls,
   type WingmanLandingPhase,
 } from '../ai/wingman-landing'
-import { VERT_GALANT_FIELD, isOnRunway } from '../ai/wingman-landing-field'
+import { createVertGalantField, isOnRunway } from '../ai/wingman-landing-field'
 import type { AircraftDamage } from '../flight/damage'
 import type { Gear, Landing } from '../flight/ground'
 import { Flight, type Controls } from '../flight/simulation'
 import { STEP_SECONDS, type FlightState } from '../physics/flight'
+import type { CountrysideWorldSpec } from '../world/types'
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -119,6 +120,7 @@ export interface WingmanReturnOptions {
   readonly taxiSpot?: { readonly x: number; readonly z: number }
   readonly recoverableLanding?: boolean
   readonly sectorSizeMeters?: number
+  readonly worldSpec?: CountrysideWorldSpec
 }
 
 /** The subset of the live wingman airframe taken over on the actual tick. */
@@ -152,6 +154,7 @@ export class WingmanReturn {
   private readonly fixedTaxiSpot?: { readonly x: number; readonly z: number }
   private readonly recoverableLanding: boolean
   private readonly sectorSizeMeters?: number
+  private readonly worldSpec?: CountrysideWorldSpec
   private controller?: WingmanLandingController
   private flight?: Flight
   private activeFlag = false
@@ -171,7 +174,8 @@ export class WingmanReturn {
 
   constructor(options: WingmanReturnOptions) {
     this.gear = options.gear
-    this.field = options.field ?? VERT_GALANT_FIELD
+    this.worldSpec = options.worldSpec
+    this.field = options.field ?? createVertGalantField(options.worldSpec)
     this.holdLimitSeconds = options.holdLimitSeconds ?? 60
     this.fixedTaxiSpot = options.taxiSpot ? { ...options.taxiSpot } : undefined
     this.recoverableLanding = options.recoverableLanding ?? true
@@ -185,7 +189,7 @@ export class WingmanReturn {
   begin(aircraft: WingmanReturnAircraft) {
     if (this.activeFlag) this.stop()
     const controller = createWingmanLandingController({ holdLimitSeconds: this.holdLimitSeconds })
-    const flight = new Flight(this.gear, 'air', aircraft.damage, this.sectorSizeMeters)
+    const flight = new Flight(this.gear, 'air', aircraft.damage, this.worldSpec ?? this.sectorSizeMeters)
     flight.state = aircraft.state
     flight.previous = aircraft.previous
     flight.throttle = aircraft.throttle

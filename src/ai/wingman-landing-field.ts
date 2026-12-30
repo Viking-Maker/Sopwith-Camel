@@ -1,17 +1,26 @@
-import { surface } from '../flight/ground'
-import { WESTERN_FRONT_AIRFIELD } from '../world/terrain'
+import { createSurfaceSampler } from '../flight/ground'
+import { WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
+import type { CountrysideWorldSpec } from '../world/types'
 import type { LandingFieldGeometry } from './wingman-landing'
 
+/** Build Vert Galant field geometry bound to the active world spec's terrain surface. */
+export function createVertGalantField(
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+): LandingFieldGeometry {
+  const field = spec.airfield
+  return Object.freeze({
+    centerX: field.center[0],
+    centerZ: field.center[2],
+    elevation: field.elevation,
+    runwayBounds: Object.freeze({ ...field.runwayBounds }),
+    runwayWidth: field.runwayWidth,
+    runwayLength: field.runwayLength,
+    surface: createSurfaceSampler(spec),
+  })
+}
+
 /** Lightweight field geometry shared by the live campaign adapter and DS19 trials. */
-export const VERT_GALANT_FIELD: LandingFieldGeometry = Object.freeze({
-  centerX: 0,
-  centerZ: 0,
-  elevation: WESTERN_FRONT_AIRFIELD.elevation,
-  runwayBounds: Object.freeze({ ...WESTERN_FRONT_AIRFIELD.runwayBounds }),
-  runwayWidth: WESTERN_FRONT_AIRFIELD.runwayWidth,
-  runwayLength: WESTERN_FRONT_AIRFIELD.runwayLength,
-  surface,
-})
+export const VERT_GALANT_FIELD: LandingFieldGeometry = createVertGalantField(WESTERN_FRONT_WORLD_SPEC)
 
 export function isOnRunway(field: LandingFieldGeometry, x: number, z: number) {
   const b = field.runwayBounds
