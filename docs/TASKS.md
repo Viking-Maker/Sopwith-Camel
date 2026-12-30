@@ -1,5 +1,9 @@
 # Work queue
 
+## #83 and #84 · In review
+
+Check campaign range isolation, the compass order and wingman signal spacing during approach and servicing on the required devices.
+
 Start with the [project plan](MASTER_PLAN.md). The [progress log](PROGRESS.md) records completed work. Check GitHub for an active branch or PR before assigning the same ID. This queue describes planned work, not completed features.
 
 ## Astra18 · In review

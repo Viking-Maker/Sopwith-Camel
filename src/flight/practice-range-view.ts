@@ -135,6 +135,7 @@ export class PracticeRangeView {
 
   constructor(targets: readonly PracticeTargetState[]) {
     this.root.name = 'practice_range_targets'
+    this.root.visible = false
 
     const bullseyeTex = createBullseyeTexture()
     const balloonTex = createBalloonEnvelopeTexture()

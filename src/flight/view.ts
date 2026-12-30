@@ -578,6 +578,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     chase,
     get cameraMode(): CameraMode { return cameraMode },
     setCameraMode,
+    get practiceRangeVisible(): boolean { return practiceRangeView?.root.visible ?? false },
     get pilotVisible(): boolean { return plane ? plane.components.pilot.visible : true },
     gear: readGear(plane!),
     get muzzles(): MuzzleOffsets { return readMuzzles() },

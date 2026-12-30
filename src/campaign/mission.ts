@@ -17,6 +17,7 @@ export class CampaignMission extends FieldOperations {
   private airborne = 0
   private visited = false
   private decision?: Objective
+  private failureReason?: string
   get objective() { return this.decision }
   withdraw() { this.decision ??= 'withdrawn' }
   private wingFuel: number
@@ -101,6 +102,7 @@ export class CampaignMission extends FieldOperations {
     }
     if (this.objective) return
     if (this.flight.damage!.isLost) {
+      this.failureReason = 'Aircraft lost'
       this.decision = 'failed'
       return
     }
@@ -117,12 +119,22 @@ export class CampaignMission extends FieldOperations {
         break
       case 'intercept':
         if (leadDown) this.decision = 'completed'
-        else if (this.elapsed >= 180 * 60) this.decision = 'failed'
+        else if (this.elapsed >= 180 * 60) {
+          this.failureReason = 'Time expired before Dr.I 1 was down'
+          this.decision = 'failed'
+        }
         break
       case 'defence':
-        if (Math.hypot(x, z) > 1000) this.decision = 'failed'
-        else if (clear || this.airborne >= 90 * 60) this.decision = 'completed'
+        if (Math.hypot(x, z) > 1000) {
+          this.failureReason = 'Left the 1 km defence perimeter'
+          this.decision = 'failed'
+        } else if (clear || this.airborne >= 90 * 60) this.decision = 'completed'
     }
+  }
+
+  pauseGuidance() {
+    const detail = this.failureReason ?? (this.objective ? '' : orders[this.mission].objective)
+    return [this.guidance(), detail].filter(Boolean).join(' · ')
   }
 
   guidance() {
@@ -130,10 +142,13 @@ export class CampaignMission extends FieldOperations {
     const bearing = (dx: number, dz: number) =>
       (Math.round(Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360 + '° · ' + Math.round(Math.hypot(dx, dz)) + ' m'
     if (this.stopped) return this.atBase ? (this.objective ?? 'On station') + ' · Pause to file report or depart'
-      : 'Off field · Pause to abandon aircraft'
+      : (this.objective ? this.objective + ' · ' : '') + 'Off field · Pause to abandon aircraft'
     if (this.objective) return this.objective + ' · Vert Galant ' + bearing(-x, -z)
     if (this.mission === 'defence') return 'Defend · ' + Math.ceil(90 - this.airborne / 60) + ' s · Base ' + bearing(-x, -z)
-    if (this.mission === 'patrol' && !this.visited) return 'Patrol point ' + bearing(-x, orders.patrol.z - z)
+    if (this.mission === 'patrol' && !this.visited) {
+      const clear = this.session.lost('enemyLead') && this.session.lost('enemyWing')
+      return 'Patrol point ' + bearing(-x, orders.patrol.z - z) + (clear ? ' · Both down' : '')
+    }
     const target = this.session.aircraft(this.session.lost('enemyLead') ? 'enemyWing' : 'enemyLead')
     const p = target.state.position
     return (this.mission === 'intercept' ? 'Intercept · ' + Math.ceil(180 - this.elapsed / 60) + ' s' : 'Clear patrol') +

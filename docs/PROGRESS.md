@@ -1,5 +1,9 @@
 # Project status
 
+## Campaign flight fixes · In review (#83, #84)
+
+Operational flights skip the practice range. The compass shows the current task, return status or filing prompt. Pause explains failed objectives. Mission rules and saves remain unchanged. Physical Xbox, Android and iPad checks are pending.
+
 ## Clear-Sky Flight HUD · Ready for merge
 
 Based on develop `b893b4d` on `antigravity/hud-clear-sky`, moves the winged brass compass bezel (mode wing, heading tape, enemy range/hits) from the top edge to the bottom-center footer between the Camel damage silhouette and `GUNS Ready` so the upper sky stays unobstructed for spotting enemies, stacks **Pause** above **Flight Tools** vertically along the top-right edge, moves the **View** (`#cameraBtn`) toggle into the left-opening Tools popover (preserving Xbox `Y` and keyboard `V`), lifts `#wingStatus` above the bottom bezel, and relaxes the upper off-screen enemy cue margin. Verified with typecheck, lint, 299 unit tests, production build, and Chromium Playwright HUD/cockpit/flight suites across phone, iPad, and 1280×720 TV viewports. Physical Xbox, Android phone, and iPad mini verification remain pending.

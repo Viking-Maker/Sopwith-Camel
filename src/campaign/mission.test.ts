@@ -144,6 +144,32 @@ test('live Camel rounds earn a personal victory independently of the objective',
   expect(next.history[0]!.victories).toBe(1)
 })
 
+test('patrol with both enemies down still guides the player to the point', () => {
+  const { m, flight, advance } = launch('patrol')
+  advance(420, { power: 1, pitch: .2 })
+  flight.state.position.set(0, 300, 0)
+  for (const role of ['enemyLead', 'enemyWing'] as const) m.session.aircraft(role).state.position.y = -10
+  advance(2)
+  expect(m.objective).toBeUndefined()
+  expect(m.guidance()).toMatch(/^Patrol point .*Both down/)
+  flight.state.position.z = -850
+  advance(1)
+  expect(m.objective).toBe('completed')
+  expect(m.guidance()).toMatch(/^completed · Vert Galant/)
+})
+
+test('interception needs the lead, even after the second fighter is down', () => {
+  const { m, advance } = launch('intercept')
+  advance(420, { power: 1, pitch: .2 })
+  m.session.aircraft('enemyWing').state.position.y = -10
+  advance(2)
+  expect(m.objective).toBeUndefined()
+  expect(m.guidance()).toContain('Dr.I 1')
+  m.session.aircraft('enemyLead').state.position.y = -10
+  advance(2)
+  expect(m.objective).toBe('completed')
+})
+
 test('leaving the defence perimeter fails the objective but allows safe return', () => {
   const { m, advance, flight, land } = launch('defence')
   advance(420, { pitch: .2, power: 1 })
@@ -151,6 +177,7 @@ test('leaving the defence perimeter fails the objective but allows safe return',
   flight.state.position.y = 300
   advance(1)
   expect(m.objective).toBe('failed')
+  expect(m.pauseGuidance()).toContain('Left the 1 km defence perimeter')
   land()
   expect(m.result().crew[0]!.fate).toBe('returned')
 })
