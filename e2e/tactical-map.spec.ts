@@ -263,6 +263,7 @@ test('Combat Patrol tactical map shows live player, No. 2, patrol circle, freeze
   await expect(page.locator('#tacticalMapBody [data-feature="patrol-circle"]')).toBeVisible()
   await expect(page.locator('#tacticalMapBody [data-feature="player-marker"]')).toBeVisible()
   await expect(page.locator('#tacticalMapBody [data-feature="wingman-marker"]')).toBeVisible()
+  await expect(page.locator('#tacticalMapBody [data-field="wingman-status"]')).toContainText('Taxiing')
 
   // Unfreeze rAF briefly while map is open and verify tick/position stay completely frozen
   await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__.setFrozen(false))
