@@ -131,6 +131,120 @@
   min-width: 0;
 }
 
+.mission-log__item--mission-first + .mission-log__item--mission-continuation {
+  margin-top: -0.34rem;
+}
+
+.mission-log__item--mission-continuation .mission-log__entry {
+  margin-left: 0.85rem;
+  border-left-style: dashed;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 238, 0.32), rgba(239, 224, 190, 0.22)),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.03) 0 1px, transparent 1px 4px);
+}
+
+.mission-log__mission {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  min-width: 0;
+  padding-bottom: 0.38rem;
+  border-bottom: 1.5px solid #3c3022;
+}
+
+.mission-log__mission-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  min-width: 0;
+}
+
+.mission-log__mission-kicker {
+  margin: 0;
+  font: 700 0.72em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.mission-log__mission-title {
+  margin: 0;
+  font: 700 1.18em/1.16 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.015em;
+  color: #211911;
+  overflow-wrap: anywhere;
+}
+
+.mission-log__mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.25rem 0.9rem;
+  min-width: 0;
+}
+
+.mission-log__mission-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.mission-log__mission-label {
+  font: 700 0.7em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.mission-log__mission-date {
+  white-space: nowrap;
+}
+
+.mission-log__mission-outcome {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.12em 0.48em;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.42);
+  font: 700 0.84em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: #3c3022;
+  overflow-wrap: anywhere;
+}
+
+.mission-log__mission-outcome[data-state="completed"] {
+  color: #264a2d;
+}
+
+.mission-log__mission-outcome[data-state="failed"] {
+  color: #7e241b;
+}
+
+.mission-log__mission-outcome[data-state="withdrawn"] {
+  color: #74460f;
+}
+
+.mission-log__mission-outcome[data-state="contradictory"],
+.mission-log__mission-outcome[data-state="unknown"] {
+  color: #4a3824;
+  font-weight: 400;
+  font-style: italic;
+}
+
+.mission-log__crew-mark {
+  margin: 0;
+  font: 700 0.76em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
 .mission-log__entry {
   display: grid;
   grid-template-columns: minmax(8.5rem, 0.7fr) minmax(0, 3fr);
@@ -307,6 +421,19 @@
     gap: 0.42rem;
     align-items: start;
     padding: 0.5rem 0.58rem 0.55rem;
+  }
+
+  .mission-log__mission {
+    align-items: flex-start;
+    gap: 0.28rem 0.75rem;
+  }
+
+  .mission-log__mission-meta {
+    gap: 0.2rem 0.75rem;
+  }
+
+  .mission-log__item--mission-continuation .mission-log__entry {
+    margin-left: 0.45rem;
   }
 
   .mission-log__entry-head {
