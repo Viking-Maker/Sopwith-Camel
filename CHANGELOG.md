@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- D03 extends the snapshot-driven [in-world visual damage](docs/DAMAGE_VISUALS.md) layer to fuselage structure, engine cowling, fuel tank area and gun mounts on the Camel and Fokker Dr.I. Localized punctures, torn fabric, cowling damage, restrained oil marks, leaking-only fuel staining and gun-mount debris follow existing thresholds and snapshot fields, stay deterministic across repair/restart/quality/replacement, and clear cleanly; the old HUD damage panel, pilot pose, animated fire/smoke and audio are retained for later slices. Captures are in `docs/screenshots/d03/`.
+
 - DS20 connects the campaign wingman's **Return to Base** order to the DS19 landing controller: the wingman holds for runway traffic, goes around when the player commits to final, lands and taxis clear with real ground controls, reports concise No. 2 statuses, and records early filing, safe return and loss without changing campaign saves or strategic rules.
 
 - D02 adds a reusable snapshot-driven [in-world visual damage prototype](docs/DAMAGE_VISUALS.md) for independent left wing, right wing and tail damage on the Camel and Fokker Dr.I. Progressive bullet holes, torn fabric, exposed ribs and fabric strips follow existing damage thresholds and clear on repair, restart or aircraft replacement; the current HUD damage panel is retained for comparison. Captures are in `docs/screenshots/d02/`.

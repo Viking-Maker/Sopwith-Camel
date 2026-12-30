@@ -3,7 +3,7 @@ import { orders, type Mission } from '../campaign/orders'
 import { loadCampaigns, saveMission } from '../campaign/storage'
 import { approach, parking } from './airfield-drill'
 import { createWorkshop, loadDrill } from './airfield-hud'
-import { CombatSession, roles, type CombatTick } from '../simulation/combat-session'
+import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
 import { createSnapshotFromMission } from './tactical-map-model'
@@ -40,6 +40,7 @@ import {
   type DogfightReport,
 } from './dogfight'
 import type { Difficulty } from '../ai'
+import type { AircraftDamage } from './damage'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { Quaternion, Vector3 } from 'three'
 
@@ -1917,38 +1918,78 @@ async function start() {
       return true
     },
     applyTestDamage(
-      target: 'player' | 'enemy',
+      target: 'player' | 'enemy' | 'wingman' | 'enemyWing',
       component: 'structure' | 'engine' | 'leftWing' | 'rightWing' | 'tail' | 'fuel' | 'guns' | 'pilot',
       hits = 1,
     ) {
-      if (team || !encounter.active) return null
-      const tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
-      const pose = target === 'player' ? game.state : encounter.enemyState
+      let tracker: AircraftDamage
+      let posePosition: { x: number; y: number; z: number }
+      let poseOrientation: Quaternion
+      let targetId: string
+      let shooterId: string
+      let shooterTeam: string
+      let targetTeam: string
+      if (team) {
+        const role = target === 'wingman' ? 'wingman'
+          : target === 'enemyWing' ? 'enemyWing'
+            : target === 'player' ? 'player' : 'enemyLead'
+        targetId = aircraftIds[role]
+        const aircraft = (team.session as unknown as {
+          sim: { aircraft: ReadonlyMap<string, { damage: AircraftDamage }> }
+        }).sim.aircraft.get(targetId)
+        if (!aircraft) return null
+        tracker = aircraft.damage
+        const snapshot = team.planes[role]
+        posePosition = snapshot.state.position
+        poseOrientation = snapshot.state.orientation
+        const friendly = role === 'player' || role === 'wingman'
+        shooterId = friendly ? 'dr1-test' : 'camel-test'
+        shooterTeam = friendly ? 'DE' : 'RFC'
+        targetTeam = friendly ? 'RFC' : 'DE'
+      } else {
+        if (!encounter.active) return null
+        tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
+        const pose = target === 'player' ? game.state : encounter.enemyState
+        posePosition = pose.position
+        poseOrientation = pose.orientation
+        targetId = target === 'player' ? encounter.playerDamage.aircraftId : 'dr1-1'
+        shooterId = target === 'player' ? 'dr1-1' : encounter.playerDamage.aircraftId
+        shooterTeam = target === 'player' ? 'DE' : 'RFC'
+        targetTeam = target === 'player' ? 'RFC' : 'DE'
+      }
       const appliedEvents = []
       for (let i = 0; i < hits; i++) {
         const applied = tracker.applyDamageEvent(
           {
             tick: i,
             timeSeconds: 0,
-            shooterId: target === 'player' ? 'dr1-1' : encounter.playerDamage.aircraftId,
-            shooterTeam: target === 'player' ? 'DE' : 'RFC',
-            targetId: target === 'player' ? encounter.playerDamage.aircraftId : 'dr1-1',
-            targetTeam: target === 'player' ? 'RFC' : 'DE',
+            shooterId,
+            shooterTeam,
+            targetId,
+            targetTeam,
             projectileId: ++debugShotSeq,
             gun: 'left',
             tracer: true,
-            position: { x: pose.position.x, y: pose.position.y, z: pose.position.z },
-            shooterPosition: { x: pose.position.x, y: pose.position.y, z: pose.position.z + 50 },
+            position: { x: posePosition.x, y: posePosition.y, z: posePosition.z },
+            shooterPosition: { x: posePosition.x, y: posePosition.y, z: posePosition.z + 50 },
             damage: 10,
             fraction: 0.5,
           },
-          pose.position,
-          pose.orientation,
+          posePosition,
+          poseOrientation,
           component,
         )
         if (applied) appliedEvents.push(applied)
       }
       view.ingestDamageEvents(appliedEvents)
+      if (team) {
+        const activeTeam = team
+        activeTeam.planes = Object.fromEntries(
+          roles.map(role => [role, activeTeam.session.aircraft(role)]),
+        ) as TeamFlight['planes']
+        view.markDirty()
+        return tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+      }
       const eHud = encounter.getHudSnapshot(game.state)
       const ctrl = {
         roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
