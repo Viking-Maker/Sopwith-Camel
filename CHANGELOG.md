@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- DS24 adds a read-only strategic summary to each filed campaign mission report, matched by `missionId`. It shows the recorded result and failure reason, start/end Allied control, actual percentage-point change after clamping, recorded supply outcome, enemy stage/position movement with cap or minimum distinctions, and an issued emergency aircraft serial while omitting unsupported facts for historical saves and preserving every individual pilot, wingman, replacement and aircraft outcome. Evidence is in `docs/screenshots/ds24/` and `e2e/battlefield-consequences.spec.ts`.
+
 - DS23 adds read-only strategic stakes to [Mission Orders](docs/CAMPAIGN.md#strategic-stakes-ds23): current Allied control and balance, relative priority derived from existing sector stakes, actual success/failure/withdrawal percentage-point changes bounded to 0-100%, and known enemy resupply stages before launch. Fresh and legacy saves without sector turns show stage 0; the objective, map, assignment and Launch/Back controls are preserved and browsing or cancelling never advances the date.
 
 - D01 adds a docs-only proposal and mockups for [in-world damage and pilot injury presentation](docs/DAMAGE_PRESENTATION.md) to replace the bottom-left damage plate: section-localised aircraft damage, cowl-side fire, enemy-style smoke/debris, a four-tier pilot posture ladder and a tail-only example. Archived for reference alongside D06.

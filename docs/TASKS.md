@@ -1,5 +1,8 @@
 # Work queue
 
+## DS24 - Show battlefield consequences in the combat report - In review
+
+DeepSeek campaign track follow-up to DS23 (#107). The filed mission report begins with one read-only strategic summary matched to the filed `missionId`, showing recorded result, available failure reason, start/end Allied control, actual percentage-point change, supply outcome, enemy forward stage movement including cap/minimum handling, and emergency serial when issued. Historical saves omit unsupported facts; pilot, wingman, replacement and aircraft outcomes stay separate and viewing never writes storage. See `docs/tasks/DS24.md`, `docs/screenshots/ds24/` and PR #110. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
 ## DS23 - Show strategic stakes in Mission Orders - In review
 
 Synced with `develop` (`4d1761b`) on `deepseek/ds23` (PR #107). Mission Orders and each operation briefing show read-only current Allied control, derived relative priority, bounded success/failure/withdrawal percentage-point effects and known enemy resupply stages before launch. Fresh and legacy saves without sector turns show stage 0; browsing or cancelling never advances the date. See [Campaign](CAMPAIGN.md#strategic-stakes-ds23), `docs/screenshots/ds23/` and `src/campaign/presentation/strategic-stakes.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
