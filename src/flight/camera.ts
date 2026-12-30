@@ -78,7 +78,7 @@ const distances = [12.8, 16, 10.5]
 const COCKPIT_REST_PITCH = -0.055
 
 export class Chase {
-  readonly camera = new PerspectiveCamera(50, 1, 0.15, 3600)
+  readonly camera = new PerspectiveCamera(50, 1, 0.15, 5600)
   distance = 0
   private orbit = new Quaternion()
   private desired = new Quaternion()

@@ -96,8 +96,11 @@ describe('DS20 campaign Return to Base integration', () => {
     expect(isPointInServiceZone(wingPosition.x, wingPosition.z)).toBe(false)
     expect(wingPosition.x).toBeGreaterThan(45)
     const beforeFiling = (await loadCampaigns()).campaigns.find(slot => slot.id === c.id)!
+    expect(m.objective).toBe('completed')
     expect(beforeFiling.revision).toBe(c.revision)
     expect(beforeFiling.history).toHaveLength(0)
+    expect(beforeFiling.sectorTurns).toBeUndefined()
+    expect(beforeFiling.battlefield.control).toBe(50)
 
     landPlayer()
     expect(m.stopped).toBe(true)
@@ -122,6 +125,10 @@ describe('DS20 campaign Return to Base integration', () => {
     expect(reload).toEqual(saved)
     expect(isCampaign(reload)).toBe(true)
     expect(reload.history).toHaveLength(2)
+    expect(reload).toMatchObject({ date: '1918-04-02', revision: 2 })
+    expect(reload.sectorTurns).toMatchObject([{
+      missionId: result.id, objective: 'completed', startControl: 50, endControl: 51, endStage: 0,
+    }])
     expect(new Set(reload.history.map(h => h.missionId))).toEqual(new Set([result.id]))
     expect(await saveMission(c.id, c.revision, result)).toEqual(saved)
   })
@@ -175,6 +182,10 @@ describe('DS20 campaign Return to Base integration', () => {
     expect(reload).toEqual(saved)
     expect(isCampaign(reload)).toBe(true)
     expect(reload.history).toHaveLength(2)
+    expect(reload).toMatchObject({ date: '1918-04-02', revision: 2 })
+    expect(reload.sectorTurns).toMatchObject([{
+      missionId: result.id, objective: 'withdrawn', startControl: 50, endControl: 49, endStage: 0,
+    }])
     expect(reload.history.filter(h => h.missionId === result.id)).toHaveLength(2)
     expect(reload.history.find(h => h.pilotId === 'P2')).toMatchObject({ fate: 'returned', condition: 'damaged' })
     expect(reload.aircraft.find(a => a.id === wingPlane.id)).toMatchObject({

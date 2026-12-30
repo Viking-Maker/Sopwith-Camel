@@ -80,13 +80,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   const chase = new Chase()
   const palette = getAtmospherePalette('midday')
   // Match the lower sky dome and shorten visibility near the finite sector edge.
-  const haze = new T.Fog('#dbddd9', 480, 1850)
+  const haze = new T.Fog('#dbddd9', 560, 2600)
   scene.fog = haze
   const sun = new T.DirectionalLight(palette.sunColor, palette.sunIntensity)
   sun.position.set(...palette.sunPosition)
   scene.add(sun, new T.HemisphereLight(palette.hemiSkyColor, palette.hemiGroundColor, 1.5))
   const textures = createWorldTextureSet('low', WESTERN_FRONT_WORLD_SPEC)
-  const sky = new T.Mesh(new T.SphereGeometry(2900, 32, 20), new T.MeshBasicMaterial({
+  const sky = new T.Mesh(new T.SphereGeometry(4600, 32, 20), new T.MeshBasicMaterial({
     map: textures.getSkyMap('midday'), side: T.BackSide, fog: false, depthWrite: false,
   }))
   scene.add(sky)
@@ -578,8 +578,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       }
     }
 
-    haze.far = Math.min(1850, Math.max(260, 2000 - game.range))
-    haze.near = Math.min(480, haze.far * 0.35)
+    const halfSector = world.spec.sizeMeters * 0.5
+    haze.far = Math.min(2600, Math.max(260, halfSector - game.range))
+    haze.near = Math.min(560, haze.far * 0.35)
     sky.position.copy(chase.camera.position)
     if (render) {
       renderer.render(scene, chase.camera)
@@ -614,9 +615,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
     damageEffectsStats(): DamageEffectsStats { return damageEffects.getStats() },
     visualDamageStats() {
+      const snapshot = (controller: AircraftVisualDamage | null | undefined) =>
+        controller ? { ...controller.getStats(), state: controller.getState() } : null
       return {
         player: { ...planeVisual.getStats(), state: planeVisual.getState() },
-        enemy: enemyVisual ? { ...enemyVisual.getStats(), state: enemyVisual.getState() } : null,
+        enemy: snapshot(enemyVisual),
+        wingman: snapshot(wings?.camelVisual),
+        enemyWing: snapshot(wings?.dr1Visual),
         resources: getVisualDamageResourceStats(),
       }
     },

@@ -95,7 +95,8 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   })
   const glideState = await page.evaluate(() => (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__.getState())
   expect(glideState.playerDamage!.engineFailed).toBe(true)
-  await expect(page.locator('#warnings')).toContainText('ENGINE FAILED')
+  await expect(page.locator('#damageStatus')).toHaveText('Engine out')
+  await expect(page.locator('#warnings')).toHaveCount(0)
   await page.screenshot({ path: `${SHOT_DIR}/04-engine-failure-pilot-injured.png` })
 
   // 5. Enemy structural failure outcome with detached parts
@@ -109,7 +110,7 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   expect(downState.enemyDamage!.destroyed).toBe(true)
   expect(downState.enemyDamage!.outcome).toBe('structural-failure')
   await expect(page.locator('#enemyDown')).toBeVisible()
-  await expect(page.locator('#warnings')).not.toContainText('ENEMY DOWN')
+  await expect(page.locator('#warnings')).toHaveCount(0)
   await page.screenshot({ path: `${SHOT_DIR}/05-enemy-structural-failure.png` })
 
   // 6. Restart cleanly restores all condition values
