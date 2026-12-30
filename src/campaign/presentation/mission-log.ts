@@ -1,4 +1,5 @@
 import type { Campaign, Outcome, Pilot } from '../campaign'
+import { orders, type Mission, type Objective } from '../orders'
 import { formatCampaignDate } from './campaign-date'
 import './mission-log.css'
 
@@ -16,7 +17,25 @@ const CONDITION_LABELS: Record<Outcome['condition'], string> = {
   lost: 'Lost',
 }
 
+const OBJECTIVE_LABELS: Record<Objective, string> = {
+  completed: 'Completed',
+  failed: 'Failed',
+  withdrawn: 'Withdrawn',
+}
+
 const UNKNOWN_PILOT = 'Unknown pilot'
+
+function isMission(value: unknown): value is Mission {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(orders, value)
+}
+
+function isObjective(value: unknown): value is Objective {
+  return value === 'completed' || value === 'failed' || value === 'withdrawn'
+}
+
+function isNonBlank(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
 
 function pilotDirectory(pilots: readonly Pilot[]): Map<string, Pilot> {
   const directory = new Map<string, Pilot>()
@@ -35,18 +54,126 @@ function pilotIdFor(pilotId: string): string {
   return pilotId.trim() === '' ? 'Unknown ID' : pilotId
 }
 
+function collectRecorded<T>(
+  values: readonly unknown[],
+  isValid: (value: unknown) => value is T,
+): { readonly value?: T; readonly contradictory: boolean } {
+  const recorded = new Set<T>()
+  for (const value of values) {
+    if (isValid(value)) recorded.add(value)
+  }
+  if (recorded.size === 1) return { value: [...recorded][0]!, contradictory: false }
+  return { contradictory: recorded.size > 1 }
+}
+
+interface IndexedEntry {
+  readonly entry: HistoryEntry
+  readonly index: number
+}
+
+function compareRecorded(a: IndexedEntry, b: IndexedEntry): number {
+  if (a.entry.date !== b.entry.date) return a.entry.date < b.entry.date ? -1 : 1
+  return a.index - b.index
+}
+
+interface MissionUnit {
+  readonly kind: 'mission'
+  readonly missionId: string
+  readonly rows: readonly IndexedEntry[]
+  readonly latest: IndexedEntry
+}
+
+interface LegacyUnit {
+  readonly kind: 'legacy'
+  readonly rows: readonly IndexedEntry[]
+  readonly latest: IndexedEntry
+}
+
+type LogUnit = MissionUnit | LegacyUnit
+
 /**
- * Newest first by recorded date. Same-day records keep a deterministic order:
- * the later-recorded row appears first. The source history is never mutated.
+ * Groups mission rows strictly by missionId. Legacy rows without a usable
+ * missionId stay standalone. Units are newest first by their last recorded
+ * occurrence; crew rows inside a mission keep their recorded order.
  */
-function orderedHistory(history: readonly HistoryEntry[]): readonly HistoryEntry[] {
-  return history
-    .map((entry, index) => ({ entry, index }))
-    .sort((a, b) => {
-      if (a.entry.date !== b.entry.date) return a.entry.date < b.entry.date ? 1 : -1
-      return b.index - a.index
-    })
-    .map(({ entry }) => entry)
+function buildUnits(history: readonly HistoryEntry[]): readonly LogUnit[] {
+  const indexed = history.map((entry, index) => ({ entry, index }))
+  const missionGroups = new Map<string, IndexedEntry[]>()
+  const legacy: LegacyUnit[] = []
+
+  for (const row of indexed) {
+    const missionId = isNonBlank(row.entry.missionId) ? row.entry.missionId : undefined
+    if (missionId === undefined) {
+      legacy.push({ kind: 'legacy', rows: [row], latest: row })
+      continue
+    }
+    const group = missionGroups.get(missionId) ?? []
+    group.push(row)
+    missionGroups.set(missionId, group)
+  }
+
+  const missionUnits: MissionUnit[] = []
+  for (const [missionId, rows] of missionGroups) {
+    const orderedRows = rows.slice().sort((a, b) => a.index - b.index)
+    let latest = orderedRows[0]!
+    for (const row of orderedRows.slice(1)) {
+      if (compareRecorded(latest, row) < 0) latest = row
+    }
+    missionUnits.push({ kind: 'mission', missionId, rows: orderedRows, latest })
+  }
+
+  const units: LogUnit[] = [...missionUnits, ...legacy]
+  units.sort((a, b) => {
+    if (a.latest.entry.date !== b.latest.entry.date) {
+      return a.latest.entry.date < b.latest.entry.date ? 1 : -1
+    }
+    return b.latest.index - a.latest.index
+  })
+  return units
+}
+
+interface MissionMeta {
+  readonly missionId: string
+  readonly mission?: Mission
+  readonly objective?: Objective
+  readonly title: string
+  readonly dateText: string
+  readonly outcomeLabel: string
+  readonly recordState: 'recorded' | 'incomplete' | 'contradictory'
+  readonly crewCount: number
+}
+
+function missionMeta(unit: MissionUnit): MissionMeta {
+  const missionRecord = collectRecorded(unit.rows.map(row => row.entry.mission), isMission)
+  const objectiveRecord = collectRecorded(unit.rows.map(row => row.entry.objective), isObjective)
+  const dateRecord = collectRecorded(unit.rows.map(row => row.entry.date), isNonBlank)
+  const mission = missionRecord.value
+  const objective = objectiveRecord.value
+  const contradictory = missionRecord.contradictory || objectiveRecord.contradictory || dateRecord.contradictory
+  const recordState = contradictory
+    ? 'contradictory'
+    : mission && objective && dateRecord.value
+      ? 'recorded'
+      : 'incomplete'
+  const dateText = dateRecord.value
+    ? formatCampaignDate(dateRecord.value)
+    : dateRecord.contradictory
+      ? 'Multiple dates recorded'
+      : formatCampaignDate('')
+  return {
+    missionId: unit.missionId,
+    mission,
+    objective,
+    title: mission ? orders[mission].title : 'Operation',
+    dateText,
+    outcomeLabel: objective
+      ? OBJECTIVE_LABELS[objective]
+      : objectiveRecord.contradictory
+        ? 'Outcome unclear'
+        : 'Outcome not recorded',
+    recordState,
+    crewCount: unit.rows.length,
+  }
 }
 
 function createBadge(
@@ -63,14 +190,86 @@ function createBadge(
   return badge
 }
 
+function createMissionHeader(meta: MissionMeta, baseId: string, index: number): HTMLElement {
+  const header = document.createElement('header')
+  header.className = 'mission-log__mission'
+  header.dataset.missionId = meta.missionId
+  header.dataset.mission = meta.mission ?? 'unknown'
+  header.dataset.objective = meta.objective ?? 'unknown'
+  header.dataset.recordState = meta.recordState
+
+  const heading = document.createElement('div')
+  heading.className = 'mission-log__mission-heading'
+
+  const kicker = document.createElement('p')
+  kicker.className = 'mission-log__mission-kicker'
+  kicker.textContent = `Operation · ${meta.crewCount} ${meta.crewCount === 1 ? 'crew record' : 'crew records'}`
+
+  const title = document.createElement('h3')
+  title.id = `${baseId}-mission-${index}`
+  title.className = 'mission-log__mission-title'
+  title.dataset.field = 'mission-title'
+  title.textContent = meta.title
+
+  heading.append(kicker, title)
+
+  const metaRow = document.createElement('div')
+  metaRow.className = 'mission-log__mission-meta'
+
+  const dateBlock = document.createElement('div')
+  dateBlock.className = 'mission-log__mission-meta-item'
+  const dateLabel = document.createElement('span')
+  dateLabel.className = 'mission-log__mission-label'
+  dateLabel.textContent = 'Recorded'
+  const date = document.createElement('time')
+  date.className = 'mission-log__date mission-log__mission-date'
+  date.dataset.field = 'date'
+  date.textContent = meta.dateText
+  dateBlock.append(dateLabel, date)
+
+  const outcomeBlock = document.createElement('div')
+  outcomeBlock.className = 'mission-log__mission-meta-item mission-log__mission-meta-item--outcome'
+  const outcomeLabel = document.createElement('span')
+  outcomeLabel.className = 'mission-log__mission-label'
+  outcomeLabel.textContent = 'Outcome'
+  const outcome = document.createElement('strong')
+  outcome.className = 'mission-log__mission-outcome'
+  outcome.dataset.field = 'mission-outcome'
+  outcome.dataset.objective = meta.objective ?? 'unknown'
+  outcome.dataset.state = meta.objective ?? (meta.recordState === 'contradictory' ? 'contradictory' : 'unknown')
+  outcome.textContent = meta.outcomeLabel
+  outcomeBlock.append(outcomeLabel, outcome)
+
+  metaRow.append(dateBlock, outcomeBlock)
+  header.append(heading, metaRow)
+  return header
+}
+
+interface EntryOptions {
+  readonly meta?: MissionMeta
+  readonly crewPosition?: number
+  readonly includeMissionHeader?: boolean
+}
+
 function createEntry(
   row: HistoryEntry,
   index: number,
   directory: ReadonlyMap<string, Pilot>,
   baseId: string,
+  options: EntryOptions = {},
 ): HTMLLIElement {
+  const meta = options.meta
   const item = document.createElement('li')
   item.className = 'mission-log__item'
+  if (meta) {
+    item.classList.add('mission-log__item--mission')
+    item.classList.add(
+      options.includeMissionHeader
+        ? 'mission-log__item--mission-first'
+        : 'mission-log__item--mission-continuation',
+    )
+    item.dataset.missionId = meta.missionId
+  }
 
   const entry = document.createElement('article')
   entry.className = 'mission-log__entry'
@@ -79,20 +278,40 @@ function createEntry(
   entry.dataset.fate = row.fate
   entry.dataset.condition = row.condition
   entry.dataset.date = row.date
+  if (meta) {
+    entry.dataset.missionId = meta.missionId
+    entry.dataset.missionPosition = String(options.crewPosition ?? 1)
+    entry.dataset.missionCrew = String(meta.crewCount)
+  }
   const dateId = `${baseId}-date-${index}`
-  entry.setAttribute('aria-labelledby', dateId)
+  const crewId = `${baseId}-crew-${index}`
+  entry.setAttribute('aria-labelledby', meta ? crewId : dateId)
+
+  if (meta && options.includeMissionHeader) {
+    entry.append(createMissionHeader(meta, baseId, index))
+  }
 
   const head = document.createElement('header')
   head.className = 'mission-log__entry-head'
 
-  const date = document.createElement('h3')
-  date.className = 'mission-log__date'
-  date.id = dateId
+  if (meta) {
+    const crew = document.createElement('p')
+    crew.className = 'mission-log__crew-mark'
+    crew.id = crewId
+    crew.dataset.field = 'crew-position'
+    crew.textContent = `Crew ${options.crewPosition ?? 1} of ${meta.crewCount}`
+    head.append(crew)
+  } else {
+    const date = document.createElement('h3')
+    date.className = 'mission-log__date'
+    date.id = dateId
 
-  const time = document.createElement('time')
-  time.dataset.field = 'date'
-  time.textContent = formatCampaignDate(row.date)
-  date.append(time)
+    const time = document.createElement('time')
+    time.dataset.field = 'date'
+    time.textContent = formatCampaignDate(row.date)
+    date.append(time)
+    head.append(date)
+  }
 
   const victories = document.createElement('p')
   victories.className = 'mission-log__victories'
@@ -107,7 +326,7 @@ function createEntry(
   victoriesValue.textContent = String(row.victories)
 
   victories.append(victoriesLabel, victoriesValue)
-  head.append(date, victories)
+  head.append(victories)
 
   const details = document.createElement('dl')
   details.className = 'mission-log__details'
@@ -176,21 +395,24 @@ let logSequence = 0
 /**
  * Builds the read-only Headquarters mission log from the committed campaign
  * snapshot. Records are shown newest first, resolving former pilots by ID.
- * Only recorded fields are displayed: nothing is inferred, fabricated, archived
- * or written back to the campaign. The host owns paging and navigation.
+ * Mission rows are grouped strictly by missionId with one group header on the
+ * first crew record; ungrouped legacy rows remain standalone. The input history
+ * is never mutated and every list item remains one direct child per crew row.
+ * The host owns paging and navigation.
  */
 export function createMissionLog(campaign: Campaign): HTMLElement {
   logSequence += 1
   const baseId = `mission-log-${logSequence}`
   const titleId = `${baseId}-title`
 
-  const entries = orderedHistory(campaign.history)
+  const units = buildUnits(campaign.history)
+  const entryCount = campaign.history.length
   const directory = pilotDirectory(campaign.pilots)
 
   const log = document.createElement('article')
   log.className = 'mission-log'
-  log.dataset.entryCount = String(entries.length)
-  log.dataset.empty = String(entries.length === 0)
+  log.dataset.entryCount = String(entryCount)
+  log.dataset.empty = String(entryCount === 0)
   log.setAttribute('aria-labelledby', titleId)
 
   const masthead = document.createElement('header')
@@ -217,7 +439,7 @@ export function createMissionLog(campaign: Campaign): HTMLElement {
   masthead.append(heading, roundel)
   log.append(masthead)
 
-  if (entries.length === 0) {
+  if (entryCount === 0) {
     const empty = document.createElement('div')
     empty.className = 'mission-log__empty'
     empty.dataset.field = 'empty'
@@ -245,9 +467,23 @@ export function createMissionLog(campaign: Campaign): HTMLElement {
   list.className = 'mission-log__entries'
   list.setAttribute('aria-label', 'Recorded sorties, newest first')
 
-  entries.forEach((row, index) => {
-    list.append(createEntry(row, index, directory, baseId))
-  })
+  let entryIndex = 0
+  for (const unit of units) {
+    if (unit.kind === 'legacy') {
+      list.append(createEntry(unit.rows[0]!.entry, entryIndex, directory, baseId))
+      entryIndex += 1
+      continue
+    }
+    const meta = missionMeta(unit)
+    unit.rows.forEach((row, position) => {
+      list.append(createEntry(row.entry, entryIndex, directory, baseId, {
+        meta,
+        crewPosition: position + 1,
+        includeMissionHeader: position === 0,
+      }))
+      entryIndex += 1
+    })
+  }
 
   log.append(note, list)
   return log
