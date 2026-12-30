@@ -6,12 +6,19 @@ import { createWorkshop, loadDrill } from './airfield-hud'
 import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
-import { createSnapshotFromMission } from './tactical-map-model'
+import {
+  createFreeFlightSnapshot,
+  createSnapshotFromMission,
+  recommendMapCoverage,
+  type TacticalMapSnapshot,
+} from './tactical-map-model'
 import { renderTacticalMap } from './tactical-map'
+import type { MapCoverageMode } from '../campaign/presentation/briefing-map'
+import type { WorldSectorPreset } from '../world'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
-import { attitude, groundPose, surface } from './ground'
+import { attitude, groundPose } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
@@ -131,8 +138,11 @@ async function start() {
     element('abandonDogfight').hidden = false
   }
 
-  const view = createView(canvas, flightQuality(display), isDrill)
-  const game = new Flight(view.gear, startMode)
+  const rawSector = params.get('sector')
+  const sectorPreset: WorldSectorPreset =
+    rawSector === '4km' || rawSector === '8km' || rawSector === '20km' ? rawSector : '8km'
+  const view = createView(canvas, flightQuality(display), isDrill, sectorPreset)
+  const game = new Flight(view.gear, startMode, undefined, view.worldSpec)
   const drill = isDrill ? loadDrill(game) : null
   const mission = campaign ? new CampaignMission(campaign, missionKey, game, initialDifficulty) : undefined
   const ground = mission ?? drill
@@ -149,12 +159,13 @@ async function start() {
     difficulty: initialDifficulty,
     muzzles: view.enemyMuzzles ?? undefined,
     playerSpawn: game.state,
+    terrain: game.surface,
   })
   // Retain projectile sequence numbers across repeat swaps to preserve hit deduplication.
   const gunsBySerial = new Map<string, GunnerySession>()
   function bindDrill() {
     if (!drill || !view.spare) return
-    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear)
+    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear, 0, view.worldSpec)
     view.spare.visible = !drill.spare.isLost
     view.spare.position.copy(pose.position)
     view.spare.quaternion.copy(pose.orientation)
@@ -203,13 +214,34 @@ async function start() {
   const tacticalMapBtn = element('tacticalMapBtn')
   const tacticalMapView = element('tacticalMapView')
   const tacticalMapBody = element('tacticalMapBody')
+  const toggleMapScaleBtn = element('toggleMapScale')
   const closeTacticalMapBtn = element('closeTacticalMap')
   let tacticalMapOpen = false
+  let tacticalMapSnapshot: TacticalMapSnapshot | null = null
+  let tacticalMapCoverage: MapCoverageMode = 'operational'
+
+  const canOpenTacticalMap = () => !filing && !isDogfightMode && !isDrill && (!!(mission && team) || !mission)
+
+  function renderCurrentTacticalMap() {
+    if (!tacticalMapSnapshot) return
+    tacticalMapBody.replaceChildren(renderTacticalMap(tacticalMapSnapshot, view.worldSpec, tacticalMapCoverage))
+    const canToggleScale = view.worldSpec.sizeMeters > 4000
+    toggleMapScaleBtn.hidden = !canToggleScale
+    if (canToggleScale) {
+      const sectorKm = Math.round(view.worldSpec.sizeMeters / 1000)
+      toggleMapScaleBtn.textContent = tacticalMapCoverage === 'sector'
+        ? 'Airfield 3 km'
+        : `Sector ${sectorKm} km`
+    }
+  }
 
   function openTacticalMap() {
-    if (!mission || !team || filing || game.mode !== 'paused' || tacticalMapOpen) return
-    const snapshot = createSnapshotFromMission(mission, team, game)
-    tacticalMapBody.replaceChildren(renderTacticalMap(snapshot))
+    if (!canOpenTacticalMap() || game.mode !== 'paused' || tacticalMapOpen) return
+    tacticalMapSnapshot = mission && team
+      ? createSnapshotFromMission(mission, team, game, view.worldSpec)
+      : createFreeFlightSnapshot(game, view.worldSpec, encounter)
+    tacticalMapCoverage = recommendMapCoverage(tacticalMapSnapshot, view.worldSpec)
+    renderCurrentTacticalMap()
     tacticalMapView.scrollTop = 0
     tacticalMapOpen = true
     pauseMenuView.hidden = true
@@ -220,9 +252,16 @@ async function start() {
     padSession.transition()
   }
 
+  function toggleTacticalMapScale() {
+    if (!tacticalMapOpen || view.worldSpec.sizeMeters <= 4000) return
+    tacticalMapCoverage = tacticalMapCoverage === 'sector' ? 'operational' : 'sector'
+    renderCurrentTacticalMap()
+  }
+
   function closeTacticalMap(restoreFocus = true) {
     if (!tacticalMapOpen) return
     tacticalMapOpen = false
+    tacticalMapSnapshot = null
     dialog.classList.remove('is-tactical-map')
     tacticalMapView.hidden = true
     pauseMenuView.hidden = false
@@ -235,6 +274,7 @@ async function start() {
   }
 
   tacticalMapBtn.onclick = () => openTacticalMap()
+  toggleMapScaleBtn.onclick = () => toggleTacticalMapScale()
   closeTacticalMapBtn.onclick = () => closeTacticalMap()
   function selectPatrol(enabled: boolean) {
     patrol = enabled
@@ -641,7 +681,7 @@ async function start() {
     last = performance.now()
 
     if (paused) {
-      tacticalMapBtn.hidden = !mission || !team || filing
+      tacticalMapBtn.hidden = !canOpenTacticalMap()
       if (mission && !filing) {
         element('restart').textContent = mission.pauseAction
         element('restart').hidden = !mission.pauseAction
@@ -728,7 +768,7 @@ async function start() {
     game.restart()
     restoreAids()
     gunnery.reset()
-    encounter.reset(game.state)
+    encounter.reset(game.state, game.surface)
     view.reset()
     gunAudio.resetEngines()
     signals.hidden = true
@@ -742,8 +782,10 @@ async function start() {
       const session = team && teamDifficulty === display.difficulty ? team.session : undefined
       session?.restart()
       teamDifficulty = display.difficulty
-      team = new TeamFlight(session ?? new CombatSession(surface, {
-        difficulty: teamDifficulty, friendlyBase: { x: 0, z: 210 },
+      team = new TeamFlight(session ?? new CombatSession(game.surface, {
+        difficulty: teamDifficulty,
+        friendlyBase: { x: 0, z: 210 },
+        sectorSizeMeters: view.worldSpec.sizeMeters,
       }))
     }
     view.enableTeam(!!team)
@@ -798,7 +840,7 @@ async function start() {
       game.restart()
       restoreAids()
       gunnery.reset()
-      encounter.reset(game.state)
+      encounter.reset(game.state, game.surface)
       view.reset()
     }
     game.fly()
@@ -923,7 +965,7 @@ async function start() {
     }
     view.setEnemyEnabled(enabled)
     if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
-    encounter.setEnabled(enabled, game.state)
+    encounter.setEnabled(enabled, game.state, game.surface)
     syncModeLabels()
     view.markDirty()
     lastHud = -Infinity
@@ -935,7 +977,7 @@ async function start() {
     if (enabled && input('encounter').checked) {
       input('encounter').checked = false
       view.setEnemyEnabled(false)
-      encounter.setEnabled(false, game.state)
+      encounter.setEnabled(false, game.state, game.surface)
     }
     gunnery.setPracticeEnabled(enabled)
     syncModeLabels()
@@ -1063,9 +1105,19 @@ async function start() {
         tacticalMapView.scrollBy({ top: event.code === 'ArrowDown' ? 72 : -72 })
         return
       }
+      if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !toggleMapScaleBtn.hidden) {
+        event.preventDefault()
+        const target = document.activeElement === toggleMapScaleBtn ? closeTacticalMapBtn : toggleMapScaleBtn
+        target.focus({ preventScroll: true })
+        return
+      }
       if (event.code === 'Enter' || event.code === 'Space') {
         event.preventDefault()
-        closeTacticalMap()
+        if (document.activeElement === toggleMapScaleBtn && !toggleMapScaleBtn.hidden) {
+          toggleTacticalMapScale()
+        } else {
+          closeTacticalMap()
+        }
         return
       }
       return
@@ -1621,8 +1673,17 @@ async function start() {
         ? 'Release button to continue'
         : 'A / Enter to fly again · B for menu'
     } else if (tacticalMapOpen) {
-      if (action === 'back' || action === 'confirm') {
+      if (action === 'back') {
         closeTacticalMap()
+      } else if (action === 'confirm') {
+        if (document.activeElement === toggleMapScaleBtn && !toggleMapScaleBtn.hidden) {
+          toggleTacticalMapScale()
+        } else {
+          closeTacticalMap()
+        }
+      } else if ((action === 'left' || action === 'right') && !toggleMapScaleBtn.hidden) {
+        const target = document.activeElement === toggleMapScaleBtn ? closeTacticalMapBtn : toggleMapScaleBtn
+        target.focus({ preventScroll: true })
       } else if (action === 'down' || action === 'up') {
         tacticalMapView.scrollBy({ top: action === 'down' ? 88 : -88 })
       }
@@ -1745,12 +1806,24 @@ async function start() {
         team: team && structuredTeamState(team),
         mode: game.mode,
         phase: game.phase,
+        landing: game.landing ?? null,
         grounded: game.grounded,
         braking: game.braking,
         assist: game.assist,
         boosting: game.boosting,
+        throttle: game.throttle,
         speed: data.airspeed,
         clearance: game.clearance,
+        surfaceY: game.surface(game.state.position.x, game.state.position.z),
+        attitude: (() => {
+          const a = attitude(game.state)
+          return { pitch: a.x, yaw: a.y, bank: a.z }
+        })(),
+        range: game.range,
+        returning: team ? team.planes.player.returning : game.returning,
+        sectorPreset,
+        envelope: game.envelope,
+        haze: view.haze,
         position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
         rollRate: game.state.rollRate,
         pitchRate: game.state.pitchRate,
@@ -2165,6 +2238,68 @@ async function start() {
       updateReticle()
       hud(performance.now())
       return gunnery.getHudSnapshot()
+    },
+    stepControls(
+      ticks: number,
+      inputControls: {
+        roll?: number
+        pitch?: number
+        power?: number
+        brake?: boolean
+        boost?: boolean
+        throttle?: number
+      } = {},
+      render = false,
+    ) {
+      if (game.mode !== 'flying') fly()
+      if (inputControls.throttle !== undefined) {
+        game.throttle = Math.max(0, Math.min(1, inputControls.throttle))
+      }
+      const ctrl = {
+        roll: inputControls.roll ?? 0,
+        pitch: inputControls.pitch ?? 0,
+        lookX: 0,
+        lookY: 0,
+        power: inputControls.power ?? 0,
+        brake: !!inputControls.brake,
+        focus: false,
+        fire: false,
+        assist: false,
+        boost: !!inputControls.boost,
+        rear: false,
+        level: false,
+        distance: false,
+        camera: false,
+        pause: false,
+      }
+      for (let i = 0; i < ticks && game.mode === 'flying'; i++) {
+        game.advance(STEP_SECONDS, ctrl, (flight, tickControls) => {
+          stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
+        })
+        processGunneryEvents()
+        if (isDogfightMode && dogfight) evaluateDogfight(STEP_SECONDS)
+      }
+      if (render) {
+        const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+        view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud, team)
+        updateReticle()
+        hud(performance.now())
+      }
+      const a = attitude(game.state)
+      return {
+        mode: game.mode,
+        phase: game.phase,
+        landing: game.landing ?? null,
+        grounded: game.grounded,
+        speed: game.state.speed,
+        throttle: game.throttle,
+        clearance: game.clearance,
+        surfaceY: game.surface(game.state.position.x, game.state.position.z),
+        range: game.range,
+        returning: game.returning,
+        position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
+        attitude: { pitch: a.x, yaw: a.y, bank: a.z },
+      }
     },
     setFrozen(value: boolean) {
       frozen = value

@@ -149,6 +149,80 @@ function buildTerrainGeometry(spec: CountrysideWorldSpec, segments: number): THR
   return geom
 }
 
+/**
+ * Build a lightweight terrain horizon skirt extending beyond spec.sizeMeters/2 so oblique
+ * wide-FOV chase and cockpit views near the turning margin blend seamlessly into haze
+ * without exposing a finite terrain edge.
+ */
+function buildHorizonSkirtGeometry(
+  spec: CountrysideWorldSpec,
+  stepsPerSide = 16,
+  extensionMeters = 3200,
+): THREE.BufferGeometry {
+  const half = spec.sizeMeters * 0.5
+  const inner = half - 40
+  const innerSpan = inner * 2
+  const outer = half + extensionMeters
+  const positions: number[] = []
+  const indices: number[] = []
+  const ringInner: Array<[number, number, number]> = []
+  const ringOuter: Array<[number, number, number]> = []
+
+  const addPoint = (ix: number, iz: number, ox: number, oz: number) => {
+    const y = sampleTerrainHeight(ix, iz, spec) - 1.5
+    ringInner.push([ix, y, iz])
+    ringOuter.push([ox, y, oz])
+  }
+
+  // North edge (-Z, west -> east)
+  for (let i = 0; i < stepsPerSide; i++) {
+    const t = i / stepsPerSide
+    const x = -inner + t * innerSpan
+    addPoint(x, -inner, -outer + t * outer * 2, -outer)
+  }
+  // East edge (+X, north -> south)
+  for (let i = 0; i < stepsPerSide; i++) {
+    const t = i / stepsPerSide
+    const z = -inner + t * innerSpan
+    addPoint(inner, z, outer, -outer + t * outer * 2)
+  }
+  // South edge (+Z, east -> west)
+  for (let i = 0; i < stepsPerSide; i++) {
+    const t = i / stepsPerSide
+    const x = inner - t * innerSpan
+    addPoint(x, inner, outer - t * outer * 2, outer)
+  }
+  // West edge (-X, south -> north)
+  for (let i = 0; i < stepsPerSide; i++) {
+    const t = i / stepsPerSide
+    const z = inner - t * innerSpan
+    addPoint(-inner, z, -outer, outer - t * outer * 2)
+  }
+
+  const count = ringInner.length
+  for (let i = 0; i < count; i++) {
+    const [ix, iy, iz] = ringInner[i]!
+    const [ox, oy, oz] = ringOuter[i]!
+    positions.push(ix, iy, iz, ox, oy, oz)
+  }
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count
+    const a = i * 2
+    const b = i * 2 + 1
+    const c = next * 2
+    const d = next * 2 + 1
+    indices.push(a, c, b, b, c, d)
+  }
+
+  const geom = new THREE.BufferGeometry()
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geom.setIndex(indices)
+  geom.computeVertexNormals()
+  geom.computeBoundingBox()
+  geom.computeBoundingSphere()
+  return geom
+}
+
 /** Build a continuous water ribbon tracing the meandering Somme river channel. */
 function buildRiverRibbonGeometry(spec: CountrysideWorldSpec, lengthSteps: number): THREE.BufferGeometry {
   const half = spec.sizeMeters * 0.5
@@ -589,6 +663,20 @@ export function createCountrysideWorld(
   terrainMesh.name = 'countryside_terrain'
   terrainMesh.receiveShadow = true
   terrainGroup.add(terrainMesh)
+
+  const horizonSkirtMat = regMat(
+    new THREE.MeshStandardMaterial({
+      color: '#6b7a4a',
+      roughness: 0.98,
+      metalness: 0.0,
+    }),
+  )
+  const horizonSkirtMesh = new THREE.Mesh(
+    regGeo(buildHorizonSkirtGeometry(spec)),
+    horizonSkirtMat,
+  )
+  horizonSkirtMesh.name = 'countryside_horizon_skirt'
+  terrainGroup.add(horizonSkirtMesh)
 
   // =========================================================================
   // 2. MEANDERING RIVER WATER RIBBON
