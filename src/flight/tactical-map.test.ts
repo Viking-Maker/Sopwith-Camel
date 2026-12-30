@@ -4,11 +4,12 @@ import {
   BRIEFING_MAP_BOUNDS,
   BRIEFING_MAP_FRAME,
   BRIEFING_MAP_GEOMETRY,
+  deriveSectorMapProjection,
   projectBoundsToMap,
   projectMetersToMap,
   projectWorldToMap,
 } from '../campaign/presentation/briefing-map'
-import { WESTERN_FRONT_AIRFIELD } from '../world/terrain'
+import { getWesternFrontWorldSpec, WESTERN_FRONT_AIRFIELD } from '../world/terrain'
 import {
   bearingAndDistance,
   buildTacticalMapSnapshot,
@@ -16,6 +17,7 @@ import {
   clampPointToFrame,
   headingDegreesFromOrientation,
   parseMissionPhaseFromGuidance,
+  recommendMapCoverage,
   type TacticalAircraftInput,
   type TacticalMapInput,
 } from './tactical-map-model'
@@ -284,4 +286,33 @@ test('withdrawing preserves whether the patrol point was actually visited', () =
     expect(snapshot.patrolVisited).toBe(patrolVisited)
     expect(snapshot.home.highlightReturn).toBe(true)
   }
+})
+
+test('recommendMapCoverage keeps operational zoom near Vert Galant and expands to sector view over Bapaume or Albert', () => {
+  const world8 = getWesternFrontWorldSpec('8km')
+  const world4 = getWesternFrontWorldSpec('4km')
+  const nearHome = buildTacticalMapSnapshot(makeBaseInput())
+  expect(recommendMapCoverage(nearHome, world8)).toBe('operational')
+
+  const overBapaume = buildTacticalMapSnapshot(makeBaseInput({
+    aircraft: {
+      ...makeBaseInput().aircraft,
+      player: makeAircraft({ role: 'player', id: 'camel-1', position: { x: 520, y: 300, z: -2550 } }),
+    },
+  }))
+  expect(recommendMapCoverage(overBapaume, world8)).toBe('sector')
+  expect(recommendMapCoverage(overBapaume, world4)).toBe('operational')
+  expect(overBapaume.home.distanceMeters).toBe(Math.round(Math.hypot(520, -2550)))
+
+  const overAlbert = buildTacticalMapSnapshot(makeBaseInput({
+    mission: 'free-flight',
+    aircraft: {
+      ...makeBaseInput().aircraft,
+      player: makeAircraft({ role: 'player', id: 'camel-1', position: { x: -2150, y: 280, z: 1650 } }),
+    },
+  }))
+  expect(recommendMapCoverage(overAlbert, world8)).toBe('sector')
+  const sectorProj = deriveSectorMapProjection(world8)
+  expect(clampPointToFrame(projectWorldToMap(520, -2550, sectorProj), 18).clamped).toBe(false)
+  expect(clampPointToFrame(projectWorldToMap(-2150, 1650, sectorProj), 18).clamped).toBe(false)
 })

@@ -15,7 +15,7 @@ export function addFlightSettings(list: HTMLElement, preferences: PreferencesSto
   }
 
   function choice(
-    key: 'difficulty' | 'contactDifficulty' | 'cameraMode' | 'chaseDistance' | 'leveling' | 'landingAid' | 'showFps',
+    key: 'difficulty' | 'contactDifficulty' | 'cameraMode' | 'chaseDistance' | 'leveling' | 'landingAid' | 'showFps' | 'injuryEffects',
     label: string, values: readonly (string | number | boolean)[], names = values.map(String),
   ) {
     const button = document.createElement('button')
@@ -51,6 +51,7 @@ export function addFlightSettings(list: HTMLElement, preferences: PreferencesSto
   scale('effectsVolume', 'Effects volume', 0, 1, 0.05)
   choice('cameraMode', 'Camera', ['chase', 'cockpit'])
   choice('chaseDistance', 'Chase distance', [0, 1, 2], ['Normal', 'Far', 'Near'])
+  choice('injuryEffects', 'Injury effects', ['Full', 'Reduced', 'Off'])
   const pilots = ['Recruit', 'Regular', 'Veteran']
   choice('difficulty', 'Quick Dogfight pilot', pilots)
   choice('contactDifficulty', 'First Contact pilot', pilots)

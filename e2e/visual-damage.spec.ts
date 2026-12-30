@@ -95,6 +95,13 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   page.on('pageerror', error => errors.push(error.message))
 
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })

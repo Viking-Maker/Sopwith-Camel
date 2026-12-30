@@ -1,7 +1,9 @@
 import '../campaign/presentation/briefing-map.css'
 import './tactical-map.css'
+import { orders } from '../campaign/orders'
 import {
   BRIEFING_MAP_FRAME,
+  OPERATIONAL_MAP_PROJECTION,
   buildAirfieldLayer,
   buildBattlefieldFeaturesLayer,
   buildCaptureLineLayer,
@@ -11,15 +13,24 @@ import {
   buildRiverCenterPath,
   buildRiverPolygonPath,
   buildScaleBar,
+  buildSectorBoundsLayer,
   buildTerrainContourPaths,
+  deriveSectorMapProjection,
   projectMetersToMap,
   projectWorldToMap,
   roundCoord,
   svgEl,
+  type MapCoverageMode,
+  type MapProjection,
 } from '../campaign/presentation/briefing-map'
 import { sampleRiverCenterX, WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
 import type { CountrysideWorldSpec } from '../world/types'
-import { clampPointToFrame, type TacticalHostileSnapshot, type TacticalMapSnapshot } from './tactical-map-model'
+import {
+  clampPointToFrame,
+  recommendMapCoverage,
+  type TacticalHostileSnapshot,
+  type TacticalMapSnapshot,
+} from './tactical-map-model'
 
 function formatClock(totalSeconds: number): string {
   const safe = Math.max(0, Math.ceil(totalSeconds))
@@ -48,6 +59,18 @@ function buildStatusSummary(snapshot: TacticalMapSnapshot): {
   const hostileDesc = snapshot.hostiles.length === 0
     ? 'No hostile aircraft currently spotted.'
     : `${snapshot.hostiles.map(h => `${h.label} at ${h.rangeMeters} meters`).join(', ')}.`
+
+  if (snapshot.mission === 'free-flight') {
+    const loc = snapshot.stopped && snapshot.atBase
+      ? `Parked at ${snapshot.homeAirfieldLabel}`
+      : `Home ${homeBrg}° · ${homeDist} m`
+    return {
+      missionStatus: loc,
+      isReturnAlert: false,
+      ariaDesc: `Sector navigation map for Free Flight. ${loc}. ${playerDesc} ${hostileDesc}`,
+      visibilityNote: 'Contacts appear only within sight and clear line of sight. Dashed border marks smooth turn-back.',
+    }
+  }
 
   if (snapshot.objective) {
     const outcomeLabel = snapshot.objective === 'completed'
@@ -119,6 +142,7 @@ function buildStatusSummary(snapshot: TacticalMapSnapshot): {
 function buildObjectiveOverlay(
   snapshot: TacticalMapSnapshot,
   world: CountrysideWorldSpec,
+  projection: MapProjection,
 ): SVGGElement {
   const g = svgEl('g', {
     class: [
@@ -129,9 +153,11 @@ function buildObjectiveOverlay(
     'data-mission-overlay': snapshot.mission,
   })
 
+  if (snapshot.mission === 'free-flight') return g
+
   if (snapshot.mission === 'patrol') {
-    const center = projectWorldToMap(0, snapshot.patrolCenterZ)
-    const radiusPx = projectMetersToMap(snapshot.patrolRadiusMeters)
+    const center = projectWorldToMap(0, snapshot.patrolCenterZ, projection)
+    const radiusPx = projectMetersToMap(snapshot.patrolRadiusMeters, projection)
     g.append(
       svgEl('circle', {
         cx: center.x,
@@ -167,8 +193,8 @@ function buildObjectiveOverlay(
       ),
     )
   } else if (snapshot.mission === 'defence') {
-    const center = projectWorldToMap(snapshot.home.x, snapshot.home.z)
-    const radiusPx = projectMetersToMap(snapshot.defenceRadiusMeters)
+    const center = projectWorldToMap(snapshot.home.x, snapshot.home.z, projection)
+    const radiusPx = projectMetersToMap(snapshot.defenceRadiusMeters, projection)
     g.append(
       svgEl('circle', {
         cx: center.x,
@@ -180,7 +206,7 @@ function buildObjectiveOverlay(
       svgEl('circle', {
         cx: center.x,
         cy: center.y,
-        r: roundCoord(radiusPx - 5),
+        r: roundCoord(Math.max(4, radiusPx - 5)),
         class: 'briefing-map__defence-inner',
       }),
       svgEl(
@@ -191,12 +217,13 @@ function buildObjectiveOverlay(
     )
   } else if (snapshot.mission === 'intercept' && !snapshot.interceptTargetSpotted && !snapshot.objective) {
     // Only draw the schematic northern search sector when Dr.I 1 is not spotted.
-    const startPt = projectWorldToMap(0, world.airfield.runwayBounds.minZ - 35)
-    const tipPt = projectWorldToMap(0, -1160)
+    const startPt = projectWorldToMap(0, world.airfield.runwayBounds.minZ - 35, projection)
+    const tipPt = projectWorldToMap(0, -1160, projection)
     const midY = roundCoord((startPt.y + tipPt.y) * 0.5)
+    const fanHalfW = roundCoord(projectMetersToMap(475, projection))
     g.append(
       svgEl('path', {
-        d: `M${startPt.x},${startPt.y} L${roundCoord(tipPt.x - 95)},${roundCoord(tipPt.y + 18)} Q${tipPt.x},${roundCoord(tipPt.y - 10)} ${roundCoord(tipPt.x + 95)},${roundCoord(tipPt.y + 18)} Z`,
+        d: `M${startPt.x},${startPt.y} L${roundCoord(tipPt.x - fanHalfW)},${roundCoord(tipPt.y + 18)} Q${tipPt.x},${roundCoord(tipPt.y - 10)} ${roundCoord(tipPt.x + fanHalfW)},${roundCoord(tipPt.y + 18)} Z`,
         class: 'briefing-map__intercept-fan',
         'data-feature': 'intercept-direction',
         'data-schematic': 'true',
@@ -225,35 +252,94 @@ function buildObjectiveOverlay(
         'SEARCH NORTH (SCHEMATIC)',
       ),
     )
+  } else if (snapshot.mission === 'recon' && snapshot.recon) {
+    const r = snapshot.recon
+    const center = projectWorldToMap(r.x, r.z, projection)
+    const radiusPx = Math.max(8, projectMetersToMap(r.radiusMeters, projection))
+    g.append(
+      svgEl('circle', {
+        cx: center.x,
+        cy: center.y,
+        r: radiusPx,
+        class: 'briefing-map__patrol-circle',
+        'data-feature': 'recon-target',
+      }),
+      svgEl('circle', { cx: center.x, cy: center.y, r: 3, class: 'briefing-map__patrol-dot' }),
+      svgEl(
+        'text',
+        { x: center.x, y: roundCoord(center.y - radiusPx - 8), class: 'briefing-map__objective-label' },
+        r.completed ? 'OBSERVED' : `RECON · ${Math.ceil(r.requiredSeconds - r.observedSeconds)} s`,
+      ),
+    )
+  } else if (snapshot.mission === 'escort') {
+    const route = orders.escort.escortRoute
+    const pts = [route.spawn, ...route.waypoints].map(p => projectWorldToMap(p.x, p.z, projection))
+    g.append(
+      svgEl('path', {
+        d: pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' '),
+        class: 'briefing-map__schematic-track',
+        fill: 'none',
+        'data-feature': 'escort-route',
+      }),
+    )
+    route.waypoints.forEach((wp, i) => {
+      const p = projectWorldToMap(wp.x, wp.z, projection)
+      g.append(
+        svgEl('circle', {
+          cx: p.x,
+          cy: p.y,
+          r: 5.5,
+          class: 'briefing-map__patrol-circle',
+          'data-feature': `escort-wp-${i + 1}`,
+        }),
+        svgEl('text', { x: roundCoord(p.x + 9), y: roundCoord(p.y + 4), class: 'briefing-map__bearing-note' }, `WP ${i + 1}`),
+      )
+    })
+    if (snapshot.escort && !snapshot.escort.destroyed) {
+      const ep = projectWorldToMap(snapshot.escort.x, snapshot.escort.z, projection)
+      g.append(
+        svgEl('circle', {
+          cx: ep.x,
+          cy: ep.y,
+          r: 5.5,
+          fill: '#235e3e',
+          stroke: '#f7f1e1',
+          'stroke-width': 1.5,
+          'data-feature': 'escort-aircraft',
+        }),
+        svgEl('text', { x: roundCoord(ep.x + 9), y: roundCoord(ep.y - 6), class: 'briefing-map__objective-label' }, 'ESCORT'),
+      )
+    }
   }
 
   return g
 }
 
 /** Highlight home airfield and draw a bearing line back to base once the objective resolves. */
-function buildReturnOverlay(snapshot: TacticalMapSnapshot): SVGGElement | null {
+function buildReturnOverlay(snapshot: TacticalMapSnapshot, projection: MapProjection): SVGGElement | null {
   if (!snapshot.home.highlightReturn) return null
   const g = svgEl('g', {
     class: 'tactical-map__return-layer',
     'data-feature': 'return-guidance',
   })
 
-  const homePt = projectWorldToMap(snapshot.home.x, snapshot.home.z)
-  const playerClamped = clampPointToFrame(projectWorldToMap(snapshot.player.x, snapshot.player.z), 18)
+  const homePt = projectWorldToMap(snapshot.home.x, snapshot.home.z, projection)
+  const playerClamped = clampPointToFrame(projectWorldToMap(snapshot.player.x, snapshot.player.z, projection), 18)
 
   // Highlight ring around Vert Galant home field
+  const ringR = projection.mode === 'sector' ? 20 : 34
   g.append(
     svgEl('circle', {
       cx: homePt.x,
       cy: homePt.y,
-      r: 34,
+      r: ringR,
       class: 'tactical-map__home-ring',
     }),
     svgEl(
       'text',
       {
         x: homePt.x,
-        y: roundCoord(homePt.y + 50),
+        y: roundCoord(homePt.y + ringR + 16),
         'text-anchor': 'middle',
         class: 'tactical-map__home-badge',
       },
@@ -305,8 +391,9 @@ function aircraftPath(kind: 'player' | 'wingman' | 'hostile'): string {
 function buildHostileMarker(
   hostile: TacticalHostileSnapshot,
   labelSide: 'above' | 'below' | 'left' | 'right',
+  projection: MapProjection,
 ): SVGGElement {
-  const clamped = clampPointToFrame(projectWorldToMap(hostile.x, hostile.z), 18)
+  const clamped = clampPointToFrame(projectWorldToMap(hostile.x, hostile.z, projection), 18)
   const pt = clamped.point
   const g = svgEl('g', {
     class: 'tactical-map__unit tactical-map__unit--hostile',
@@ -386,13 +473,13 @@ function buildHostileMarker(
   return g
 }
 
-function buildContactsLayer(snapshot: TacticalMapSnapshot): SVGGElement {
+function buildContactsLayer(snapshot: TacticalMapSnapshot, projection: MapProjection): SVGGElement {
   const g = svgEl('g', { class: 'tactical-map__contacts', 'data-layer': 'contacts' })
 
   // Resolve hostile label sides so close V-formation pairs never overlap or clip the top border
   const projectedHostiles = snapshot.hostiles.map(hostile => ({
     hostile,
-    pt: clampPointToFrame(projectWorldToMap(hostile.x, hostile.z), 18).point,
+    pt: clampPointToFrame(projectWorldToMap(hostile.x, hostile.z, projection), 18).point,
   }))
   const hostilesClose =
     projectedHostiles.length >= 2 &&
@@ -409,12 +496,12 @@ function buildContactsLayer(snapshot: TacticalMapSnapshot): SVGGElement {
       const other = projectedHostiles[i === 0 ? 1 : 0]!.pt
       side = pt.x <= other.x ? 'left' : 'right'
     }
-    g.append(buildHostileMarker(hostile, side))
+    g.append(buildHostileMarker(hostile, side, projection))
   }
 
   if (snapshot.wingman.present && !snapshot.wingman.destroyed && snapshot.wingman.spotted &&
       snapshot.wingman.x !== null && snapshot.wingman.z !== null && snapshot.wingman.headingDeg !== null) {
-    const clamped = clampPointToFrame(projectWorldToMap(snapshot.wingman.x, snapshot.wingman.z), 18)
+    const clamped = clampPointToFrame(projectWorldToMap(snapshot.wingman.x, snapshot.wingman.z, projection), 18)
     const pt = clamped.point
     const wingGroup = svgEl('g', {
       class: 'tactical-map__unit tactical-map__unit--wingman',
@@ -448,7 +535,7 @@ function buildContactsLayer(snapshot: TacticalMapSnapshot): SVGGElement {
   }
 
   // Player marker (always present)
-  const playerClamped = clampPointToFrame(projectWorldToMap(snapshot.player.x, snapshot.player.z), 18)
+  const playerClamped = clampPointToFrame(projectWorldToMap(snapshot.player.x, snapshot.player.z, projection), 18)
   const p = playerClamped.point
   const headingRad = snapshot.player.headingDeg * Math.PI / 180
   const noseEndX = roundCoord(p.x + Math.sin(headingRad) * 28)
@@ -524,6 +611,7 @@ let tacticalMapSeq = 0
 export function renderTacticalMap(
   snapshot: TacticalMapSnapshot,
   world: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+  coverageMode?: MapCoverageMode,
 ): HTMLElement {
   tacticalMapSeq += 1
   const baseId = `tactical-map-${tacticalMapSeq}`
@@ -531,12 +619,21 @@ export function renderTacticalMap(
   const descId = `${baseId}-desc`
   const clipId = `${baseId}-clip`
 
+  const resolvedMode = coverageMode ?? recommendMapCoverage(snapshot, world)
+  const projection = resolvedMode === 'sector'
+    ? deriveSectorMapProjection(world)
+    : OPERATIONAL_MAP_PROJECTION
+  const gridLabel = projection.gridStepMeters >= 1000
+    ? `${projection.gridStepMeters / 1000} km`
+    : `${projection.gridStepMeters} m`
+
   const summary = buildStatusSummary(snapshot)
 
   const figure = document.createElement('figure')
   figure.className = 'briefing-map tactical-map'
   figure.dataset.mission = snapshot.mission
   figure.dataset.tick = String(snapshot.tick)
+  figure.dataset.coverage = projection.mode
   if (snapshot.objective) figure.dataset.objective = snapshot.objective
 
   // Header
@@ -547,7 +644,7 @@ export function renderTacticalMap(
   heading.textContent = `${snapshot.missionTitle} · ${snapshot.sectorLabel}`
   const meta = document.createElement('span')
   meta.className = 'briefing-map__meta'
-  meta.textContent = 'North up · Grid 500 m'
+  meta.textContent = `North up · Grid ${gridLabel}`
   header.append(heading, meta)
 
   // Inline SVG reusing AG15 base cartography
@@ -604,7 +701,7 @@ export function renderTacticalMap(
   )
 
   const contoursGroup = svgEl('g', { class: 'briefing-map__contours', 'data-layer': 'contours' })
-  for (const contour of buildTerrainContourPaths(world, [12, 22, 34, 48])) {
+  for (const contour of buildTerrainContourPaths(world, [12, 22, 34, 48], 30, 25, projection)) {
     if (!contour.d) continue
     contoursGroup.append(
       svgEl('path', {
@@ -617,10 +714,10 @@ export function renderTacticalMap(
 
   const riverGroup = svgEl('g', { class: 'briefing-map__river-layer', 'data-layer': 'river' })
   riverGroup.append(
-    svgEl('path', { d: buildRiverPolygonPath(), class: 'briefing-map__river-fill' }),
-    svgEl('path', { d: buildRiverCenterPath(), class: 'briefing-map__river-sheen' }),
+    svgEl('path', { d: buildRiverPolygonPath(50, projection), class: 'briefing-map__river-fill' }),
+    svgEl('path', { d: buildRiverCenterPath(50, projection), class: 'briefing-map__river-sheen' }),
   )
-  const riverLabelPt = projectWorldToMap(sampleRiverCenterX(-120) + 72, -120)
+  const riverLabelPt = projectWorldToMap(sampleRiverCenterX(-120) + 72, -120, projection)
   riverGroup.append(
     svgEl(
       'text',
@@ -635,24 +732,27 @@ export function renderTacticalMap(
   )
   interior.append(riverGroup)
 
+  interior.append(buildBattlefieldFeaturesLayer(world, projection))
+  if (projection.mode === 'sector') {
+    interior.append(buildSectorBoundsLayer(world, projection))
+  }
   interior.append(
-    buildBattlefieldFeaturesLayer(world),
-    buildLandmarksLayer(world),
-    buildCaptureLineLayer(snapshot.captureLineZ),
-    buildAirfieldLayer(world, snapshot.homeAirfieldLabel),
-    buildObjectiveOverlay(snapshot, world),
+    buildLandmarksLayer(world, projection),
+    buildCaptureLineLayer(snapshot.captureLineZ, projection),
+    buildAirfieldLayer(world, snapshot.homeAirfieldLabel, projection),
+    buildObjectiveOverlay(snapshot, world, projection),
   )
 
-  const returnOverlay = buildReturnOverlay(snapshot)
+  const returnOverlay = buildReturnOverlay(snapshot, projection)
   if (returnOverlay) interior.append(returnOverlay)
 
   interior.append(
-    buildContactsLayer(snapshot),
+    buildContactsLayer(snapshot, projection),
     buildNorthArrow(),
-    buildScaleBar(),
+    buildScaleBar(projection),
   )
 
-  svg.append(interior, buildNeatlineAndGrid())
+  svg.append(interior, buildNeatlineAndGrid(projection))
 
   // Sidebar caption: status ledger, legend & visibility disclosure
   const caption = document.createElement('figcaption')
@@ -662,7 +762,7 @@ export function renderTacticalMap(
   dl.className = 'tactical-map__readout'
   addReadoutRow(
     dl,
-    summary.isReturnAlert ? 'Return' : 'Orders',
+    snapshot.mission === 'free-flight' ? 'Sector' : summary.isReturnAlert ? 'Return' : 'Orders',
     summary.missionStatus,
     'mission-status',
     summary.isReturnAlert ? 'tactical-map__readout-row--return' : undefined,
@@ -712,7 +812,9 @@ export function renderTacticalMap(
   addLegendItem(legend, 'apron', 'Service apron')
   if (snapshot.mission === 'patrol') addLegendItem(legend, 'patrol', 'Patrol circle (300 m)')
   else if (snapshot.mission === 'defence') addLegendItem(legend, 'defence', 'Defence ring (1 km)')
-  else if (!snapshot.interceptTargetSpotted && !snapshot.objective) {
+  else if (snapshot.mission === 'recon') addLegendItem(legend, 'patrol', 'Recon target (450 m)')
+  else if (snapshot.mission === 'escort') addLegendItem(legend, 'patrol', 'Escort route (3 WPs)')
+  else if (snapshot.mission === 'intercept' && !snapshot.interceptTargetSpotted && !snapshot.objective) {
     addLegendItem(legend, 'intercept', 'Search sector (schematic)')
   }
   if (snapshot.home.highlightReturn) {
