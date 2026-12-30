@@ -2,9 +2,12 @@
 
 DS19 is an isolated, deterministic flight-control library. It does not change the live game, HUD, missions, saves, shared physics or Astra19 sector work. It reads flight observations, runway/field geometry and runway occupancy, then emits ordinary player controls (`roll`, `pitch`, `power`, `brake`, with `boost: false` and `fire: false`). All trials advance the real production Camel `Flight.tick` at 60 Hz with the actual gear, terrain, collision, stall and touchdown rules. No poses are written after scenario initialization.
 
+DS20 now connects this controller to the live campaign wingman's Return to Base order through a separate [live adapter](WINGMAN_RETURN.md); the isolated library and its manifest remain unchanged.
+
 ## Modules and API
 
 - `src/ai/wingman-landing.ts` — `createWingmanLandingController()` and exported observation/field/occupancy/decision types. The controller is resettable (`reset()`), cancellable (`cancel()`), exposes a readable `phase`, `goArounds` and `landingDirection`, and has no randomness or frame-time dependency.
+- `src/ai/wingman-landing-field.ts` — lightweight shared `VERT_GALANT_FIELD` geometry and runway query used by the harness and the DS20 live adapter without pulling trial code into the game bundle.
 - `src/ai/wingman-landing-manifest.ts` — the immutable 24-start manifest established before tuning.
 - `src/ai/wingman-landing-harness.ts` — fixed-step trial harness, real Camel gear, 180-second classification, three-second Parked confirmation, render-cadence sampling and replay digest.
 - `src/ai/wingman-landing.test.ts` — fast CI regressions (manifest target, blocked runway cases, cancellation, reset/replay, render cadence).
@@ -157,4 +160,4 @@ Timings vary with machine load; no browser, rendering or DOM cost is included. N
 - **Aircraft generality:** throttle feed-forward uses Camel drag/thrust numbers (`0.0028`, `7`, `9.81`) and the controller passes field geometry supplied by the caller; another aircraft profile would need retuning or a configuration object.
 - **Conservative flare length:** the gentle flare starts at 8 m clearance and touches down roughly 125 m beyond the nominal aim point (stopping about another 25 m later). That is well inside the 600 m Vert Galant strip with over 250 m remaining, but shorter strips would need a tighter flare.
 - **No wind/flaps/ground-effect model:** the current simulation has none, so the controller does not compensate for crosswind, gusts or runway surface condition.
-- **Scope:** this is an isolated controller tested against real `Flight` physics; it is intentionally not wired into live missions, HUD, campaign saves or formation combat yet.
+- **Scope:** this isolated controller remains unchanged and is tested against real `Flight` physics. DS20 wires it into the campaign wingman's Return to Base order, runway priority, ground taxi and No. 2 HUD readout; see [WINGMAN_RETURN.md](WINGMAN_RETURN.md).

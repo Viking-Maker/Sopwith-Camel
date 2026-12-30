@@ -590,7 +590,7 @@ async function start() {
     if (team) team.session.paused = paused || inReport || !signals.hidden
     document.body.classList.toggle('patrol', !!team && !team.spectating)
     element('cycle').hidden = !team || team.spectating
-    element('orders').hidden = !team || team.session.solo || team.spectating || team.planes.wingman.damage.destroyed
+    element('orders').hidden = !team || team.session.solo || team.spectating || team.session.wingmanLanded || team.planes.wingman.damage.destroyed
     element('focusBtn').hidden = !encounter.active || game.grounded || !!team?.spectating
     element('brakeBtn').hidden = !!team?.spectating || (!game.grounded && game.clearance > 45)
     armed = false
@@ -773,7 +773,7 @@ async function start() {
 
   function openSignals(loss = false) {
     if (!team || team.session.solo || game.mode !== 'flying' || team.session.phase !== 'active' ||
-      team.spectating || team.planes.wingman.damage.destroyed) return
+      team.spectating || team.session.wingmanLanded || team.planes.wingman.damage.destroyed) return
     game.mode = 'ready'
     signalMenu(team, () => {
       signals.hidden = true
@@ -1290,8 +1290,9 @@ async function start() {
       const status = element('wingStatus')
       status.hidden = !display.flightInstruments && !signal && !team.spectating
       status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
-        : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal : 'No. 2 · ' + wing.status
-      element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating
+        : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal
+          : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
+      element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating || team.session.wingmanLanded
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
       element('combatHits').textContent = String(team.observer.stats.hits)
@@ -1662,8 +1663,8 @@ async function start() {
       spectating: current.spectating,
       report: current.session.report,
       planes: Object.fromEntries(roles.map(role => {
-        const { id, state, stats, status, order, damage } = current.planes[role]
-        return [role, { id, position: state.position.toArray(), stats, status, order, damage }]
+        const { id, state, stats, status, order, damage, returningToBase } = current.planes[role]
+        return [role, { id, position: state.position.toArray(), stats, status, order, damage, returningToBase }]
       })),
     }
   }
@@ -1762,7 +1763,42 @@ async function start() {
       lookY?: number
       rear?: boolean
     }) {
-      if (team) return false
+      if (team) {
+        if (game.mode !== 'flying') fly()
+        const states = new Set([game.state, team.planes.player.state])
+        for (const state of states) {
+          const mutable = state as unknown as {
+            position: Vector3; orientation: Quaternion
+            speed: number; pitchRate: number; rollRate: number
+          }
+          if (options.position) mutable.position.set(options.position.x, options.position.y, options.position.z)
+          mutable.orientation.setFromAxisAngle(new Vector3(0, 1, 0), options.yaw ?? 0)
+          if (options.pitch) {
+            mutable.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), options.pitch))
+          }
+          if (options.bank) {
+            mutable.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), options.bank))
+          }
+          mutable.orientation.normalize()
+          mutable.speed = options.speed ?? (mutable.speed || 40)
+          mutable.pitchRate = 0
+          mutable.rollRate = 0
+        }
+        game.previous = game.state
+        game.phase = 'Airborne'
+        game.landing = undefined
+        if (options.throttle !== undefined) game.throttle = options.throttle
+        view.snapCamera()
+        const ctrl = {
+          roll: 0, pitch: 0, lookX: options.lookX ?? 0, lookY: options.lookY ?? 0, power: 0,
+          brake: false, focus: false, fire: false, assist: false, boost: false,
+          rear: !!options.rear, level: false, distance: false, camera: false, pause: false,
+        }
+        view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, team.hud, team)
+        updateReticle()
+        hud(performance.now())
+        return true
+      }
       if (game.mode !== 'flying') fly()
       const next = createFlightState(options.speed ?? (game.state.speed || 40))
       if (options.position) {
@@ -1790,6 +1826,13 @@ async function start() {
       view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud, team)
       updateReticle()
       hud(performance.now())
+      return true
+    },
+    crashEnemies() {
+      if (!team) return false
+      for (const role of ['enemyLead', 'enemyWing'] as const) {
+        team.session.aircraft(role).state.position.y = -10
+      }
       return true
     },
     applyTestDamage(
@@ -1887,13 +1930,15 @@ async function start() {
       hud(performance.now())
       return true
     },
-    stepTicks(ticks: number, trigger = false, focus = false) {
+    stepTicks(ticks: number, trigger = false, focus = false, render = true) {
       if (team) {
         const ctrl = { ...readControls({ status: 'disconnected' }, keys, tuning), fire: trigger, focus }
         for (let i = 0; i < ticks && game.mode === 'flying'; i++) advanceTeam(STEP_SECONDS, ctrl)
-        view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, team.hud, team)
-        updateReticle()
-        hud(performance.now())
+        if (render) {
+          view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, team.hud, team)
+          updateReticle()
+          hud(performance.now())
+        }
         return team.observer.stats
       }
       if (isDogfightMode && dogfight && dogfight.phase === 'observing' && game.mode === 'crashed') {

@@ -1,5 +1,9 @@
 # Work queue
 
+## DS20 · In review
+
+Return to Base now flies a real campaign landing with player runway priority, ground taxi clear and concise No. 2 status feedback. See [WINGMAN_RETURN.md](WINGMAN_RETURN.md). Review the dedicated simulation, campaign integration and Chromium checks; physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
+
 ## #83 and #84 · In review
 
 Check campaign range isolation, the compass order and wingman signal spacing during approach and servicing on the required devices.
