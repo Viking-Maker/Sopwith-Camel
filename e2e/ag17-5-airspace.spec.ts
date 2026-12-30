@@ -387,15 +387,16 @@ test('AG17.5 Boundary haze, 4 km / 20 km active terrain surface alignment, and f
   await page.waitForFunction(() => Boolean((window as unknown as { __FLIGHT__?: unknown }).__FLIGHT__))
   await page.locator('#launch').click()
 
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.setFrozen(true))
   await poseFlight(page, { position: { x: 0, y: 260, z: -3610 }, yaw: 0, speed: 45 })
-  await page.waitForTimeout(350)
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.stepControls(2, {}, true))
   const boundaryChase = await getFlightState(page)
   expect(boundaryChase.returning).toBe(true)
   expect(boundaryChase.haze.far).toBeLessThanOrEqual(4000 - boundaryChase.range)
   await maybeShot(page, '05-boundary-chase.png')
 
   await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.setCameraMode('cockpit', false))
-  await page.waitForTimeout(200)
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.stepControls(2, {}, true))
   const boundaryCockpit = await getFlightState(page)
   expect(boundaryCockpit.cameraMode).toBe('cockpit')
   expect(boundaryCockpit.haze.far).toBeLessThanOrEqual(4000 - boundaryCockpit.range)
@@ -408,6 +409,7 @@ test('AG17.5 Boundary haze, 4 km / 20 km active terrain surface alignment, and f
   await poseFlight(page, { position: { x: 0, y: 200, z: -3400 }, yaw: 0, speed: 40 })
   const surface8kmAt3400 = (await getFlightState(page)).surfaceY
   await poseFlight(page, { position: { x: 0, y: 260, z: 210 }, yaw: 0, speed: 40 })
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.setFrozen(false))
   const timing8km = await measureFrameTimes(page)
 
   // 2. 4 km fallback (?sector=4km): verify envelope, active 4 km terrain surface elevation, and turn-back at 1,600 m
@@ -418,6 +420,7 @@ test('AG17.5 Boundary haze, 4 km / 20 km active terrain surface alignment, and f
   expect(fallbackInit.sectorPreset).toBe('4km')
   expect(fallbackInit.envelope).toMatchObject({ sizeMeters: 4000, turnStart: 1600, release: 1400 })
   const timing4km = await measureFrameTimes(page)
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.setFrozen(true))
 
   await poseFlight(page, { position: { x: 0, y: 200, z: -1550 }, yaw: 0, speed: 42 })
   const at1550On4km = await getFlightState(page)
@@ -425,7 +428,7 @@ test('AG17.5 Boundary haze, 4 km / 20 km active terrain surface alignment, and f
   expect(at1550On4km.clearance).toBeCloseTo(at1550On4km.position.y - at1550On4km.surfaceY, 2)
 
   await poseFlight(page, { position: { x: 0, y: 300, z: -1605 }, yaw: 0, speed: 42 })
-  await page.waitForTimeout(350)
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.stepControls(2, {}, true))
   const fallbackTurn = await getFlightState(page)
   expect(fallbackTurn.returning).toBe(true)
 
@@ -437,6 +440,7 @@ test('AG17.5 Boundary haze, 4 km / 20 km active terrain surface alignment, and f
   expect(largeInit.sectorPreset).toBe('20km')
   expect(largeInit.envelope).toMatchObject({ sizeMeters: 20000, turnStart: 9600, release: 9400 })
 
+  await page.evaluate(() => (window as unknown as { __FLIGHT__: FlightDebugApi }).__FLIGHT__.setFrozen(true))
   await poseFlight(page, { position: { x: 0, y: 200, z: -3400 }, yaw: 0, speed: 42 })
   const at3400On20km = await getFlightState(page)
   expect(Math.abs(at3400On20km.surfaceY - surface8kmAt3400)).toBeGreaterThan(25)
