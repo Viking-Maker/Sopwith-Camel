@@ -5,6 +5,7 @@ import type { Flight } from '../flight/simulation'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { AirfieldService } from '../simulation/airfield'
 import { CombatSession, aircraftIds, type CombatTick } from '../simulation/combat-session'
+import { wingmanDeparturePose } from '../simulation/wingman-departure'
 import { isPointOnRunway, isPointInServiceZone, WESTERN_FRONT_AIRFIELD as home } from '../world/terrain'
 import type { Aircraft, Campaign, MissionResult, Pilot } from './campaign'
 import { sectorSummary } from './sector'
@@ -46,12 +47,13 @@ export class CampaignMission extends FieldOperations {
     const enemyLead = createFlightState(40)
     enemyLead.position.set(80, 240, orders[mission].z + sectorSummary(campaign).enemyAdvanceMetres)
     enemyLead.orientation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI)
-    const wingman = createFlightState(36)
-    wingman.position.set(-150, 170, 350)
+    const wingman = wing ? wingmanDeparturePose(flight.gear) : undefined
     this.session = new CombatSession(surface, {
       continuous: true, solo: !wing, difficulty, seed: campaign.seed + campaign.revision,
-      friendlyBase: { x: 0, z: 0 }, poses: { player: flight.state, enemyLead, wingman },
+      friendlyBase: { x: 0, z: 0 },
+      poses: { player: flight.state, enemyLead, ...(wingman ? { wingman } : {}) },
       wingmanReturn: { gear: flight.gear },
+      ...(wing ? { wingmanDeparture: { gear: flight.gear } } : {}),
     })
     this.session.bindFriendly('player', pilot.id, flight.damage!)
     this.wingFuel = wing?.plane.fuel ?? 1

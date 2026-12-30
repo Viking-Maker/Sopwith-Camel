@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- DS22 connects the [DS21 departure controller](docs/WINGMAN_DEPARTURE.md) to live campaign missions: a present wingman starts grounded at the east parking spot, taxis and holds for the player, takes off, joins and hands off to formation AI after a stable join, while preserving orders, damage, fuel, ammunition, Return to Base, early filing and player service without resetting the sortie. Replay traces and browser evidence are in `docs/screenshots/ds22/`.
+
 - D04 drives [engine smoke, cowling fire and fuel leaks](docs/DAMAGE_EFFECTS.md) from the actual damage snapshot through the pooled `DamageEffects` renderer. Adds D03-aligned cowl/fuel anchors on the Camel and Fokker Dr.I, white fuel vapour, heavy engine-out oil smoke, short player cowl-side flames clear of the upper wing/sight/forward view, structural-breakup versus burning-loss distinction, and per-source cleanup for repair, extinguishing, aircraft swaps, view changes and restarts. One pooled renderer now serves all four 2v2 aircraft at 3 constant instanced draw calls with 2v2 cost unchanged against the intact scenario; captures are in `docs/screenshots/d04/`.
 
 - D03 extends the snapshot-driven [in-world visual damage](docs/DAMAGE_VISUALS.md) layer to fuselage structure, engine cowling, fuel tank area and gun mounts on the Camel and Fokker Dr.I. Localized punctures, torn fabric, cowling damage, restrained oil marks, leaking-only fuel staining and gun-mount debris follow existing thresholds and snapshot fields, stay deterministic across repair/restart/quality/replacement, and clear cleanly; the old HUD damage panel, pilot pose, animated fire/smoke and audio are retained for later slices. Captures are in `docs/screenshots/d03/`.

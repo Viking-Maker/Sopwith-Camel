@@ -1,6 +1,6 @@
 # DS20 · Campaign Wingman Return to Base
 
-DS20 connects the accepted [DS19 landing controller](WINGMAN_LANDING.md) to the live campaign wingman's **Return to Base** order. It does not change the strategic campaign rules, save format, combat scoring, damage model or the standalone C11/C12 modes. The player remains in manual flight while the living wingman flies a real approach, gives the player runway priority, taxis clear using ordinary ground controls and reports concise status through the existing No. 2 readout.
+DS20 connects the accepted [DS19 landing controller](WINGMAN_LANDING.md) to the live campaign wingman's **Return to Base** order. It does not change the strategic campaign rules, save format, combat scoring, damage model or the standalone C11/C12 modes. The player remains in manual flight while the living wingman flies a real approach, gives the player runway priority, taxis clear using ordinary ground controls and reports concise status through the existing No. 2 readout. For the live campaign wingman's ground start, player-priority departure and join before Return to Base, see [DS22 live departure](WINGMAN_DEPARTURE.md#ds22---live-campaign-wingman-departure-and-formation-join).
 
 ## Modules and handoff
 
@@ -33,7 +33,7 @@ Each fixed simulation tick performs exactly one control update and one Camel phy
 3. The shared `AircraftDamage` object continues to advance fire/damage in `Sortie`; hits, shots, ammunition expenditure, pilot attribution, sortie statistics and orders remain owned by the existing session. The adapter never emits `boost` or `fire`.
 4. Pause returns `null` before any controller or physics work; resume continues the same fixed-step state. Frame/render cadence cannot change physics. Cancellation and reissue read the current pose, speed, rates and throttle from the live wingman, never a saved manifest pose.
 
-The campaign wingman starts at `(-150, 170, 350)`, heading north at 36 m/s. This is outside the 24-start DS19 manifest and is explicitly covered by the regression suite. The controller is only attached when `wingmanReturn` is configured (campaign missions); standalone 2v2 Patrol keeps the original C10 return steering and solo flights reject the order.
+The DS20 campaign integration tests originally covered an airborne campaign wingman starting at `(-150, 170, 350)`, heading north at 36 m/s, outside the 24-start DS19 manifest. DS22 now starts a present campaign wingman on the ground at the east parking spot and hands it to the formation AI after departure and join; Return to Base uses the same live `WingmanReturn` adapter from whatever airborne state the wingman holds at the order, and the updated campaign tests still cover holding, go-around, landing, taxi, parking, player service, early filing and loss. The controller is only attached when `wingmanReturn` is configured (campaign missions); standalone 2v2 Patrol keeps the original C10 return steering and solo flights reject the order.
 
 ## Runway priority and occupancy
 
