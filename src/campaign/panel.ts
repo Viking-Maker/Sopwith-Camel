@@ -281,7 +281,7 @@ export function campaignPanel(exit: () => void) {
     function rollView() {
       const { body: rollBody, footer: rollFooter } = sheet(null, c.date, () => headquarters(c))
       panel.classList.add('campaign-paper--roll')
-      rollBody.append(createSquadronRoll(c.pilots, c.squadron.playerId))
+      rollBody.append(createSquadronRoll(c.pilots, c.squadron.playerId, c.history))
       const backButton = button('Back', () => headquarters(c))
       rollFooter.append(backButton)
       attachPaging(rollBody, rollFooter, backButton)
