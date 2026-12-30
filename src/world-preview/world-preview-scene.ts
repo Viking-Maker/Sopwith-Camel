@@ -3,10 +3,12 @@ import {
   createCountrysideWorld,
   createWorldTextureSet,
   getAtmospherePalette,
+  getWesternFrontWorldSpec,
   sampleTerrainHeight,
-  WESTERN_FRONT_WORLD_SPEC,
   type CountrysideWorldInstance,
+  type CountrysideWorldSpec,
   type WorldQualityPreset,
+  type WorldSectorPreset,
   type WorldStats,
   type WorldTimeOfDay,
 } from '../world/index.ts'
@@ -20,6 +22,8 @@ import {
 
 export interface WorldPreviewMetrics {
   readonly world: WorldStats
+  readonly sectorPreset: WorldSectorPreset
+  readonly sizeMeters: number
   readonly sceneTriangles: number
   readonly sceneDrawCalls: number
   readonly cameraAltitude: number
@@ -27,11 +31,13 @@ export interface WorldPreviewMetrics {
 
 export interface WorldPreviewSceneController {
   readonly canvas: HTMLCanvasElement
+  getSpec(): CountrysideWorldSpec
   setPreset(id: WorldViewPresetId, immediate?: boolean): void
   orbitBy(deltaAzimuth: number, deltaElevation: number): void
   panBy(forwardMeters: number, rightMeters: number): void
   zoomBy(factorOrDelta: number): void
   setQuality(quality: WorldQualityPreset): void
+  setSectorPreset(sectorPreset: WorldSectorPreset): void
   setTimeOfDay(timeOfDay: WorldTimeOfDay): void
   setWind(speedMps: number, directionRad: number): void
   setWireframe(enabled: boolean): void
@@ -44,10 +50,13 @@ export interface WorldPreviewSceneController {
 
 /**
  * Mount the interactive Three.js Western Front countryside & airfield preview scene.
- * Independent of flight physics; supports Orbit/Pan/Zoom, quality presets, time-of-day lighting,
- * animated windsock & cloud drift, runway/service zone guides, wireframe, and telemetry.
+ * Independent of flight physics; supports Orbit/Pan/Zoom, quality presets, sector size comparison,
+ * time-of-day lighting, animated windsock & cloud drift, runway/service zone guides, wireframe, and telemetry.
  */
-export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSceneController {
+export function createWorldPreviewScene(
+  container: HTMLElement,
+  initialSectorPreset: WorldSectorPreset = '8km',
+): WorldPreviewSceneController {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
@@ -70,7 +79,7 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
     46,
     Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
     1.0,
-    5200,
+    9200,
   )
 
   const hemiLight = new THREE.HemisphereLight('#dbe9f7', '#6e6d4a', 1.0)
@@ -90,8 +99,8 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
   scene.add(sunLight)
 
   // Sky dome (switches painted morning/midday/dusk gradient textures cleanly)
-  const skyTextures = createWorldTextureSet('low', WESTERN_FRONT_WORLD_SPEC)
-  const skyGeo = new THREE.SphereGeometry(2650, 24, 16)
+  const skyTextures = createWorldTextureSet('low', getWesternFrontWorldSpec('4km'))
+  const skyGeo = new THREE.SphereGeometry(6200, 24, 16)
   const skyMat = new THREE.MeshBasicMaterial({
     map: skyTextures.getSkyMap('morning'),
     side: THREE.BackSide,
@@ -103,6 +112,8 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
   scene.add(skyMesh)
 
   let quality: WorldQualityPreset = 'high'
+  let sectorPreset: WorldSectorPreset = initialSectorPreset
+  let currentSpec: CountrysideWorldSpec = getWesternFrontWorldSpec(sectorPreset)
   let timeOfDay: WorldTimeOfDay = 'morning'
   let windSpeedMps = 6.5
   let windDirectionRad = 0.32
@@ -110,10 +121,15 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
   let showZoneGuides = false
   let world: CountrysideWorldInstance | null = null
 
+  function getMaxTargetRadius(): number {
+    return Math.max(1550, Math.round(currentSpec.sizeMeters * 0.44))
+  }
+
   function applyAtmosphere(mood: WorldTimeOfDay): void {
     const pal = getAtmospherePalette(mood)
+    const fogScale = sectorPreset === '20km' ? 1.55 : sectorPreset === '8km' ? 1.18 : 0.85
     scene.background = new THREE.Color(pal.skyColor)
-    scene.fog = new THREE.Fog(pal.fogColor, pal.fogNear, pal.fogFar)
+    scene.fog = new THREE.Fog(pal.fogColor, pal.fogNear, Math.round(pal.fogFar * fogScale))
     sunLight.position.set(pal.sunPosition[0], pal.sunPosition[1], pal.sunPosition[2])
     sunLight.color.set(pal.sunColor)
     sunLight.intensity = pal.sunIntensity
@@ -132,12 +148,17 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
       world.dispose()
       world = null
     }
-    world = createCountrysideWorld({
-      quality,
-      timeOfDay,
-      showZoneGuides,
-      castShadows: quality !== 'low',
-    })
+    currentSpec = getWesternFrontWorldSpec(sectorPreset)
+    world = createCountrysideWorld(
+      {
+        quality,
+        sectorPreset,
+        timeOfDay,
+        showZoneGuides,
+        castShadows: quality !== 'low',
+      },
+      currentSpec,
+    )
     world.setEnvironment({ windSpeedMps, windDirectionRad, timeOfDay })
     world.setWireframe(wireframe)
     scene.add(world.root)
@@ -168,7 +189,7 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
     const cosEl = Math.cos(elevation)
     const cx = target[0] + distance * cosEl * Math.sin(azimuth)
     const cz = target[2] + distance * cosEl * Math.cos(azimuth)
-    const groundAtCam = sampleTerrainHeight(cx, cz, WESTERN_FRONT_WORLD_SPEC)
+    const groundAtCam = sampleTerrainHeight(cx, cz, currentSpec)
     const cy = Math.max(groundAtCam + 4.0, target[1] + distance * Math.sin(elevation))
 
     camera.position.set(cx, cy, cz)
@@ -213,14 +234,20 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
 
   return {
     canvas: renderer.domElement,
+    getSpec() {
+      return currentSpec
+    },
     setPreset(id: WorldViewPresetId, immediate = false) {
       const preset = getWorldViewPreset(id)
-      targetOrbit = clampWorldOrbit({
-        azimuth: preset.azimuth,
-        elevation: preset.elevation,
-        distance: preset.distance,
-        target: [...preset.target],
-      })
+      targetOrbit = clampWorldOrbit(
+        {
+          azimuth: preset.azimuth,
+          elevation: preset.elevation,
+          distance: preset.distance,
+          target: [...preset.target],
+        },
+        getMaxTargetRadius(),
+      )
       if (immediate) {
         currentOrbit = {
           azimuth: targetOrbit.azimuth,
@@ -232,11 +259,14 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
       }
     },
     orbitBy(deltaAzimuth: number, deltaElevation: number) {
-      targetOrbit = clampWorldOrbit({
-        ...targetOrbit,
-        azimuth: targetOrbit.azimuth + deltaAzimuth,
-        elevation: targetOrbit.elevation + deltaElevation,
-      })
+      targetOrbit = clampWorldOrbit(
+        {
+          ...targetOrbit,
+          azimuth: targetOrbit.azimuth + deltaAzimuth,
+          elevation: targetOrbit.elevation + deltaElevation,
+        },
+        getMaxTargetRadius(),
+      )
     },
     panBy(forwardMeters: number, rightMeters: number) {
       // Forward is looking from camera toward target (-sin(az), -cos(az)); right is (+cos(az), -sin(az))
@@ -245,22 +275,37 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
       const dz = -Math.cos(az) * forwardMeters - Math.sin(az) * rightMeters
       const nx = targetOrbit.target[0] + dx
       const nz = targetOrbit.target[2] + dz
-      const ny = Math.max(0, sampleTerrainHeight(nx, nz, WESTERN_FRONT_WORLD_SPEC)) + 6
-      targetOrbit = clampWorldOrbit({
-        ...targetOrbit,
-        target: [nx, ny, nz],
-      })
+      const ny = Math.max(0, sampleTerrainHeight(nx, nz, currentSpec)) + 6
+      targetOrbit = clampWorldOrbit(
+        {
+          ...targetOrbit,
+          target: [nx, ny, nz],
+        },
+        getMaxTargetRadius(),
+      )
     },
     zoomBy(deltaMeters: number) {
-      targetOrbit = clampWorldOrbit({
-        ...targetOrbit,
-        distance: targetOrbit.distance + deltaMeters,
-      })
+      targetOrbit = clampWorldOrbit(
+        {
+          ...targetOrbit,
+          distance: targetOrbit.distance + deltaMeters,
+        },
+        getMaxTargetRadius(),
+      )
     },
     setQuality(nextQuality: WorldQualityPreset) {
       if (quality === nextQuality) return
       quality = nextQuality
       mountWorld()
+    },
+    setSectorPreset(nextSector: WorldSectorPreset) {
+      if (sectorPreset === nextSector) return
+      sectorPreset = nextSector
+      mountWorld()
+      applyAtmosphere(timeOfDay)
+      targetOrbit = clampWorldOrbit(targetOrbit, getMaxTargetRadius())
+      currentOrbit = clampWorldOrbit(currentOrbit, getMaxTargetRadius())
+      syncCamera()
     },
     setTimeOfDay(nextTime: WorldTimeOfDay) {
       if (timeOfDay === nextTime) return
@@ -287,6 +332,8 @@ export function createWorldPreviewScene(container: HTMLElement): WorldPreviewSce
     getMetrics(): WorldPreviewMetrics {
       return {
         world: world!.getStats(),
+        sectorPreset,
+        sizeMeters: currentSpec.sizeMeters,
         sceneTriangles: renderer.info.render.triangles,
         sceneDrawCalls: renderer.info.render.calls,
         cameraAltitude: Math.round(camera.position.y),

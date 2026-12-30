@@ -3,9 +3,13 @@ import type {
   CountrysideWorldSpec,
   TerrainSurfaceType,
   WorldBounds2D,
+  WorldLandmark,
+  WorldRoutePolyline,
+  WorldSectorPreset,
+  WorldTrenchLine,
 } from './types.ts'
 
-/** Primary friendly RFC forward airfield & surrounding 4 km x 4 km Picardy/Flanders countryside basin. */
+/** Primary friendly RFC forward airfield & surrounding Picardy/Flanders countryside basin. */
 export const WESTERN_FRONT_AIRFIELD: AirfieldSpec = {
   id: 'vert-galant-rfc',
   name: 'Vert Galant Forward Field',
@@ -36,21 +40,256 @@ export const WESTERN_FRONT_AIRFIELD: AirfieldSpec = {
   ],
 }
 
-export const WESTERN_FRONT_WORLD_SPEC: CountrysideWorldSpec = {
-  id: 'western-front-countryside-v1',
-  name: 'Picardy & Flanders Airfield Sector',
-  seed: 191707,
-  sizeMeters: 4000,
-  riverWaterLevel: -4.2,
-  airfield: WESTERN_FRONT_AIRFIELD,
-  landmarks: [
-    { id: 'airfield', name: 'Vert Galant RFC Airfield', kind: 'airfield', position: [0, 0, 0] },
-    { id: 'river-bridge', name: 'Somme Stone Bridge', kind: 'bridge', position: [707, -1.5, -520] },
-    { id: 'north-village', name: 'Saint-Leger Hamlet', kind: 'village', position: [380, 7, -690] },
-    { id: 'south-village', name: 'Beauval Church Village', kind: 'village', position: [-540, 11, 560] },
-    { id: 'east-farm', name: 'La Ferme Rouge', kind: 'village', position: [960, 14, 180] },
-    { id: 'west-woods', name: 'Bois de la Cote', kind: 'forest', position: [-780, 18, -420] },
-  ],
+const BASELINE_LANDMARKS: readonly WorldLandmark[] = [
+  { id: 'airfield', name: 'Vert Galant RFC Airfield', kind: 'airfield', faction: 'allied', position: [0, 0, 0] },
+  { id: 'river-bridge', name: 'Somme Stone Bridge', kind: 'bridge', faction: 'neutral', position: [707, -1.5, -520] },
+  { id: 'north-village', name: 'Saint-Leger Hamlet', kind: 'village', faction: 'neutral', position: [380, 7, -690] },
+  { id: 'south-village', name: 'Beauval Church Village', kind: 'village', faction: 'allied', position: [-540, 11, 560] },
+  { id: 'east-farm', name: 'La Ferme Rouge', kind: 'village', faction: 'neutral', position: [960, 14, 180] },
+  { id: 'west-woods', name: 'Bois de la Cote', kind: 'forest', faction: 'neutral', position: [-780, 18, -420] },
+]
+
+const EXPANDED_OPERATIONAL_LANDMARKS: readonly WorldLandmark[] = [
+  ...BASELINE_LANDMARKS,
+  { id: 'forward-depot', name: 'Vert Galant Depot', kind: 'depot', faction: 'allied', position: [-420, 9, -520] },
+  { id: 'front-trenches', name: 'Somme Front Line', kind: 'trench', faction: 'allied', position: [-460, 14, -1040] },
+  { id: 'field-battery', name: 'Allied Field Battery', kind: 'artillery', faction: 'allied', position: [-1080, 18, -820] },
+]
+
+const EXPANDED_8KM_OUTER_LANDMARKS: readonly WorldLandmark[] = [
+  { id: 'german-forward-strip', name: 'Bapaume Forward Strip', kind: 'airfield', faction: 'central', position: [520, 14, -2550] },
+  { id: 'albert-railhead', name: 'Albert Railhead', kind: 'village', faction: 'allied', position: [-2150, 16, 1650] },
+  { id: 'pozieres-crossroads', name: 'Pozières Crossroads', kind: 'village', faction: 'central', position: [1750, 20, -1950] },
+  { id: 'thiepval-ridge', name: 'Thiepval Ridge Trenches', kind: 'trench', faction: 'central', position: [-1650, 24, -2050] },
+  { id: 'north-bridge', name: 'Bray Stone Crossing', kind: 'bridge', faction: 'neutral', position: [835, -1.5, -1820] },
+  { id: 'corbie-woods', name: "Bois d'Albert", kind: 'forest', faction: 'allied', position: [-2200, 18, -650] },
+  { id: 'east-depot', name: 'Péronne Supply Yard', kind: 'depot', faction: 'central', position: [2250, 18, 1100] },
+  { id: 'doullens-mill', name: 'Doullens Mill', kind: 'village', faction: 'allied', position: [160, 14, 2250] },
+]
+
+const EXPERIMENT_20KM_OUTER_LANDMARKS: readonly WorldLandmark[] = [
+  ...EXPANDED_8KM_OUTER_LANDMARKS,
+  { id: 'arras-road-village', name: 'Arras Road Village', kind: 'village', faction: 'allied', position: [-4800, 26, -3400] },
+  { id: 'cambrai-strip', name: 'Cambrai Jasta Field', kind: 'airfield', faction: 'central', position: [4200, 22, -6200] },
+  { id: 'amiens-crossing', name: 'Amiens Canal Crossing', kind: 'village', faction: 'allied', position: [-5400, 20, 4800] },
+  { id: 'bapaume-woods', name: 'Bois de Bapaume', kind: 'forest', faction: 'central', position: [5600, 28, -2800] },
+  { id: 'st-quentin-depot', name: 'St-Quentin Rail Depot', kind: 'depot', faction: 'central', position: [6200, 24, 3900] },
+]
+
+const BASELINE_ROUTES: readonly WorldRoutePolyline[] = [
+  {
+    id: 'south-west-road',
+    name: 'Beauval Country Road',
+    kind: 'road',
+    points: [[-128, 120], [-240, 260], [-540, 560], [-1200, 1050]],
+  },
+  {
+    id: 'north-east-road',
+    name: 'Somme Bridge Road',
+    kind: 'road',
+    points: [[-125, -135], [-100, -420], [380, -690], [575, -480], [840, -560], [960, 180], [1480, 720]],
+  },
+]
+
+const EXPANDED_8KM_ROUTES: readonly WorldRoutePolyline[] = [
+  {
+    id: 'south-west-road',
+    name: 'Albert–Beauval Supply Road',
+    kind: 'supply-road',
+    points: [[-128, 120], [-240, 260], [-540, 560], [-1200, 1050], [-2150, 1650], [-3400, 2450]],
+  },
+  {
+    id: 'north-east-road',
+    name: 'Somme Bridge Road',
+    kind: 'road',
+    points: [
+      [-125, -135],
+      [-100, -420],
+      [380, -690],
+      [575, -480],
+      [840, -560],
+      [960, 180],
+      [1480, 720],
+      [2250, 1100],
+      [3400, 1520],
+    ],
+  },
+  {
+    id: 'depot-supply-spur',
+    name: 'Forward Depot Supply Spur',
+    kind: 'supply-road',
+    points: [[-125, -135], [-260, -340], [-420, -520], [-760, -690], [-1080, -820], [-1450, -920]],
+  },
+  {
+    id: 'somme-supply-rail',
+    name: 'Picardy Supply Railway',
+    kind: 'railway',
+    points: [
+      [-3500, 2150],
+      [-2150, 1650],
+      [-1150, 1020],
+      [-720, 680],
+      [-510, 260],
+      [-460, -140],
+      [-420, -520],
+    ],
+  },
+  {
+    id: 'rear-supply-rail',
+    name: 'Rear Logistics Railway',
+    kind: 'railway',
+    points: [
+      [-720, 680],
+      [-180, 790],
+      [420, 860],
+      [1240, 960],
+      [2250, 1100],
+      [3500, 1280],
+    ],
+  },
+  {
+    id: 'northern-enemy-supply-road',
+    name: 'Bapaume–Pozières Supply Road',
+    kind: 'supply-road',
+    points: [
+      [-2400, -2100],
+      [-1650, -2050],
+      [-320, -2250],
+      [520, -2550],
+      [835, -1820],
+      [1750, -1950],
+      [3200, -1650],
+    ],
+  },
+]
+
+const EXPANDED_8KM_TRENCHES: readonly WorldTrenchLine[] = [
+  {
+    id: 'allied-front-west',
+    name: 'Allied Front Line (West)',
+    faction: 'allied',
+    points: [
+      [-3400, -1160],
+      [-2450, -1080],
+      [-1480, -1020],
+      [-1120, -1045],
+      [-780, -1015],
+      [-460, -1040],
+      [-140, -1020],
+      [220, -1055],
+      [510, -1025],
+    ],
+  },
+  {
+    id: 'allied-front-east',
+    name: 'Allied Front Line (East)',
+    faction: 'allied',
+    points: [
+      [840, -1020],
+      [1180, -1055],
+      [1520, -1035],
+      [2280, -1095],
+      [3400, -1140],
+    ],
+  },
+  {
+    id: 'central-front-west',
+    name: 'Central Powers Front Line (West)',
+    faction: 'central',
+    points: [
+      [-3400, -1340],
+      [-2450, -1255],
+      [-1480, -1195],
+      [-1100, -1225],
+      [-760, -1190],
+      [-440, -1215],
+      [-110, -1195],
+      [240, -1230],
+      [535, -1205],
+    ],
+  },
+  {
+    id: 'central-front-east',
+    name: 'Central Powers Front Line (East)',
+    faction: 'central',
+    points: [
+      [870, -1205],
+      [1210, -1235],
+      [1560, -1215],
+      [2320, -1275],
+      [3400, -1320],
+    ],
+  },
+  {
+    id: 'central-reserve-line',
+    name: 'Thiepval Reserve Trench',
+    faction: 'central',
+    points: [
+      [-3100, -2120],
+      [-2100, -2060],
+      [-1650, -2050],
+      [-920, -1980],
+      [-180, -2020],
+      [480, -1960],
+    ],
+  },
+]
+
+export const WORLD_SECTOR_PRESETS: readonly WorldSectorPreset[] = ['4km', '8km', '20km']
+
+export const WESTERN_FRONT_SECTOR_SPECS: Record<WorldSectorPreset, CountrysideWorldSpec> = {
+  '4km': {
+    id: 'western-front-countryside-v1',
+    name: 'Picardy & Flanders Airfield Sector (4 km Baseline)',
+    sectorPreset: '4km',
+    seed: 191707,
+    sizeMeters: 4000,
+    riverWaterLevel: -4.2,
+    airfield: WESTERN_FRONT_AIRFIELD,
+    landmarks: BASELINE_LANDMARKS,
+    extendedLandmarks: [],
+    routes: BASELINE_ROUTES,
+    trenches: [],
+  },
+  '8km': {
+    id: 'western-front-countryside-v2-8km',
+    name: 'Picardy & Somme Front Sector',
+    sectorPreset: '8km',
+    seed: 191707,
+    sizeMeters: 8000,
+    riverWaterLevel: -4.2,
+    airfield: WESTERN_FRONT_AIRFIELD,
+    landmarks: EXPANDED_OPERATIONAL_LANDMARKS,
+    extendedLandmarks: EXPANDED_8KM_OUTER_LANDMARKS,
+    routes: EXPANDED_8KM_ROUTES,
+    trenches: EXPANDED_8KM_TRENCHES,
+  },
+  '20km': {
+    id: 'western-front-countryside-exp-20km',
+    name: 'Picardy Theater Experiment (20 km)',
+    sectorPreset: '20km',
+    seed: 191707,
+    sizeMeters: 20000,
+    riverWaterLevel: -4.2,
+    airfield: WESTERN_FRONT_AIRFIELD,
+    landmarks: EXPANDED_OPERATIONAL_LANDMARKS,
+    extendedLandmarks: EXPERIMENT_20KM_OUTER_LANDMARKS,
+    routes: EXPANDED_8KM_ROUTES,
+    trenches: EXPANDED_8KM_TRENCHES,
+  },
+}
+
+/** Default playable expanded Western Front sector (8 km x 8 km production recommendation). */
+export const WESTERN_FRONT_WORLD_SPEC: CountrysideWorldSpec = WESTERN_FRONT_SECTOR_SPECS['8km']
+
+/** Retrieve a deterministic Western Front world specification by sector size preset. */
+export function getWesternFrontWorldSpec(preset: WorldSectorPreset = '8km'): CountrysideWorldSpec {
+  return WESTERN_FRONT_SECTOR_SPECS[preset]
+}
+
+/** Return both operational-zone and outer-sector landmarks for a world spec. */
+export function getAllWorldLandmarks(spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC): readonly WorldLandmark[] {
+  return spec.extendedLandmarks.length > 0 ? [...spec.landmarks, ...spec.extendedLandmarks] : spec.landmarks
 }
 
 /** Deterministic PRNG (Mulberry32) for reproducible tree, building, and cloud placement. */
@@ -69,6 +308,23 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t)
 }
 
+function distanceToPolyline(x: number, z: number, points: ReadonlyArray<readonly [number, number]>): number {
+  let bestSq = Infinity
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, az] = points[i]!
+    const [bx, bz] = points[i + 1]!
+    const dx = bx - ax
+    const dz = bz - az
+    const lenSq = dx * dx + dz * dz
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lenSq)) : 0
+    const px = ax + t * dx
+    const pz = az + t * dz
+    const dSq = (x - px) * (x - px) + (z - pz) * (z - pz)
+    if (dSq < bestSq) bestSq = dSq
+  }
+  return Math.sqrt(bestSq)
+}
+
 /**
  * Centerline X coordinate of the meandering Somme-inspired river as a function of Z.
  * Passes cleanly through x ≈ 707 at z = -520 (where the stone arch bridge crosses).
@@ -83,36 +339,50 @@ export function sampleRiverHalfWidth(z: number): number {
 }
 
 /**
- * Signed distance from the main country road linking the airfield west/north to the village and stone bridge.
+ * Signed distance from the main country and supply roads linking the airfield, villages, depot, and bridges.
  * Returns minimum perpendicular distance in meters.
  */
-export function distanceToCountryRoad(x: number, z: number): number {
-  // Road 1: Airfield apron exit (-128, 120) -> west-south to Beauval village (-540, 560)
-  // Road 2: Airfield north-west (-125, -135) -> Saint-Leger (380, -690) -> Stone Bridge (707, -520) -> East Farm (960, 180)
-  const segments: ReadonlyArray<readonly [number, number, number, number]> = [
-    [-128, 120, -240, 260],
-    [-240, 260, -540, 560],
-    [-540, 560, -1200, 1050],
-    [-125, -135, -100, -420],
-    [-100, -420, 380, -690],
-    [380, -690, 575, -480],
-    [575, -480, 840, -560],
-    [840, -560, 960, 180],
-    [960, 180, 1480, 720],
-  ]
-
-  let bestSq = Infinity
-  for (const [ax, az, bx, bz] of segments) {
-    const dx = bx - ax
-    const dz = bz - az
-    const lenSq = dx * dx + dz * dz
-    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lenSq)) : 0
-    const px = ax + t * dx
-    const pz = az + t * dz
-    const dSq = (x - px) * (x - px) + (z - pz) * (z - pz)
-    if (dSq < bestSq) bestSq = dSq
+export function distanceToCountryRoad(
+  x: number,
+  z: number,
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+): number {
+  let best = Infinity
+  for (const route of spec.routes) {
+    if (route.kind === 'railway') continue
+    const d = distanceToPolyline(x, z, route.points)
+    if (d < best) best = d
   }
-  return Math.sqrt(bestSq)
+  return best
+}
+
+/** Minimum perpendicular distance in meters to the Picardy supply railway network. */
+export function distanceToSupplyRailway(
+  x: number,
+  z: number,
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+): number {
+  let best = Infinity
+  for (const route of spec.routes) {
+    if (route.kind !== 'railway') continue
+    const d = distanceToPolyline(x, z, route.points)
+    if (d < best) best = d
+  }
+  return best
+}
+
+/** Minimum perpendicular distance in meters to any front-line or reserve trench belt. */
+export function distanceToTrenchBelt(
+  x: number,
+  z: number,
+  spec: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
+): number {
+  let best = Infinity
+  for (const trench of spec.trenches) {
+    const d = distanceToPolyline(x, z, trench.points)
+    if (d < best) best = d
+  }
+  return best
 }
 
 /** True when (x, z) lies inside the given 2D horizontal bounds. */
@@ -171,9 +441,15 @@ export function sampleTerrainHeight(
   const h3 = Math.cos((x * 0.0048 - z * 0.0039) + 0.7) * 4.2
   const h4 = Math.sin(x * 0.0082 + z * 0.0067) * 1.6
 
-  // Gentle perimeter framing ridges beyond 1,250 m so horizon looks rich and enclosed from altitude
+  // Framing ridges: preserve exact 4 km baseline rim when sizeMeters <= 4000,
+  // and scale smoothly to the outer horizon on expanded 8 km / 20 km sectors.
   const radial = Math.hypot(x, z)
-  const rimLift = smoothstep(1150, 1950, radial) * 42.0
+  const halfSize = spec.sizeMeters * 0.5
+  const rimLift =
+    spec.sizeMeters <= 4000
+      ? smoothstep(1150, 1950, radial) * 42.0
+      : smoothstep(1150, 2250, radial) * 16.0 +
+        smoothstep(halfSize * 0.58, halfSize * 0.96, radial) * 46.0
 
   // Base countryside elevation biased slightly above river valley
   let elevation = spec.airfield.elevation + (8.5 + h1 + h2 + h3 + h4 + rimLift) * hillMask
@@ -186,6 +462,16 @@ export function sampleTerrainHeight(
   const riverbedBlend = 1 - smoothstep(halfW * 0.55, halfW * 1.25, riverDist)
   const riverTargetY = spec.riverWaterLevel - 2.6 * riverbedBlend + 1.8 * (1 - riverbedBlend)
   elevation = elevation * (1 - valleyBlend) + riverTargetY * valleyBlend
+
+  // Gently grade secondary outer forward strips (e.g. Bapaume Forward Strip) so structures sit level
+  for (const lm of spec.extendedLandmarks) {
+    if (lm.kind !== 'airfield') continue
+    const stripDist = Math.hypot(x - lm.position[0], z - lm.position[2])
+    if (stripDist < 340) {
+      const stripBlend = 1 - smoothstep(170, 340, stripDist)
+      elevation = elevation * (1 - stripBlend) + lm.position[1] * stripBlend
+    }
+  }
 
   // Ensure the airfield blend dominates near the plateau edge
   elevation = spec.airfield.elevation + (elevation - spec.airfield.elevation) * hillMask
@@ -222,11 +508,17 @@ export function sampleSurfaceType(
   const riverDist = Math.abs(x - sampleRiverCenterX(z))
   if (riverDist < sampleRiverHalfWidth(z) * 0.92) return 'river'
 
-  if (distanceToCountryRoad(x, z) < 9.5) return 'road'
+  if (distanceToCountryRoad(x, z, spec) < 9.5) return 'road'
+  if (distanceToSupplyRailway(x, z, spec) < 7.5) return 'railway'
+  if (distanceToTrenchBelt(x, z, spec) < 18) return 'trench'
 
-  for (const lm of spec.landmarks) {
+  const allLandmarks = getAllWorldLandmarks(spec)
+  for (const lm of allLandmarks) {
     if (lm.kind === 'village' && Math.hypot(x - lm.position[0], z - lm.position[2]) < 145) {
       return 'village'
+    }
+    if (lm.kind === 'depot' && Math.hypot(x - lm.position[0], z - lm.position[2]) < 110) {
+      return 'depot'
     }
     if (lm.kind === 'forest' && Math.hypot(x - lm.position[0], z - lm.position[2]) < 240) {
       return 'forest'
