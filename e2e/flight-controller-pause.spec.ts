@@ -36,7 +36,7 @@ for (const patrol of [false, true]) {
         },
       })
     })
-    await page.goto(patrol ? '/flight/?mode=dogfight' : '/flight/')
+    await page.goto(patrol ? '/flight/?mode=dogfight&tracePause=1' : '/flight/')
     await page.waitForFunction(() => '__FLIGHT__' in window)
     if (patrol) {
       await page.locator('#pair').click()
@@ -58,5 +58,10 @@ for (const patrol of [false, true]) {
       expect(state).toMatchObject({ mode: 'flying', paused: false })
     }
     expect(await sample(page, 9)).toMatchObject({ mode: 'paused', paused: true })
+    if (patrol) {
+      await expect(page.locator('#reason')).toContainText('Input · Gamepad 9 · buttons 9')
+    } else {
+      await expect(page.locator('#reason')).not.toContainText('Input ·')
+    }
   })
 }

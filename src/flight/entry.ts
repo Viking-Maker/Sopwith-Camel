@@ -669,6 +669,18 @@ async function start() {
   let frames = 0
   let sample = last
   let reason = ''
+  // Opt-in, per page only. No controller identifiers, storage or uploads.
+  const tracePause = params.get('tracePause') === '1'
+  let pauseDetails = ''
+  function describePause(source: string) {
+    const { controller } = pollController(navigator)
+    const buttons = controller.status === 'connected'
+      ? controller.buttons.flatMap((button, i) =>
+        button.pressed || button.value > 0.25 ? [i] : []).join(',') || 'none'
+      : controller.status
+    const focus = document.hidden ? 'hidden' : document.hasFocus() ? 'focused' : 'blurred'
+    return 'Input · ' + source + ' · buttons ' + buttons + ' · ' + focus
+  }
   let frozen = false
   setCameraMode(cameraMode, false)
 
@@ -811,7 +823,7 @@ async function start() {
         element('restart').hidden = !mission.pauseAction
         reason ||= mission.pauseGuidance()
       }
-      element('reason').textContent = reason
+      element('reason').textContent = [reason, pauseDetails].filter(Boolean).join(' · ')
       if (isDogfightMode) {
         element('abandonConfirm').hidden = true
         dogfight?.cancelAbandon()
@@ -927,6 +939,7 @@ async function start() {
     closeTacticalMap(false)
     filing = saving = true
     game.mode = 'paused'
+    pauseDetails = ''
     reason = 'Filing mission report…'
     element('resume').hidden = true
     element('restart').hidden = true
@@ -972,7 +985,7 @@ async function start() {
     sync()
   }
 
-  function pause(why = '') {
+  function pause(why = '', source = why) {
     if (!signals.hidden) return
     if (tacticalMapOpen) {
       reason = why
@@ -981,6 +994,7 @@ async function start() {
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
     if (game.mode === 'crashed' && !isDogfightMode) return
     if (game.mode === 'crashed' && isDogfightMode) return
+    pauseDetails = tracePause ? describePause(source) : ''
     reason = why
     game.mode = 'paused'
     sync()
@@ -1027,7 +1041,7 @@ async function start() {
     fly()
   }
   element('restartPractice').onclick = () => fly(true)
-  element('pause').onclick = () => pause()
+  element('pause').onclick = event => pause('', event.detail ? 'Pause button' : 'Pause activation')
   dialog.oncancel = event => {
     event.preventDefault()
     if (tacticalMapOpen) closeTacticalMap()
@@ -1265,7 +1279,7 @@ async function start() {
     }
     if (event.code === 'KeyP' || event.code === 'Escape') {
       event.preventDefault()
-      if (!event.repeat) pause()
+      if (!event.repeat) pause('', event.code)
       return
     }
     // A quick press and release can both arrive between animation frames.
@@ -1708,7 +1722,7 @@ async function start() {
     // A held press suppressed by the release guard is still a connected controller.
     game.controller(padSession.index)
     if (game.mode !== mode && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
-      pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+      pause('Controller disconnected. Reconnect or use the keyboard to resume.', 'Pad sample changed')
     }
     const controls = readControls(controller, keys, tuning)
     if (ground && controls.brake && game.clearance < 6) controls.focus = false
@@ -1766,7 +1780,10 @@ async function start() {
     } else if (game.mode === 'paused') {
       menu(action)
     } else if (controls.pause && !previous.pause) {
-      pause()
+      const key = ['Backspace', 'Escape', 'KeyP'].find(code => keys.has(code))
+      const button = controller.status === 'connected'
+        ? [1, 8, 9].find(i => controller.buttons[i]?.pressed) : undefined
+      pause('', key ?? 'Gamepad ' + button)
     } else if (isDogfightMode && dogfight && dogfight.phase === 'observing' && game.mode === 'crashed') {
       // Advance post-crash observation at fixed 60 Hz regardless of display frame rate.
       dogfight.advanceObservation(dt, () => {
@@ -2398,7 +2415,7 @@ async function start() {
   window.addEventListener('resize', view.resize)
   window.addEventListener('gamepaddisconnected', event => {
     if (event.gamepad.index === padSession.index && game.mode === 'flying') {
-      pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+      pause('Controller disconnected. Reconnect or use the keyboard to resume.', 'Disconnect event')
     }
   })
   window.addEventListener('blur', () => {
@@ -2408,7 +2425,7 @@ async function start() {
     clearTouchStates()
     gunAudio.suspend()
     if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
-      pause('Window inactive')
+      pause('Window inactive', 'Window blur')
     }
   })
   document.addEventListener('visibilitychange', () => {
@@ -2421,7 +2438,7 @@ async function start() {
       clearTouchStates()
       gunAudio.suspend()
       if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
-        pause('Flight suspended')
+        pause('Flight suspended', 'Visibility')
       }
     } else {
       last = performance.now()
@@ -2438,7 +2455,7 @@ async function start() {
   window.addEventListener('pagehide', event => {
     cancelAnimationFrame(request)
     nav.reset()
-    if (game.mode === 'flying') pause('Flight suspended')
+    if (game.mode === 'flying') pause('Flight suspended', 'Page hidden')
     music.pause()
     briefingMusic?.pause()
     combatMusic?.pause()
