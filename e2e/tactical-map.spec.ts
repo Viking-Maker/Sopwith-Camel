@@ -254,6 +254,7 @@ test('Combat Patrol tactical map shows live player, No. 2, patrol circle, freeze
   await page.locator('#tacticalMapBtn').tap()
   await expect(page.locator('#tacticalMapView')).toBeVisible()
   await expect(page.locator('#closeTacticalMap')).toBeFocused()
+  await expect(page.locator('.tactical-map-kicker')).toHaveText('Royal Air Force · Flight Paused')
   await expect(page.locator('#tacticalMapBody .tactical-map')).toHaveAttribute('data-mission', 'patrol')
   await expect(page.locator('#tacticalMapBody [data-feature="north-arrow"]')).toBeVisible()
   await expect(page.locator('#tacticalMapBody [data-feature="scale-bar"]')).toHaveAttribute('data-scale-meters', '1000')
