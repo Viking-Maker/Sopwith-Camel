@@ -82,6 +82,49 @@ export interface WingmanDepartureOptions {
   readonly handoffSeconds?: number
 }
 
+export type WingmanDepartureEmergencyReason = 'visible-threat' | 'lead-attacked' | 'assistance-order'
+export type WingmanDepartureHandoffReason = 'formation' | WingmanDepartureEmergencyReason
+
+/**
+ * Safety gate for handing a departing wingman to the combat AI. Values reuse
+ * existing flight-model limits: DS21 climb-to-join clearance/speed and the
+ * DS21 minimum separation acceptance limit.
+ */
+export const WINGMAN_EMERGENCY_CRITERIA = Object.freeze({
+  clearance: 55,
+  airspeed: 26,
+  separation: 20,
+  attackMemorySeconds: 3,
+} as const)
+
+/** Explicit player orders that ask No. 2 to assist immediately. */
+export const WINGMAN_ASSIST_ORDERS = Object.freeze(['help-me', 'cover-me', 'protect'] as const)
+
+export function isWingmanAssistOrder(kind: string): boolean {
+  return (WINGMAN_ASSIST_ORDERS as readonly string[]).includes(kind)
+}
+
+export interface WingmanDepartureEmergencyInput {
+  readonly visibleThreat: boolean
+  readonly leadAttacked: boolean
+  readonly assistanceOrder: boolean
+  readonly threatResponseAllowed: boolean
+}
+
+export interface WingmanDepartureEmergencySnapshot {
+  readonly reasons: readonly WingmanDepartureEmergencyReason[]
+  readonly reason: WingmanDepartureEmergencyReason | null
+  readonly safe: boolean
+  readonly clearance: number
+  readonly airspeed: number
+  readonly separation: number | null
+  readonly visibleThreat: boolean
+  readonly leadAttacked: boolean
+  readonly assistanceOrder: boolean
+  readonly threatResponseAllowed: boolean
+  readonly blockedBy: readonly string[]
+}
+
 export interface WingmanDepartureSnapshot {
   readonly phase: WingmanDeparturePhase
   readonly label: string
@@ -92,9 +135,23 @@ export interface WingmanDepartureSnapshot {
   readonly stationError: number | null
   readonly grounded: boolean
   readonly held: boolean
+  readonly emergency: WingmanDepartureEmergencySnapshot
 }
 
 const HANDOFF_ERROR_METERS = 20
+const EMPTY_EMERGENCY: WingmanDepartureEmergencySnapshot = Object.freeze({
+  reasons: Object.freeze([]),
+  reason: null,
+  safe: false,
+  clearance: 0,
+  airspeed: 0,
+  separation: null,
+  visibleThreat: false,
+  leadAttacked: false,
+  assistanceOrder: false,
+  threatResponseAllowed: true,
+  blockedBy: Object.freeze([]),
+})
 
 /**
  * Live campaign departure adapter for one wingman. It feeds DS21 from the
@@ -117,6 +174,8 @@ export class WingmanDeparture {
   private stationError: number | null = null
   private stableTicks = 0
   private handoff = false
+  private emergencyHandoff: WingmanDepartureEmergencyReason | null = null
+  private emergency: WingmanDepartureEmergencySnapshot = EMPTY_EMERGENCY
   private held = false
 
   constructor(options: WingmanDepartureOptions) {
@@ -129,7 +188,11 @@ export class WingmanDeparture {
 
   get active() { return this.activeFlag }
   get grounded() { return this.flight?.grounded ?? false }
-  get handoffReady() { return this.handoff }
+  get handoffReady() { return this.handoff || this.emergencyHandoff !== null }
+  get emergencyReady() { return this.emergencyHandoff }
+  get handoffReason(): WingmanDepartureHandoffReason | null {
+    return this.emergencyHandoff ?? (this.handoff ? 'formation' : null)
+  }
 
   /** Start from the wingman's current live pose, rates, throttle, damage and fuel. */
   begin(aircraft: WingmanDepartureAircraft) {
@@ -162,6 +225,8 @@ export class WingmanDeparture {
     this.stationError = null
     this.stableTicks = 0
     this.handoff = false
+    this.emergencyHandoff = null
+    this.emergency = EMPTY_EMERGENCY
     this.held = false
   }
 
@@ -174,6 +239,8 @@ export class WingmanDeparture {
     this.stationError = null
     this.stableTicks = 0
     this.handoff = false
+    this.emergencyHandoff = null
+    this.emergency = EMPTY_EMERGENCY
     this.held = false
   }
 
@@ -198,6 +265,7 @@ export class WingmanDeparture {
     traffic: readonly WingmanDepartureTraffic[],
     selfId: string,
     lead?: WingmanDepartureLead,
+    emergency?: WingmanDepartureEmergencyInput,
   ) {
     if (!this.activeFlag) return
     this.lead = lead
@@ -207,6 +275,54 @@ export class WingmanDeparture {
     } else {
       this.occupancy = occupancy
     }
+    this.evaluateEmergency(emergency)
+  }
+
+  private evaluateEmergency(input?: WingmanDepartureEmergencyInput) {
+    const flight = this.flight
+    if (!flight) {
+      this.emergency = EMPTY_EMERGENCY
+      this.emergencyHandoff = null
+      return
+    }
+    const state = flight.state
+    const clearance = state.position.y - this.field.surface(state.position.x, state.position.z)
+    const airspeed = state.speed
+    const separation = this.lead && !this.lead.destroyed
+      ? state.position.distanceTo(this.lead.state.position)
+      : null
+    const visibleThreat = !!input?.visibleThreat
+    const leadAttacked = !!input?.leadAttacked
+    const assistanceOrder = !!input?.assistanceOrder
+    const threatResponseAllowed = input?.threatResponseAllowed ?? true
+    const reasons: WingmanDepartureEmergencyReason[] = []
+    if (threatResponseAllowed && visibleThreat) reasons.push('visible-threat')
+    if (threatResponseAllowed && leadAttacked) reasons.push('lead-attacked')
+    if (assistanceOrder) reasons.push('assistance-order')
+    const blockedBy: string[] = []
+    if (this.held) blockedBy.push('held')
+    if (this.controller?.phase === 'aborted') blockedBy.push('aborted')
+    if (flight.grounded) blockedBy.push('grounded')
+    if (clearance < WINGMAN_EMERGENCY_CRITERIA.clearance) blockedBy.push('clearance')
+    if (airspeed < WINGMAN_EMERGENCY_CRITERIA.airspeed) blockedBy.push('airspeed')
+    if (separation === null || separation < WINGMAN_EMERGENCY_CRITERIA.separation) {
+      blockedBy.push('separation')
+    }
+    const safe = blockedBy.length === 0
+    this.emergency = {
+      reasons,
+      reason: reasons[0] ?? null,
+      safe,
+      clearance,
+      airspeed,
+      separation,
+      visibleThreat,
+      leadAttacked,
+      assistanceOrder,
+      threatResponseAllowed,
+      blockedBy,
+    }
+    this.emergencyHandoff = safe && reasons.length > 0 ? reasons[0]! : null
   }
 
   /**
@@ -281,6 +397,11 @@ export class WingmanDeparture {
       stationError: this.stationError,
       grounded: this.flight.grounded,
       held: this.held,
+      emergency: {
+        ...this.emergency,
+        reasons: [...this.emergency.reasons],
+        blockedBy: [...this.emergency.blockedBy],
+      },
     }
   }
 }
