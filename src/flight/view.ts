@@ -11,7 +11,7 @@ import type { Flight } from './simulation'
 import { Chase, type CameraMode } from './camera'
 import type { readControls } from './input'
 import { GunEffects, type GunEffectsStats } from './gun-effects'
-import { DamageEffects, type DamageEffectsStats } from './damage-effects'
+import { DamageEffects, type DamageEffectSource, type DamageEffectsStats } from './damage-effects'
 import { PracticeRangeView } from './practice-range-view'
 import type {
   GunnerySession,
@@ -80,19 +80,52 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   const chase = new Chase()
   const palette = getAtmospherePalette('midday')
   // Match the lower sky dome and shorten visibility near the finite sector edge.
-  const haze = new T.Fog('#dbddd9', 480, 1850)
+  const haze = new T.Fog('#dbddd9', 560, 2600)
   scene.fog = haze
   const sun = new T.DirectionalLight(palette.sunColor, palette.sunIntensity)
   sun.position.set(...palette.sunPosition)
   scene.add(sun, new T.HemisphereLight(palette.hemiSkyColor, palette.hemiGroundColor, 1.5))
   const textures = createWorldTextureSet('low', WESTERN_FRONT_WORLD_SPEC)
-  const sky = new T.Mesh(new T.SphereGeometry(2900, 32, 20), new T.MeshBasicMaterial({
+  const sky = new T.Mesh(new T.SphereGeometry(4600, 32, 20), new T.MeshBasicMaterial({
     map: textures.getSkyMap('midday'), side: T.BackSide, fog: false, depthWrite: false,
   }))
   scene.add(sky)
   const gunEffects = new GunEffects()
   const damageEffects = new DamageEffects()
   scene.add(gunEffects.root, damageEffects.root)
+  const effectSources: DamageEffectSource[] = Array.from({ length: 4 }, (_, index) => ({
+    id: '',
+    isPlayer: index === 0,
+    snapshot: null,
+    orientation: null,
+    exhaust: null,
+    cowlLeft: null,
+    cowlRight: null,
+    fuelLeft: null,
+    fuelRight: null,
+    fuelVent: null,
+  }))
+  const soloEffectSources = effectSources.slice(0, 2)
+
+  function setEffectSource(
+    index: number,
+    id: string,
+    isPlayer: boolean,
+    snapshot: AircraftDamageSnapshot | null,
+    aircraft: AircraftInstance | null,
+  ) {
+    const source = effectSources[index]!
+    source.id = id
+    source.isPlayer = isPlayer
+    source.snapshot = snapshot
+    source.orientation = aircraft ? aircraft.root.quaternion : null
+    source.exhaust = aircraft ? aircraft.attachments.engineExhaust : null
+    source.cowlLeft = aircraft ? aircraft.attachments.engineCowl.left : null
+    source.cowlRight = aircraft ? aircraft.attachments.engineCowl.right : null
+    source.fuelLeft = aircraft ? aircraft.attachments.fuelTank.left : null
+    source.fuelRight = aircraft ? aircraft.attachments.fuelTank.right : null
+    source.fuelVent = aircraft ? aircraft.attachments.fuelTank.vent : null
+  }
   let practiceRangeView: PracticeRangeView | null = null
   let enemyPlane: AircraftInstance | null = null
   let enemyVisual: AircraftVisualDamage | null = null
@@ -196,26 +229,24 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
   function createWings() {
     const camel = createSopwithCamel({ detailLevel: 'low' })
     const dr1 = createFokkerDrI({ detailLevel: 'low', markings: FOKKER_LIVERY_JASTA11_152 })
-    const guns = new GunEffects(), damage = new DamageEffects()
+    const guns = new GunEffects()
     const camelVisual = createAircraftVisualDamage(camel)
     const dr1Visual = createAircraftVisualDamage(dr1)
-    damage.setQuality(world.quality)
-    scene.add(camel.root, dr1.root, guns.root, damage.root)
-    return { camel, dr1, guns, damage, camelVisual, dr1Visual }
+    scene.add(camel.root, dr1.root, guns.root)
+    return { camel, dr1, guns, camelVisual, dr1Visual }
   }
   let wings: ReturnType<typeof createWings> | undefined
 
   function enableTeam(active: boolean) {
     if (active && !wings) wings = createWings()
     if (!active && wings) {
-      const { camel, dr1, guns, damage, camelVisual, dr1Visual } = wings
-      scene.remove(camel.root, dr1.root, guns.root, damage.root)
+      const { camel, dr1, guns, camelVisual, dr1Visual } = wings
+      scene.remove(camel.root, dr1.root, guns.root)
       camelVisual.dispose()
       dr1Visual.dispose()
       camel.dispose()
       dr1.dispose()
       guns.dispose()
-      damage.dispose()
       wings = undefined
     }
     plane.root.visible = true
@@ -280,7 +311,6 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     planeVisual = createAircraftVisualDamage(plane)
     syncPilotVisibility()
     damageEffects.setQuality(preset)
-    wings?.damage.setQuality(preset)
     scene.add(world.root, plane.root)
     if (enemyEnabled) ensureEnemyPlane()
     resize()
@@ -466,26 +496,25 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     chase.camera.updateMatrixWorld()
 
     if (team && wings && enemyPlane) {
-      const pair = (a: AircraftView, b: AircraftView, left: AircraftInstance, right: AircraftInstance,
-        damage: DamageEffects, guns: GunEffects) => {
+      const planes = team.planes
+      setEffectSource(0, 'player', true, plane.root.visible ? planes.player.damage : null, plane)
+      setEffectSource(1, 'wingman', false, wings.camel.root.visible ? planes.wingman.damage : null, wings.camel)
+      setEffectSource(2, 'enemyLead', false, enemyPlane.root.visible ? planes.enemyLead.damage : null, enemyPlane)
+      setEffectSource(3, 'enemyWing', false, wings.dr1.root.visible ? planes.enemyWing.damage : null, wings.dr1)
+      damageEffects.updateAll(dt, chase.camera.quaternion, effectSources)
+      const updateGuns = (a: AircraftView, b: AircraftView, left: AircraftInstance, right: AircraftInstance,
+        guns: GunEffects) => {
         const l = left.attachments, r = right.attachments
-        damage.update(dt, chase.camera.quaternion, left.root.visible ? a.damage : null,
-          l.engineExhaust, left.root.quaternion, right.root.visible ? b.damage : null, r.engineExhaust, right.root.quaternion)
         guns.update(dt, a.projectiles, l.gunMuzzles.left, l.gunMuzzles.right, left.root.quaternion,
           chase.camera.quaternion, b.projectiles, r.gunMuzzles.left, r.gunMuzzles.right, right.root.quaternion)
       }
-      pair(team.planes.player, team.planes.enemyLead, plane, enemyPlane, damageEffects, gunEffects)
-      pair(team.planes.wingman, team.planes.enemyWing, wings.camel, wings.dr1, wings.damage, wings.guns)
-    } else damageEffects.update(
-      dt,
-      chase.camera.quaternion,
-      playerDmg,
-      plane.attachments.engineExhaust,
-      root.quaternion,
-      showEnemy ? enemyDmg : null,
-      showEnemy && enemyPlane ? enemyPlane.attachments.engineExhaust : null,
-      showEnemy && enemyPlane ? enemyPlane.root.quaternion : null,
-    )
+      updateGuns(planes.player, planes.enemyLead, plane, enemyPlane, gunEffects)
+      updateGuns(planes.wingman, planes.enemyWing, wings.camel, wings.dr1, wings.guns)
+    } else {
+      setEffectSource(0, 'player', true, playerDmg, plane)
+      setEffectSource(1, 'enemy', false, showEnemy ? enemyDmg : null, showEnemy ? enemyPlane : null)
+      damageEffects.updateAll(dt, chase.camera.quaternion, soloEffectSources)
+    }
 
     if (!team && gunnery) {
       gunEffects.update(
@@ -578,8 +607,9 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
       }
     }
 
-    haze.far = Math.min(1850, Math.max(260, 2000 - game.range))
-    haze.near = Math.min(480, haze.far * 0.35)
+    const halfSector = world.spec.sizeMeters * 0.5
+    haze.far = Math.min(2600, Math.max(260, halfSector - game.range))
+    haze.near = Math.min(560, haze.far * 0.35)
     sky.position.copy(chase.camera.position)
     if (render) {
       renderer.render(scene, chase.camera)
@@ -592,7 +622,7 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     spare: spare?.root,
     enableTeam,
     teamEvents,
-    breakup(position: T.Vector3) { damageEffects.breakup(position) },
+    breakup(position: T.Vector3, burning = false) { damageEffects.breakup(position, burning) },
     project(position: T.Vector3) { return projectToScreen(position, enemyProj) },
     quality,
     resize,
@@ -614,9 +644,13 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     gunEffectsStats(): GunEffectsStats { return gunEffects.getStats() },
     damageEffectsStats(): DamageEffectsStats { return damageEffects.getStats() },
     visualDamageStats() {
+      const snapshot = (controller: AircraftVisualDamage | null | undefined) =>
+        controller ? { ...controller.getStats(), state: controller.getState() } : null
       return {
         player: { ...planeVisual.getStats(), state: planeVisual.getState() },
-        enemy: enemyVisual ? { ...enemyVisual.getStats(), state: enemyVisual.getState() } : null,
+        enemy: snapshot(enemyVisual),
+        wingman: snapshot(wings?.camelVisual),
+        enemyWing: snapshot(wings?.dr1Visual),
         resources: getVisualDamageResourceStats(),
       }
     },
@@ -631,7 +665,6 @@ export function createView(canvas: HTMLCanvasElement, initialQuality: WorldQuali
     snapCamera() { snap = dirty = true },
     reset() {
       wings?.guns.reset()
-      wings?.damage.reset()
       wings?.camelVisual.clear()
       wings?.dr1Visual.clear()
       gunEffects.reset()

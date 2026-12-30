@@ -8,7 +8,7 @@ import { TeamFlight } from '../flight/team-flight'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { currentPilot, newCampaign, resolveMission } from './campaign'
 import { CampaignMission } from './mission'
-import type { Mission } from './orders'
+import { orders, type Mission } from './orders'
 import { recruit } from './personnel'
 import { isCampaign, loadCampaigns, saveMission, saveNew, saveOutcome } from './storage'
 
@@ -16,6 +16,13 @@ const model = createSopwithCamel({ detailLevel: 'low' })
 const gear = readGear(model)
 model.dispose()
 const create = (id: string) => newCampaign(id, 98, recruit(() => .25), 21)
+
+function destroyAircraft(session: CampaignMission['session'], id: string) {
+  const sim = (session as unknown as {
+    sim: { aircraft: ReadonlyMap<string, { damage: { recordGroundImpact(safe?: boolean): boolean } }> }
+  }).sim
+  sim.aircraft.get(id)!.damage.recordGroundImpact(false)
+}
 
 function launch(kind: Mission, c = create(kind)) {
   const flight = new Flight(gear, 'ground')
@@ -104,7 +111,7 @@ test('defeat replaces both pilots once and allows a solo emergency issue', () =>
   const c = create('loss')
   c.aircraft = c.aircraft.slice(0, 2)
   const { m, advance } = launch('defence', c)
-  m.session.aircraft('wingman').state.position.y = -10
+  destroyAircraft(m.session, 'camel-2')
   advance(1)
   advance(420, { power: 1, pitch: .2 })
   advance(240, { pitch: -1 })
@@ -170,8 +177,9 @@ test('interception needs the lead, even after the second fighter is down', () =>
   expect(m.objective).toBe('completed')
 })
 
-test('leaving the defence perimeter fails the objective but allows safe return', () => {
+test('failed defence brings resupplied raiders closer on the next launch after reload', async () => {
   const { m, advance, flight, land } = launch('defence')
+  await saveNew(m.campaign)
   advance(420, { pitch: .2, power: 1 })
   flight.state.position.x = 1050
   flight.state.position.y = 300
@@ -180,6 +188,22 @@ test('leaving the defence perimeter fails the objective but allows safe return',
   expect(m.pauseGuidance()).toContain('Left the 1 km defence perimeter')
   land()
   expect(m.result().crew[0]!.fate).toBe('returned')
+  const failed = m.result()
+  const filed = await saveMission(m.campaign.id, 1, failed)
+  expect(await saveMission(m.campaign.id, 1, failed)).toEqual(filed)
+  const saved = (await loadCampaigns()).campaigns.find(c => c.id === m.campaign.id)!
+  expect(saved.sectorTurns).toMatchObject([{
+    missionId: failed.id, objective: 'failed', failureReason: 'Left the 1 km defence perimeter',
+    startControl: 50, endControl: 35, startStage: 0, endStage: 1,
+  }])
+  const next = launch('patrol', saved)
+  expect(next.m.session.aircraft('enemyLead').state.position.z).toBe(orders.patrol.z + 75)
+  expect(next.m.pauseGuidance()).toContain(orders.patrol.objective)
+  expect(next.m.pauseGuidance()).toContain('75 m closer')
+  for (const role of ['enemyLead', 'enemyWing'] as const) next.m.session.aircraft(role).state.position.y = -10
+  next.advance(2)
+  expect(next.m.guidance()).toMatch(/^Patrol point .*Both down$/)
+  expect(next.m.objective).toBeUndefined()
 })
 
 test('at the apron repairs, fuel and ammunition require separate completed jobs', () => {
@@ -211,7 +235,7 @@ test('migration preserves a v1 history and rejects corrupted supplies, damage an
   land()
   const result = m.result()
   const next = await saveMission(c.id, 2, result)
-  expect(next).toMatchObject({ version: 2, revision: 3, parentRevision: 2, date: '1918-04-03' })
+  expect(next).toMatchObject({ version: 3, revision: 3, parentRevision: 2, date: '1918-04-03' })
   expect(next.history[0]).toEqual(old.history[0])
   expect(old.version).toBe(1)
   expect(currentPilot(next).victories).toBe(2)

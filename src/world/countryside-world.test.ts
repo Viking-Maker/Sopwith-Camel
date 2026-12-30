@@ -186,4 +186,46 @@ describe('Countryside and airfield 3D world factory', () => {
     world.dispose()
     expect(geoDisposeSpy).toHaveBeenCalledTimes(1)
   })
+
+  it('supports 4 km baseline, 8 km expanded, and 20 km experimental sectors with watertight terrain and battlefield landmarks', () => {
+    for (const preset of ['4km', '8km', '20km'] as const) {
+      const world = createCountrysideWorld({ quality: 'low', sectorPreset: preset })
+      const terrainMesh = world.groups.terrain.getObjectByName('countryside_terrain') as THREE.Mesh
+      expect(terrainMesh).toBeDefined()
+
+      // Every terrain vertex must match sampleTerrainHeight verbatim (watertight single grid, zero seams)
+      const pos = terrainMesh.geometry.getAttribute('position') as THREE.BufferAttribute
+      const step = Math.max(1, Math.floor(pos.count / 120))
+      for (let i = 0; i < pos.count; i += step) {
+        const vx = pos.getX(i)
+        const vy = pos.getY(i)
+        const vz = pos.getZ(i)
+        expect(Number.isFinite(vy)).toBe(true)
+        expect(vy).toBeCloseTo(sampleTerrainHeight(vx, vz, world.spec), 4)
+      }
+
+      // Vert Galant runway & service apron remain flat at 0 m on every sector preset
+      expect(sampleTerrainHeight(0, 0, world.spec)).toBeCloseTo(0, 5)
+      expect(sampleTerrainHeight(-96, 0, world.spec)).toBeCloseTo(0, 5)
+
+      const hasTrenches = Boolean(world.groups.countryside.getObjectByName('trench_earthworks'))
+      const hasStructures = Boolean(world.groups.countryside.getObjectByName('battlefield_structures_canvas'))
+      if (preset === '4km') {
+        expect(world.spec.sizeMeters).toBe(4000)
+        expect(hasTrenches).toBe(false)
+        expect(hasStructures).toBe(false)
+      } else {
+        expect(world.spec.sizeMeters).toBe(preset === '8km' ? 8000 : 20000)
+        expect(hasTrenches).toBe(true)
+        expect(hasStructures).toBe(true)
+        expect(sampleSurfaceType(-395, -520, world.spec)).toBe('depot')
+        expect(sampleSurfaceType(-460, -1040, world.spec)).toBe('trench')
+        expect(sampleSurfaceType(-510, 260, world.spec)).toBe('railway')
+      }
+
+      const stats = world.getStats()
+      expect(stats.estimatedDrawCalls).toBeLessThanOrEqual(40)
+      world.dispose()
+    }
+  })
 })

@@ -719,7 +719,7 @@ small {
 }
 
 /* ── Center Reticle, Prompts, Warnings & Combat Cues ── */
-#reticle, #prompt, #warnings, #message, #practiceComplete {
+#reticle, #prompt, #message, #practiceComplete {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -795,8 +795,8 @@ strong {
   height: 1.55em;
 }
 #hint { margin-top: .55em; color: white; text-shadow: 0 1px 3px black, 0 0 6px black }
-#warnings, #message {
-  top: 16%;
+#message {
+  top: 32%;
   color: #ffdf9d;
   background: rgba(16, 25, 21, 0.86);
   border: 1px solid rgba(226, 194, 122, 0.45);
@@ -806,7 +806,6 @@ strong {
   font-size: .88em;
   z-index: 4;
 }
-#message { top: 32% }
 #practiceComplete {
   top: 20%;
   background: #162421eb;
@@ -823,7 +822,7 @@ strong {
 #practiceComplete p { margin: 0 0 .75em; font-size: .92em; color: #fff7e2 }
 #restartPractice { color: #172321; background: #ffdf9d; font: 700 .95em Georgia, serif; padding: .48em 1.15em }
 #practiceComplete .practice-hint { margin-top: .55em; color: #e4decb; font-size: .68em }
-:empty:is(#warnings, #message, #fps) { display: none }
+:empty:is(#message, #fps) { display: none }
 #fps { position: absolute; top: var(--safe-top); right: calc(var(--safe-right) + 56px); font-size: 12px; text-shadow: 0 1px 3px black }
 
 /* Pause & Settings Dialog */
@@ -958,7 +957,6 @@ a { text-align: center }
   .brass-icon-btn::after { content: ''; position: absolute; inset: -3px }
   .brass-popover { padding: 6px; gap: 4px; width: min(192px, 64vw) }
   .brass-popover button { min-height: 36px; padding: 5px 9px; font-size: 12px }
-  #warnings { top: 18%; font-size: .8em }
   #incomingDir { width: 132px; height: 132px }
   #prompt { top: 21% }
   #launch { font-size: 1.1em }
