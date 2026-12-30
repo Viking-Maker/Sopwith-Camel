@@ -1,6 +1,10 @@
 # Project status
 
-## DS26 — Emergency wingman response during departure — In review
+## DS24 - Show battlefield consequences in the combat report - In review
+
+From latest `develop` (`4d1761b`, including DS26 #108) on `deepseek/ds24` (PR #110). Adds one read-only strategic summary to each filed mission report, matched strictly to the filed `missionId`. Shows the recorded result, failure reason, start/end Allied control, actual percentage-point change after clamping, supply outcome, enemy stage movement with cap/minimum distinction and issued emergency serial. Historical saves omit unsupported facts, individual pilot/wingman/replacement/aircraft reports stay unchanged, and viewing never writes storage. Tests and screenshots are in `src/campaign/presentation/sector-report.test.ts`, `e2e/battlefield-consequences.spec.ts` and `docs/screenshots/ds24/`. Chromium emulation and simulated Xbox input only; physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## DS26 - Emergency wingman response during departure - In review
 
 From latest `develop` (`ac11e13`, including DS22 #96) on `deepseek/ds26` (PR #108). Adds a single emergency departure-to-combat handoff for No. 2 when a visible threat, an attack on the lead or an explicit assistance order arrives before the normal five-second formation handoff, gated by 55 m AGL clearance, 26 m/s airspeed and 20 m lead separation. Preserves calm formation joining, grounded holds, player runway priority, aborts, Return to Base, solo flight, order/identity/fuel/ammo/damage state and mission timers; reuses existing C10 combat AI with fresh terrain LOS check before handoff and no double tick or immunity. Fixed-step response/margins, live-enemy campaign demo, screenshots in `docs/screenshots/ds26/`, tests and limits are in [Wingman Departure](WINGMAN_DEPARTURE.md#ds26---emergency-wingman-response-during-departure). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
 

@@ -1,4 +1,5 @@
 import { createSortieReport } from './presentation/sortie-report'
+import { createSectorReport } from './presentation/sector-report'
 import { createPatrolBriefing } from './presentation/patrol-briefing'
 import { assignment, orders, type Mission } from './orders'
 import { ageFor, currentPilot, newCampaign, posting, type Campaign } from './campaign'
@@ -255,6 +256,7 @@ export function campaignPanel(exit: () => void) {
     if (!first?.mission) return headquarters(c)
     const { body, footer } = sheet(orders[first.mission].title, first.date, () => headquarters(c, 'orders'))
     panel.classList.add('campaign-paper--orders')
+    body.append(createSectorReport(c, missionId))
     for (const outcome of outcomes) {
       body.append(createSortieReport({
         campaign: c, outcomeId: outcome.id, objectiveResult: outcome.objective,

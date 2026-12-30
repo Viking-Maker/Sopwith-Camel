@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- DS24 adds a read-only strategic summary to each filed campaign mission report, matched by `missionId`. It shows the recorded result and failure reason, start/end Allied control, actual percentage-point change after clamping, recorded supply outcome, enemy stage/position movement with cap or minimum distinctions, and an issued emergency aircraft serial while omitting unsupported facts for historical saves and preserving every individual pilot, wingman, replacement and aircraft outcome. Evidence is in `docs/screenshots/ds24/` and `e2e/battlefield-consequences.spec.ts`.
+
 - DS26 adds an emergency departure-to-combat handoff for the live campaign wingman: once safely airborne (55 m AGL, 26 m/s, 20 m separation), a credible visible threat, an attack on the lead or an explicit assistance order transfers No. 2 once to the existing combat AI before the normal five-second formation handoff, preserving calm joins, grounded holds, runway priority, aborts, Return to Base, solo flight, orders, damage, fuel, ammunition, mission timers and combat balance, and regrouping when danger clears. Fixed-step measurements, live-enemy campaign demo, tests and screenshots are in `docs/WINGMAN_DEPARTURE.md` and `docs/screenshots/ds26/`.
 
 - DS22 connects the [DS21 departure controller](docs/WINGMAN_DEPARTURE.md) to live campaign missions: a present wingman starts grounded at the east parking spot, taxis and holds for the player, takes off, joins and hands off to formation AI after a stable join, while preserving orders, damage, fuel, ammunition, Return to Base, early filing and player service without resetting the sortie. Replay traces and browser evidence are in `docs/screenshots/ds22/`.
