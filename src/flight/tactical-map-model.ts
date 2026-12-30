@@ -395,7 +395,7 @@ function readAircraft(team: TeamFlight, role: Role): TacticalAircraftInput {
     },
     speed: view.state.speed,
     destroyed: view.damage.destroyed,
-    status: view.status,
+    status: view.departure?.label ?? view.status,
     returningLabel: view.returningToBase?.label ?? null,
   }
 }
