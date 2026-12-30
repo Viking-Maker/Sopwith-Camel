@@ -8,7 +8,7 @@ import { TeamFlight } from '../flight/team-flight'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { currentPilot, newCampaign, resolveMission } from './campaign'
 import { CampaignMission } from './mission'
-import type { Mission } from './orders'
+import { orders, type Mission } from './orders'
 import { recruit } from './personnel'
 import { isCampaign, loadCampaigns, saveMission, saveNew, saveOutcome } from './storage'
 
@@ -144,8 +144,9 @@ test('live Camel rounds earn a personal victory independently of the objective',
   expect(next.history[0]!.victories).toBe(1)
 })
 
-test('leaving the defence perimeter fails the objective but allows safe return', () => {
+test('failed defence brings resupplied raiders closer on the next launch after reload', async () => {
   const { m, advance, flight, land } = launch('defence')
+  await saveNew(m.campaign)
   advance(420, { pitch: .2, power: 1 })
   flight.state.position.x = 1050
   flight.state.position.y = 300
@@ -153,6 +154,11 @@ test('leaving the defence perimeter fails the objective but allows safe return',
   expect(m.objective).toBe('failed')
   land()
   expect(m.result().crew[0]!.fate).toBe('returned')
+  await saveMission(m.campaign.id, 1, m.result())
+  const saved = (await loadCampaigns()).campaigns.find(c => c.id === m.campaign.id)!
+  const next = launch('patrol', saved)
+  expect(next.m.session.aircraft('enemyLead').state.position.z).toBe(orders.patrol.z + 75)
+  expect(next.m.guidance()).toContain('75 m closer')
 })
 
 test('at the apron repairs, fuel and ammunition require separate completed jobs', () => {
@@ -184,7 +190,7 @@ test('migration preserves a v1 history and rejects corrupted supplies, damage an
   land()
   const result = m.result()
   const next = await saveMission(c.id, 2, result)
-  expect(next).toMatchObject({ version: 2, revision: 3, parentRevision: 2, date: '1918-04-03' })
+  expect(next).toMatchObject({ version: 3, revision: 3, parentRevision: 2, date: '1918-04-03' })
   expect(next.history[0]).toEqual(old.history[0])
   expect(old.version).toBe(1)
   expect(currentPilot(next).victories).toBe(2)

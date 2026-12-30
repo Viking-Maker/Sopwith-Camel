@@ -1,5 +1,6 @@
 import type { AircraftDamageSnapshot } from '../flight/damage'
 import type { Mission, Objective } from './orders'
+import { sectorTurn, type SectorTurn } from './sector'
 import { recruit, type Identity, type Random } from './personnel'
 
 export const posting = { squadron: 'No. 43 Squadron', rank: 'Second Lieutenant', date: '1918-04-01' }
@@ -40,7 +41,8 @@ export interface Outcome {
   victories: number
 }
 export interface Campaign {
-  version: 1 | 2
+  version: 1 | 2 | 3
+  sectorTurns?: readonly SectorTurn[]
   chapter: 1918
   id: string
   revision: number
@@ -137,7 +139,7 @@ export function resolveMission(c: Campaign, result: MissionResult): Campaign {
     throw new Error('Invalid flight')
   }
   const next: Campaign = {
-    ...c, version: 2, revision: c.revision + 1, parentRevision: c.revision,
+    ...c, version: 3, revision: c.revision + 1, parentRevision: c.revision,
     date: new Date(Date.parse(c.date) + 86400000).toISOString().slice(0, 10),
     squadron: { ...c.squadron }, pilots: c.pilots.map(p => ({ ...p })),
     history: [...c.history],
@@ -165,10 +167,15 @@ export function resolveMission(c: Campaign, result: MissionResult): Campaign {
     next.history.push(entry)
   }
   // Keep the campaign playable without erasing a damaged or lost serial.
+  let emergencySerial: string | undefined
   if (!next.aircraft.some(a => a.status === 'serviceable' && (a.fuel ?? 1) > 0)) {
     let number = next.aircraft.length
     while (next.aircraft.some(a => a.id === 'R' + number)) number++
-    next.aircraft.push({ id: 'R' + number, model: 'camel', status: 'serviceable', sorties: 0 })
+    emergencySerial = 'R' + number
+    next.aircraft.push({ id: emergencySerial, model: 'camel', status: 'serviceable', sorties: 0 })
   }
+  const turn = sectorTurn(c, result, emergencySerial)
+  next.sectorTurns = [...(c.sectorTurns ?? []), turn]
+  next.battlefield = { ...c.battlefield, control: turn.endControl }
   return next
 }

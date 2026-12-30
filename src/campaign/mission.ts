@@ -7,6 +7,7 @@ import { AirfieldService } from '../simulation/airfield'
 import { CombatSession, aircraftIds, type CombatTick } from '../simulation/combat-session'
 import { isPointOnRunway, isPointInServiceZone, WESTERN_FRONT_AIRFIELD as home } from '../world/terrain'
 import type { Aircraft, Campaign, MissionResult, Pilot } from './campaign'
+import { sectorSummary } from './sector'
 import { assignment, orders, type Assignment, type Mission, type Objective } from './orders'
 
 export class CampaignMission extends FieldOperations {
@@ -41,7 +42,7 @@ export class CampaignMission extends FieldOperations {
     this.crew = crew
     this.used.add(plane.id)
     const enemyLead = createFlightState(40)
-    enemyLead.position.set(80, 240, orders[mission].z)
+    enemyLead.position.set(80, 240, orders[mission].z + sectorSummary(campaign).enemyAdvanceMetres)
     enemyLead.orientation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI)
     const wingman = createFlightState(36)
     wingman.position.set(-150, 170, 350)
@@ -126,6 +127,13 @@ export class CampaignMission extends FieldOperations {
   }
 
   guidance() {
+    const cue = this.objectiveGuidance()
+    if (!this.flight.grounded || this.airborne || this.objective) return cue
+    const advance = sectorSummary(this.campaign).enemyAdvanceMetres
+    return advance ? cue + ' · Dr.Is resupplied · ' + advance + ' m closer' : cue
+  }
+
+  private objectiveGuidance() {
     const { x, z } = this.flight.state.position
     const bearing = (dx: number, dz: number) =>
       (Math.round(Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360 + '° · ' + Math.round(Math.hypot(dx, dz)) + ' m'
