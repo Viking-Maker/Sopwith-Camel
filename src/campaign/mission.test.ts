@@ -17,6 +17,13 @@ const gear = readGear(model)
 model.dispose()
 const create = (id: string) => newCampaign(id, 98, recruit(() => .25), 21)
 
+function destroyAircraft(session: CampaignMission['session'], id: string) {
+  const sim = (session as unknown as {
+    sim: { aircraft: ReadonlyMap<string, { damage: { recordGroundImpact(safe?: boolean): boolean } }> }
+  }).sim
+  sim.aircraft.get(id)!.damage.recordGroundImpact(false)
+}
+
 function launch(kind: Mission, c = create(kind)) {
   const flight = new Flight(gear, 'ground')
   const m = new CampaignMission(c, kind, flight, 'Recruit')
@@ -104,7 +111,7 @@ test('defeat replaces both pilots once and allows a solo emergency issue', () =>
   const c = create('loss')
   c.aircraft = c.aircraft.slice(0, 2)
   const { m, advance } = launch('defence', c)
-  m.session.aircraft('wingman').state.position.y = -10
+  destroyAircraft(m.session, 'camel-2')
   advance(1)
   advance(420, { power: 1, pitch: .2 })
   advance(240, { pitch: -1 })
