@@ -1,5 +1,7 @@
 # Astra19 · Picardy sector control
 
+[Astra20 · Depot recovery proposal](TARGET_RECOVERY.md) explores spending a delivery at the strip cap on existing yard damage. This would preserve the stage and control rules below. No depot state is filed today.
+
 The first posting starts at 50% Allied control. Headquarters shows the committed value.
 Control stays within 0–100. The contested band includes 35 and 65. Outside it,
 the Central Powers lead below 35 and the Allies lead above 65. Play continues at
@@ -65,6 +67,14 @@ penalty.
   read-only view of control, balance, enemyAdvanceMetres and the last turn.
   The last turn is absent before the first strategic filing. HQ continues
   reading `battlefield.control`. All existing orders exports remain unchanged.
+- The combat report's single strategic summary matches `sectorTurns` by the
+  filed mission ID even when later operations exist. It displays the recorded
+  objective, available failure reason, start/end control, actual
+  `endControl - startControl` change in percentage points, supply outcome,
+  enemy stage movement (including a stage held at its cap) and an emergency
+  serial when issued. Historical saves without a matching turn show only the
+  recorded result and omit unsupported consequences. Viewing reports is
+  read-only.
 
 ## Verification
 

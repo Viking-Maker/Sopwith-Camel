@@ -103,6 +103,24 @@ export function parseMissionWing(guidanceText: string | undefined, fallbackSubti
     return { label: 'Clear patrol', bearingDeg, distanceMeters }
   }
 
+  const observeMatch = /^Observe\s*·\s*(\d+)\s*s/i.exec(guidanceText)
+  if (observeMatch) {
+    const task = guidanceText.endsWith('Both down')
+      ? `Both down · Observe ${observeMatch[1]} s`
+      : `Observe · ${observeMatch[1]} s`
+    const label = distanceMeters !== null ? `${task} · ${distanceMeters} m` : task
+    return { label, bearingDeg, distanceMeters }
+  }
+
+  const escortMatch = /^Escort\s*·\s*WP\s*(\d+\/\d+)/i.exec(guidanceText)
+  if (escortMatch) {
+    const task = guidanceText.endsWith('Both down')
+      ? `Both down · Escort WP ${escortMatch[1]}`
+      : `Escort · WP ${escortMatch[1]}`
+    const label = distanceMeters !== null ? `${task} · ${distanceMeters} m` : task
+    return { label, bearingDeg, distanceMeters }
+  }
+
   if (/^(completed|failed|withdrawn)/i.test(guidanceText)) {
     const outcome = /^(completed|failed|withdrawn)/i.exec(guidanceText)![1]!.toLowerCase()
     const tag = outcome === 'completed' ? 'Success' : outcome === 'withdrawn' ? 'Withdrawn' : 'Failed'

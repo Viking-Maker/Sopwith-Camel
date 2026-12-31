@@ -8,6 +8,7 @@ const labels = {
   enemyIdentification: 'Enemy identification',
   directionalArrows: 'Directional arrows',
   flightInstruments: 'Flight instruments',
+  damagePanel: 'Damage panel',
 } satisfies Record<keyof HudOptions, string>
 
 export function createHudControls(store: PreferencesStore) {

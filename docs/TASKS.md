@@ -1,8 +1,38 @@
 # Work queue
 
-## DS22 — Live campaign wingman departure and formation join — In review
+## Astra20 · Persistent target damage and rebuilding · Design review
+
+[Review the proposal](TARGET_RECOVERY.md) against the [completed design checklist](tasks/Astra20.md). Decide whether to trial two confirmed hits and repairs from deliveries at maximum strip readiness. Implementation is separate.
+
+## DS25 - Report campaign developments in the squadron newspaper - In review
+
+Synced with `develop` (`cede281`) on `deepseek/ds25` (PR #112). The squadron newspaper reports the latest saved sortie day with one strategic item per operation, individual pilot records, supported victories, losses, replacements and sector-turn consequences matched by mission ID, deterministic headlines, legacy/quiet fallbacks and read-only storage behavior. See [Campaign](CAMPAIGN.md#astra16--first-posting), `docs/screenshots/ds25/` and `src/campaign/presentation/squadron-news.ts`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.
+
+## DS24 - Show battlefield consequences in the combat report - In review
+
+DeepSeek campaign track follow-up to DS23 (#107). The filed mission report begins with one read-only strategic summary matched to the filed `missionId`, showing recorded result, available failure reason, start/end Allied control, actual percentage-point change, supply outcome, enemy forward stage movement including cap/minimum handling, and emergency serial when issued. Historical saves omit unsupported facts; pilot, wingman, replacement and aircraft outcomes stay separate and viewing never writes storage. See `docs/tasks/DS24.md`, `docs/screenshots/ds24/` and PR #110. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+## DS23 - Show strategic stakes in Mission Orders - In review
+
+Synced with `develop` (`4d1761b`) on `deepseek/ds23` (PR #107). Mission Orders and each operation briefing show read-only current Allied control, derived relative priority, bounded success/failure/withdrawal percentage-point effects and known enemy resupply stages before launch. Fresh and legacy saves without sector turns show stage 0; browsing or cancelling never advances the date. See [Campaign](CAMPAIGN.md#strategic-stakes-ds23), `docs/screenshots/ds23/` and `src/campaign/presentation/strategic-stakes.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+## D06 - Retire the permanent damage panel - In review
+
+Implemented on `deepseek/d06` (synced with `develop` `4d1761b` and stacked with dependency D05 #99 because #99 is still open): see [Damage HUD](DAMAGE_HUD.md), `docs/screenshots/d06/` and PR #103. Standard (default) and Immersive no longer show the permanent `#damagePlate` silhouette, pilot bar or status label; **Arcade** keeps it as optional **Damage panel** (`damagePanel` HUD option/preset, persisted and resettable). Pause provides an on-demand, focusable **Aircraft condition** summary of all eight sections with percentages/bands, overall status and a separate **Gun heat** row reachable by controller, keyboard and touch. Concise top-left `#safetyWarnings` cover Fire, Engine failed, Pilot incapacitated/critical/wounded, Fuel leak and Guns disabled; duplicate fire/leak and Arcade status text are suppressed; overheating remains distinct from gun damage/disabled state. Cockpit view keeps pilot warnings and Pause tail/pilot details accessible with the models hidden. Matrix evidence covers Arcade/Standard/Immersive × chase/cockpit × phone/iPad/Xbox, real airfield Repair/Treat/Switch transfer, low detail, Full/Reduced/Off injury effects, 2v2 orders/aids and before/after screenshots. Typecheck, lint, 438 unit tests (56 files passed/5 skipped), build, dedicated D06 Playwright (6 passed) and affected browser regressions passed in desktop Chromium/SwiftShader; physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 verification remains pending. No merge or deployment.
+
+## D05 - Pilot injury posture and animation - In review
+
+Implemented on `deepseek/d05` (synced with `develop` `4d1761b` including D03 #95, D04 #98 and DS26 #108): see [Pilot Posture](PILOT_POSTURE.md) and `docs/screenshots/d05/`. Maps the existing pilot health bands (`>=0.72` upright, `0.35-<0.72` wounded, `>0-<0.35` critical, zero-only incapacitated) to articulated torso/head/arm/scarf poses blended over 0.4 s on the Camel pilot and wingman. Injury marks are subtle and optional via the shared **Injury effects** preference (Full/Reduced/Off) in Settings and pause. Airframe-only damage and structural loss leave a healthy pilot upright; the shared visibility policy keeps both player and wingman models visible for zero-health `uncontrolled-descent` so the limp pose renders, while other destroyed outcomes remain hidden. Treatment, transfer of the same pilot and healthy-recruit replacement are covered by unit tests. Camel remains inside the High/Low draw-call ceilings (`<=50`/`<=44`); low-detail actual render cost is 112 intact -> 113 calls / +72 triangles with Full marks -> 112 calls in Reduced. The old `#damagePlate` panel is now opt-in only in Arcade under stacked D06. Physical Xbox Series X Edge, Android phone and iPad mini 4 verification remains pending.
+
+## DS26 - Emergency wingman response during departure - In review
+
+DeepSeek track follow-up to DS22 (#96). Adds a single early departure-to-combat handoff in `CombatSession` and the live wingman departure adapter for credible visible threats, attacks on the lead and explicit assistance orders once safely airborne (55 m AGL, 26 m/s, 20 m separation). Calm five-second formation joining, grounded holds, player runway priority, aborts, Return to Base, solo flight, fuel/ammo/damage and mission timers are preserved; No. 2 regroups under existing AI after danger clears. Fixed-step response times, safety margins, campaign live-enemy demo, screenshots and limits are in [Wingman Departure](WINGMAN_DEPARTURE.md#ds26---emergency-wingman-response-during-departure), `docs/screenshots/ds26/` and PR #108. Physical Xbox Series X, Android phone and iPad mini 4 verification remains pending.
+
+## DS22 - Live campaign wingman departure and formation join - In review
 
 A present campaign wingman starts grounded at the clear east parking spot and uses the DS21 controller with real Camel gear for taxi, player-priority hold, takeoff, climb, join and formation handoff; solo missions have no ground wingman. Orders, damage, fuel, ammunition, player abort/loss, blocked strip, grounded/airborne Return to Base, early filing and all three mission objectives/filings are covered. See [Wingman Departure](WINGMAN_DEPARTURE.md#ds22---live-campaign-wingman-departure-and-formation-join), `docs/screenshots/ds22/` and PR #105 for AG17.5 expanded-boundary coordination. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## D04 — Engine smoke, cowling fire and fuel leaks — In review
+
+Implementation on `deepseek/d04` (PR #98) extends the existing pooled `DamageEffects` with snapshot-driven light/heavy engine smoke, white fuel vapour, engine-out heavy oil smoke, short cowl-side player flames, structural-breakup versus burning-loss treatment, and clean trail lifecycle on repair/extinguish/swap/view/restart. D03-aligned cowl and fuel anchors are shared by both models; one rendered pool serves all four 2v2 aircraft (3 constant draw calls, 160 smoke / 48 flames / 36 parts). See [Damage Effects](DAMAGE_EFFECTS.md) and `docs/screenshots/d04/`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 verification remains pending.
 
 ## AG17 · Expand the Western Front battlefield · In review
 

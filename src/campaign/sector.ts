@@ -5,6 +5,8 @@ export const sectorRules = {
   patrol: { completed: 1, failed: -1, withdrawn: -1 },
   intercept: { completed: 5, failed: -4, withdrawn: -1 },
   defence: { completed: 15, failed: -15, withdrawn: -1 },
+  recon: { completed: 3, failed: -2, withdrawn: -1 },
+  escort: { completed: 8, failed: -6, withdrawn: -1 },
   metresPerStage: 75,
   maxStage: 2,
 } as const

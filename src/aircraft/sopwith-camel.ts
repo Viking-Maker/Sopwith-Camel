@@ -22,6 +22,7 @@ import type {
   AircraftFactory,
   AircraftInstance,
   AircraftMarkings,
+  AircraftPilotRig,
   AircraftStats,
   CockpitInstrumentsState,
 } from './types.ts'
@@ -162,15 +163,62 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
     metalParts.push(breech)
 
     if (highDetail) {
-      // Brass feed block & cocking handle visible from cockpit
-      const feed = new THREE.BoxGeometry(0.090, 0.054, 0.09)
+      // Stepped top cover lid & rear hinge boss on Vickers Mk.I receiver
+      const topCover = new THREE.BoxGeometry(0.068, 0.014, 0.28)
+      topCover.translate(x, y + 0.036, -0.52)
+      metalParts.push(topCover)
+
+      const hingeBoss = new THREE.CylinderGeometry(0.011, 0.011, 0.074, 8)
+      hingeBoss.rotateZ(Math.PI * 0.5)
+      hingeBoss.translate(x, y + 0.036, -0.37)
+      brassParts.push(hingeBoss)
+
+      // Rear backplate flange, twin spade grips & central brass thumb trigger bar
+      const backplate = new THREE.BoxGeometry(0.088, 0.096, 0.014)
+      backplate.translate(x, y - 0.012, -0.326)
+      metalParts.push(backplate)
+
+      for (const gx of [-0.022, 0.022]) {
+        const grip = new THREE.CylinderGeometry(0.0065, 0.0065, 0.056, 6)
+        grip.translate(x + gx, y - 0.012, -0.304)
+        brassParts.push(grip)
+      }
+      const triggerBar = new THREE.BoxGeometry(0.028, 0.012, 0.018)
+      triggerBar.translate(x, y + 0.018, -0.312)
+      brassParts.push(triggerBar)
+
+      // Outer fusee spring cover housing & rear cooling-jacket brass collar
+      const fusee = new THREE.BoxGeometry(0.018, 0.044, 0.16)
+      fusee.translate(x + side * 0.044, y - 0.012, -0.58)
+      metalParts.push(fusee)
+
+      const jacketCollar = new THREE.CylinderGeometry(0.044, 0.044, 0.020, segs)
+      jacketCollar.rotateX(Math.PI * 0.5)
+      jacketCollar.translate(x, y, -0.71)
+      brassParts.push(jacketCollar)
+
+      // Stepped brass feed block, cartridge chute lip & knurled cocking crank handle
+      const feed = new THREE.BoxGeometry(0.092, 0.052, 0.088)
       feed.translate(x, y + 0.012, -0.44)
       brassParts.push(feed)
 
-      const crank = new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6)
+      const feedPawl = new THREE.BoxGeometry(0.056, 0.016, 0.058)
+      feedPawl.translate(x, y + 0.042, -0.44)
+      brassParts.push(feedPawl)
+
+      const chuteLip = new THREE.BoxGeometry(0.016, 0.030, 0.072)
+      chuteLip.translate(x + side * 0.052, y + 0.010, -0.44)
+      brassParts.push(chuteLip)
+
+      const crank = new THREE.CylinderGeometry(0.007, 0.007, 0.058, 6)
       crank.rotateZ(Math.PI * 0.5)
-      crank.translate(x + side * 0.054, y - 0.01, -0.37)
+      crank.translate(x + side * 0.054, y - 0.010, -0.368)
       brassParts.push(crank)
+
+      const crankKnob = new THREE.CylinderGeometry(0.012, 0.012, 0.022, 8)
+      crankKnob.rotateX(Math.PI * 0.5)
+      crankKnob.translate(x + side * 0.084, y - 0.010, -0.368)
+      brassParts.push(crankKnob)
     }
   }
 
@@ -180,18 +228,29 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
   sightTube.translate(0, 0.615, -0.72)
   brassParts.push(sightTube)
 
-  // Ocular & objective brass collars on the Aldis tube
+  // Ocular & objective brass collars plus rear eyepiece flange on the Aldis tube
   for (const cz of [-0.44, -1.00]) {
-    const collar = new THREE.CylinderGeometry(0.020, 0.020, 0.024, highDetail ? 12 : 7)
+    const collar = new THREE.CylinderGeometry(0.0205, 0.0205, 0.026, highDetail ? 12 : 7)
     collar.rotateX(Math.PI * 0.5)
     collar.translate(0, 0.615, cz)
     brassParts.push(collar)
+  }
+  if (highDetail) {
+    const eyepiece = new THREE.TorusGeometry(0.0185, 0.0042, 6, 14)
+    eyepiece.translate(0, 0.615, -0.424)
+    metalParts.push(eyepiece)
   }
 
   for (const sz of [-0.92, -0.54]) {
     const post = new THREE.CylinderGeometry(0.006, 0.008, 0.09, 6)
     post.translate(0, 0.57, sz)
     brassParts.push(post)
+    if (highDetail) {
+      const clamp = new THREE.CylinderGeometry(0.019, 0.019, 0.018, 10)
+      clamp.rotateX(Math.PI * 0.5)
+      clamp.translate(0, 0.615, sz)
+      brassParts.push(clamp)
+    }
   }
 
   // Period-appropriate RFC physical ring-and-bead auxiliary gunsight aligned from cockpit eye (0, 0.680, 0.18)
@@ -244,18 +303,18 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
 /** Build the padded leather cockpit rim coaming arching around the open cockpit cutout. */
 function buildCockpitCoamingGeometry(highDetail: boolean): THREE.BufferGeometry {
   const curvePts: THREE.Vector3[] = []
-  const count = highDetail ? 32 : 16
+  const count = highDetail ? 36 : 16
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2
     const x = Math.sin(a) * 0.295
     const z = 0.02 + Math.cos(a) * 0.335
-    // Front edge arches up smoothly to meet the gun hump & windscreen, sides hug cockpit rim flush
-    const frontFactor = Math.max(0, -Math.cos(a))
-    const y = 0.402 + frontFactor * 0.062 - Math.abs(Math.sin(a)) * 0.044
+    // Smoothly rounded front arch hugging the gun hump & windscreen without a sharp center apex
+    const frontFactor = Math.pow(Math.max(0, -Math.cos(a)), 0.85)
+    const y = 0.402 + frontFactor * 0.056 - Math.abs(Math.sin(a)) * 0.042
     curvePts.push(new THREE.Vector3(x, y, z))
   }
   const curve = new THREE.CatmullRomCurve3(curvePts, true)
-  return new THREE.TubeGeometry(curve, highDetail ? 40 : 18, 0.044, highDetail ? 10 : 6, true)
+  return new THREE.TubeGeometry(curve, highDetail ? 44 : 18, 0.042, highDetail ? 12 : 6, true)
 }
 
 /** Build the Sopwith Camel cockpit interior tub, floorboards, seat, and control stick. */
@@ -280,9 +339,15 @@ function buildCockpitInteriorGeometry(highDetail: boolean): { wood: THREE.Buffer
   rearBulkhead.translate(0, -0.04, 0.36)
   darkParts.push(rearBulkhead)
 
-  const frontBulkhead = new THREE.BoxGeometry(0.68, 0.72, 0.04)
-  frontBulkhead.translate(0, 0.03, -0.335)
+  const frontBulkhead = new THREE.BoxGeometry(0.58, 0.70, 0.04)
+  frontBulkhead.translate(0, 0.02, -0.335)
   darkParts.push(frontBulkhead)
+
+  // Recessed mahogany/spruce instrument panel surround backing
+  const panelBacking = new THREE.BoxGeometry(0.51, 0.235, 0.02)
+  panelBacking.rotateX(-0.34)
+  panelBacking.translate(0, 0.293, -0.296)
+  woodParts.push(panelBacking)
 
   // Wicker / plywood pilot bucket seat
   const seatPan = new THREE.BoxGeometry(0.42, 0.04, 0.36)
@@ -310,21 +375,88 @@ function buildCockpitInteriorGeometry(highDetail: boolean): { wood: THREE.Buffer
   }
 }
 
-/** Build the seated WWI pilot wearing leather flying coat, helmet, brass goggles and fleece collar. */
+/** Merge geometries while baking a flat vertex colour per source part. */
+function mergeColoredGeometries(
+  parts: readonly { readonly geometry: THREE.BufferGeometry; readonly color: THREE.Color }[],
+): THREE.BufferGeometry {
+  const merged = mergeBufferGeometries(parts.map(part => part.geometry))
+  const colors = new Float32Array(merged.getAttribute('position').count * 3)
+  let offset = 0
+  for (const part of parts) {
+    const source = part.geometry
+    const count = source.index ? source.index.count : source.getAttribute('position').count
+    for (let i = 0; i < count; i++) {
+      const index = (offset + i) * 3
+      colors[index] = part.color.r
+      colors[index + 1] = part.color.g
+      colors[index + 2] = part.color.b
+    }
+    offset += count
+  }
+  merged.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return merged
+}
+
+/** Build one articulated arm from shoulder -> elbow -> gloved hand in pilot-local coordinates. */
+function createPilotArmGeometry(side: -1 | 1, highDetail: boolean): THREE.BufferGeometry {
+  const segments = highDetail ? 8 : 5
+  const shoulder = new THREE.Vector3(side * 0.185, 0.34, 0.07)
+  const elbow = new THREE.Vector3(side * 0.205, 0.235, -0.035)
+  const hand = side > 0
+    ? new THREE.Vector3(0.045, 0.17, -0.105)
+    : new THREE.Vector3(-0.055, 0.18, -0.095)
+  const parts: THREE.BufferGeometry[] = []
+  const addLimb = (a: THREE.Vector3, b: THREE.Vector3, radiusStart: number, radiusEnd: number) => {
+    const direction = new THREE.Vector3().subVectors(b, a)
+    const length = direction.length()
+    const limb = new THREE.CylinderGeometry(radiusEnd, radiusStart, length, segments)
+    const quaternion = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      direction.normalize(),
+    )
+    const midpoint = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5)
+    limb.applyMatrix4(new THREE.Matrix4().compose(midpoint, quaternion, new THREE.Vector3(1, 1, 1)))
+    return limb
+  }
+  parts.push(addLimb(shoulder, elbow, 0.062, 0.055))
+  parts.push(addLimb(elbow, hand, 0.055, 0.047))
+  const elbowJoint = new THREE.SphereGeometry(0.058, segments, highDetail ? 6 : 4)
+  elbowJoint.translate(elbow.x, elbow.y, elbow.z)
+  parts.push(elbowJoint)
+  const glove = new THREE.SphereGeometry(0.048, segments, highDetail ? 6 : 4)
+  glove.scale(1.0, 0.82, 1.22)
+  glove.translate(hand.x, hand.y, hand.z)
+  parts.push(glove)
+  return mergeBufferGeometries(parts)
+}
+
+/** Build the seated WWI pilot with articulated torso/head/arms for the D05 injury pose rig. */
 function buildPilotMeshGroup(
   highDetail: boolean,
   leatherMat: THREE.MeshStandardMaterial,
   metalMat: THREE.MeshStandardMaterial,
   brassMat: THREE.MeshStandardMaterial,
   scarfColor: string,
-): { pilotGroup: THREE.Group; scarfGroup: THREE.Group; scarfGeom: THREE.BufferGeometry; extraMaterials: THREE.Material[]; extraGeometries: THREE.BufferGeometry[] } {
+): {
+  pilotGroup: THREE.Group
+  scarfGroup: THREE.Group
+  scarfGeom: THREE.BufferGeometry
+  pilotRig: AircraftPilotRig
+  extraMaterials: THREE.Material[]
+  extraGeometries: THREE.BufferGeometry[]
+} {
   const pilotGroup = new THREE.Group()
   pilotGroup.name = 'pilot'
 
   const extraMaterials: THREE.Material[] = []
   const extraGeometries: THREE.BufferGeometry[] = []
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#d7a584', roughness: 0.78, metalness: 0.02 })
+  const headMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.78,
+    metalness: 0.02,
+  })
   const collarMat = new THREE.MeshStandardMaterial({ color: '#d8ccb2', roughness: 0.92, metalness: 0.0 })
   const lensMat = new THREE.MeshStandardMaterial({ color: '#2b3842', roughness: 0.18, metalness: 0.65 })
   const scarfMat = new THREE.MeshStandardMaterial({
@@ -333,61 +465,88 @@ function buildPilotMeshGroup(
     metalness: 0.0,
     side: THREE.DoubleSide,
   })
-  extraMaterials.push(skinMat, collarMat, lensMat, scarfMat)
+  const injuryMarkMat = new THREE.MeshStandardMaterial({
+    color: '#7a2b24',
+    roughness: 0.96,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  })
+  extraMaterials.push(headMat, collarMat, lensMat, scarfMat, injuryMarkMat)
 
-  // Torso & shoulders (merged leather coat)
+  // Pivots in pilot-local space. Children keep their original pilot-local geometry
+  // coordinates and are offset by the inverted pivot so rest looks identical.
+  const hip = new THREE.Vector3(0, -0.02, 0.14)
+  const neck = new THREE.Vector3(0, 0.43, 0.07)
+  const leftShoulder = new THREE.Vector3(-0.185, 0.34, 0.07)
+  const rightShoulder = new THREE.Vector3(0.185, 0.34, 0.07)
+
+  const torsoPivot = new THREE.Group()
+  torsoPivot.name = 'pilot_torso_pivot'
+  torsoPivot.position.copy(hip)
+  pilotGroup.add(torsoPivot)
+
+  // Torso & shoulders (leather coat); arms are now separate pivoting meshes.
   const torsoParts: THREE.BufferGeometry[] = []
   const chest = new THREE.CylinderGeometry(0.165, 0.185, 0.44, highDetail ? 12 : 8)
   chest.scale(1.18, 1, 0.78)
   chest.translate(0, 0.18, 0.09)
   torsoParts.push(chest)
-
   for (const sx of [-1, 1]) {
     const shoulder = new THREE.SphereGeometry(0.105, highDetail ? 10 : 6, highDetail ? 8 : 5)
     shoulder.scale(1.0, 0.9, 0.95)
     shoulder.translate(sx * 0.185, 0.34, 0.07)
     torsoParts.push(shoulder)
-
-    const upperArm = new THREE.CylinderGeometry(0.062, 0.054, 0.28, highDetail ? 8 : 6)
-    upperArm.rotateX(0.68)
-    upperArm.rotateZ(-sx * 0.22)
-    upperArm.translate(sx * 0.19, 0.22, -0.02)
-    torsoParts.push(upperArm)
   }
+  const torsoGeom = mergeBufferGeometries(torsoParts)
+  extraGeometries.push(torsoGeom)
+  const torsoMesh = new THREE.Mesh(torsoGeom, leatherMat)
+  torsoMesh.name = 'pilot_torso'
+  torsoMesh.position.copy(hip).negate()
+  torsoPivot.add(torsoMesh)
 
-  // Leather flying helmet cap & ear flaps
-  const helmet = new THREE.SphereGeometry(0.118, highDetail ? 14 : 8, highDetail ? 12 : 7, 0, Math.PI * 2, 0, Math.PI * 0.72)
-  helmet.rotateX(-0.22)
-  helmet.translate(0, 0.565, 0.055)
-  torsoParts.push(helmet)
-
-  const helmetBack = new THREE.CylinderGeometry(0.112, 0.104, 0.11, highDetail ? 12 : 8, 1, false, -Math.PI * 0.62, Math.PI * 1.24)
-  helmetBack.translate(0, 0.515, 0.065)
-  torsoParts.push(helmetBack)
-
-  const coatAndHelmetGeom = mergeBufferGeometries(torsoParts)
-  extraGeometries.push(coatAndHelmetGeom)
-  const coatMesh = new THREE.Mesh(coatAndHelmetGeom, leatherMat)
-  coatMesh.name = 'pilot_coat_and_helmet'
-  pilotGroup.add(coatMesh)
-
-  // Warm sheepskin fleece collar
+  // Warm sheepskin fleece collar stays with the torso/neck base.
   const collarGeom = new THREE.TorusGeometry(0.125, 0.042, highDetail ? 8 : 5, highDetail ? 16 : 10)
   collarGeom.rotateX(Math.PI * 0.5 + 0.12)
   collarGeom.translate(0, 0.415, 0.07)
   extraGeometries.push(collarGeom)
   const collarMesh = new THREE.Mesh(collarGeom, collarMat)
   collarMesh.name = 'pilot_collar'
-  pilotGroup.add(collarMesh)
+  collarMesh.position.copy(hip).negate()
+  torsoPivot.add(collarMesh)
 
-  // Sculpted pilot head / lower face visible beneath helmet & goggles
+  // Head + leather flying helmet share one vertex-coloured mesh under the neck pivot.
+  const headPivot = new THREE.Group()
+  headPivot.name = 'pilot_head_pivot'
+  headPivot.position.copy(neck).sub(hip)
+  torsoPivot.add(headPivot)
+
+  const skinColor = new THREE.Color('#d7a584')
+  const helmetColor = new THREE.Color('#4c2e1c')
+  const headParts: THREE.BufferGeometry[] = []
   const headGeom = new THREE.SphereGeometry(0.108, highDetail ? 14 : 8, highDetail ? 10 : 7)
   headGeom.scale(0.92, 1.06, 0.98)
   headGeom.translate(0, 0.555, 0.048)
-  extraGeometries.push(headGeom)
-  const headMesh = new THREE.Mesh(headGeom, skinMat)
-  headMesh.name = 'pilot_head'
-  pilotGroup.add(headMesh)
+  headParts.push(headGeom)
+  const helmet = new THREE.SphereGeometry(0.118, highDetail ? 14 : 8, highDetail ? 12 : 7, 0, Math.PI * 2, 0, Math.PI * 0.72)
+  helmet.rotateX(-0.22)
+  helmet.translate(0, 0.565, 0.055)
+  const helmetBack = new THREE.CylinderGeometry(0.112, 0.104, 0.11, highDetail ? 12 : 8, 1, false, -Math.PI * 0.62, Math.PI * 1.24)
+  helmetBack.translate(0, 0.515, 0.065)
+  const headMergedGeom = mergeColoredGeometries([
+    { geometry: headGeom, color: skinColor },
+    { geometry: helmet, color: helmetColor },
+    { geometry: helmetBack, color: helmetColor },
+  ])
+  extraGeometries.push(headMergedGeom)
+  const headMesh = new THREE.Mesh(headMergedGeom, headMat)
+  headMesh.name = 'pilot_head_and_helmet'
+  headMesh.position.copy(neck).negate()
+  headPivot.add(headMesh)
 
   // Brass-rimmed aviator goggles & lenses (full detail on High LOD; compact band on Low LOD)
   if (highDetail) {
@@ -408,36 +567,89 @@ function buildPilotMeshGroup(
     strap.rotateX(Math.PI * 0.5)
     strap.translate(0, 0.58, 0.052)
     extraGeometries.push(strap)
-    pilotGroup.add(new THREE.Mesh(strap, metalMat))
+    const strapMesh = new THREE.Mesh(strap, metalMat)
+    strapMesh.position.copy(neck).negate()
+    headPivot.add(strapMesh)
 
     const goggleRimsGeom = mergeBufferGeometries(goggleBrassParts)
     const goggleLensGeom = mergeBufferGeometries(goggleLensParts)
     extraGeometries.push(goggleRimsGeom, goggleLensGeom)
-    pilotGroup.add(new THREE.Mesh(goggleRimsGeom, brassMat))
-    pilotGroup.add(new THREE.Mesh(goggleLensGeom, lensMat))
+    const rimsMesh = new THREE.Mesh(goggleRimsGeom, brassMat)
+    rimsMesh.position.copy(neck).negate()
+    headPivot.add(rimsMesh)
+    const lensMesh = new THREE.Mesh(goggleLensGeom, lensMat)
+    lensMesh.position.copy(neck).negate()
+    headPivot.add(lensMesh)
   }
 
-  // Flowing white silk scarf attached to pilot's neck and trailing aft
+  const buildArm = (side: -1 | 1, pivot: THREE.Vector3): THREE.Group => {
+    const armPivot = new THREE.Group()
+    armPivot.name = side < 0 ? 'pilot_left_arm_pivot' : 'pilot_right_arm_pivot'
+    armPivot.position.copy(pivot).sub(hip)
+    torsoPivot.add(armPivot)
+    const armGeom = createPilotArmGeometry(side, highDetail)
+    extraGeometries.push(armGeom)
+    const armMesh = new THREE.Mesh(armGeom, leatherMat)
+    armMesh.name = side < 0 ? 'pilot_left_arm' : 'pilot_right_arm'
+    armMesh.position.copy(pivot).negate()
+    armPivot.add(armMesh)
+    return armPivot
+  }
+  const leftArmPivot = buildArm(-1, leftShoulder)
+  const rightArmPivot = buildArm(1, rightShoulder)
+
+  // Flowing white silk scarf attached to pilot's neck base and trailing aft.
+  // The static neck wrap is merged into the same ribbon geometry (its local Z is
+  // below the wave envelope, so updateScarf leaves it anchored).
   const scarfGroup = new THREE.Group()
   scarfGroup.name = 'scarf'
-  scarfGroup.position.set(0.06, 0.455, 0.14)
+  const scarfRestPosition = new THREE.Vector3(0.06, 0.455, 0.14)
+  scarfGroup.position.copy(scarfRestPosition).sub(hip)
+  torsoPivot.add(scarfGroup)
 
-  const scarfGeom = createScarfGeometry(0.76, 0.115, highDetail ? 14 : 7)
+  const ribbonGeom = createScarfGeometry(0.76, 0.115, highDetail ? 14 : 7)
+  const neckWrapGeom = new THREE.TorusGeometry(0.098, 0.028, 6, highDetail ? 14 : 8)
+  neckWrapGeom.rotateX(Math.PI * 0.5)
+  neckWrapGeom.translate(-0.06, -0.01, -0.075)
+  const scarfGeom = mergeBufferGeometries([ribbonGeom, neckWrapGeom])
   extraGeometries.push(scarfGeom)
   const scarfMesh = new THREE.Mesh(scarfGeom, scarfMat)
   scarfMesh.name = 'pilot_scarf_ribbon'
   scarfGroup.add(scarfMesh)
 
-  // Scarf wrap around neck
-  const neckWrapGeom = new THREE.TorusGeometry(0.098, 0.028, 6, highDetail ? 14 : 8)
-  neckWrapGeom.rotateX(Math.PI * 0.5)
-  neckWrapGeom.translate(-0.06, -0.01, -0.075)
-  extraGeometries.push(neckWrapGeom)
-  scarfGroup.add(new THREE.Mesh(neckWrapGeom, scarfMat))
+  // Optional subtle injury marks: small matte oxblood stains on the left
+  // shoulder / scarf near the neck, readable from the default chase camera.
+  const markParts: THREE.BufferGeometry[] = []
+  const markA = new THREE.SphereGeometry(0.052, highDetail ? 8 : 6, highDetail ? 6 : 4)
+  markA.scale(1.0, 0.25, 1.15)
+  markA.translate(-0.155, 0.428, 0.095)
+  markParts.push(markA)
+  const markB = new THREE.SphereGeometry(0.034, highDetail ? 8 : 6, highDetail ? 6 : 4)
+  markB.scale(1.0, 0.24, 1.35)
+  markB.translate(-0.030, 0.470, 0.170)
+  markParts.push(markB)
+  const marksGeom = mergeBufferGeometries(markParts)
+  extraGeometries.push(marksGeom)
+  const marksMesh = new THREE.Mesh(marksGeom, injuryMarkMat)
+  marksMesh.name = 'pilot_injury_marks'
+  marksMesh.position.copy(hip).negate()
+  marksMesh.visible = false
+  torsoPivot.add(marksMesh)
 
-  pilotGroup.add(scarfGroup)
-
-  return { pilotGroup, scarfGroup, scarfGeom, extraMaterials, extraGeometries }
+  return {
+    pilotGroup,
+    scarfGroup,
+    scarfGeom,
+    pilotRig: {
+      torso: torsoPivot,
+      head: headPivot,
+      leftArm: leftArmPivot,
+      rightArm: rightArmPivot,
+      injuryMarks: marksMesh,
+    },
+    extraMaterials,
+    extraGeometries,
+  }
 }
 
 /** Build a Palmer Aero 700 x 75 mm covered wheel assembly (radius 0.35 m, width ~0.076 m). */
@@ -655,11 +867,11 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
   )
   const glassMat = registerMat(
     new THREE.MeshStandardMaterial({
-      color: '#d8e6ea',
-      roughness: 0.12,
-      metalness: 0.15,
+      color: '#dceae8',
+      roughness: 0.10,
+      metalness: 0.16,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.16,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
@@ -799,24 +1011,37 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
   panelMesh.rotation.x = -0.34
   cockpit.add(panelMesh)
 
-  // Vintage framed windscreen mounted ahead of cockpit
-  const screenGlassGeom = registerGeo(new THREE.PlaneGeometry(0.28, 0.145))
+  // Vintage framed Triplex windscreen seated cleanly ahead of cockpit coaming
+  const screenGlassGeom = registerGeo(new THREE.PlaneGeometry(0.275, 0.140))
   const screenGlass = new THREE.Mesh(screenGlassGeom, glassMat)
   screenGlass.name = 'windscreen_glass'
-  screenGlass.position.set(0, 0.555, -0.355)
+  screenGlass.position.set(0, 0.540, -0.352)
   screenGlass.rotation.x = -0.52
   cockpit.add(screenGlass)
 
   const frameBars: THREE.BufferGeometry[] = []
-  const topBar = new THREE.BoxGeometry(0.292, 0.012, 0.012)
-  topBar.translate(0, 0.074, 0)
-  const botBar = new THREE.BoxGeometry(0.292, 0.014, 0.014)
+  const topBar = new THREE.BoxGeometry(0.288, 0.010, 0.010)
+  topBar.translate(0, 0.072, 0)
+  const botBar = new THREE.BoxGeometry(0.304, 0.018, 0.016)
   botBar.translate(0, -0.074, 0)
-  const lBar = new THREE.BoxGeometry(0.012, 0.155, 0.012)
-  lBar.translate(-0.142, 0, 0)
-  const rBar = new THREE.BoxGeometry(0.012, 0.155, 0.012)
-  rBar.translate(0.142, 0, 0)
+  const lBar = new THREE.BoxGeometry(0.010, 0.152, 0.010)
+  lBar.translate(-0.140, 0, 0)
+  const rBar = new THREE.BoxGeometry(0.010, 0.152, 0.010)
+  rBar.translate(0.140, 0, 0)
   frameBars.push(topBar, botBar, lBar, rBar)
+  if (high) {
+    // Upper corner gusset brackets & lower angled side braces seating the frame onto the gun hump
+    for (const sx of [-1, 1]) {
+      const corner = new THREE.BoxGeometry(0.024, 0.020, 0.012)
+      corner.translate(sx * 0.130, 0.064, 0)
+      frameBars.push(corner)
+
+      const brace = new THREE.CylinderGeometry(0.004, 0.004, 0.115, 6)
+      brace.rotateX(0.68)
+      brace.translate(sx * 0.140, -0.025, 0.038)
+      frameBars.push(brace)
+    }
+  }
   const screenFrameGeom = registerGeo(mergeBufferGeometries(frameBars))
   const screenFrame = new THREE.Mesh(screenFrameGeom, brassMat)
   screenFrame.position.copy(screenGlass.position)
@@ -836,6 +1061,7 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
   const pilot = pilotBuild.pilotGroup
   const scarf = pilotBuild.scarfGroup
   const scarfGeom = pilotBuild.scarfGeom
+  const pilotRig = pilotBuild.pilotRig
   pilot.visible = includePilot
   cockpit.add(pilot)
 
@@ -1055,7 +1281,7 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
 
   const addSocket = (pos: THREE.Vector3, yOffset: number) => {
     if (!high) return
-    const sock = new THREE.BoxGeometry(0.048, 0.032, 0.092)
+    const sock = new THREE.BoxGeometry(0.040, 0.022, 0.076)
     sock.translate(pos.x, pos.y + yOffset, pos.z)
     socketParts.push(sock)
   }
@@ -1398,6 +1624,16 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
       tailSkid: makeAnchor('attach_contact_tail_skid', 0, -0.60, 3.02),
     },
     engineExhaust: makeAnchor('attach_engine_exhaust', 0, -0.45, -1.58),
+    // D04 anchors sit on the D03 cowl side / fuel tank side surfaces, clear of the sightline.
+    engineCowl: {
+      left: makeAnchor('attach_engine_cowl_left', -0.455, -0.04, -1.54),
+      right: makeAnchor('attach_engine_cowl_right', 0.455, -0.04, -1.54),
+    },
+    fuelTank: {
+      left: makeAnchor('attach_fuel_tank_left', -0.432, 0.08, -0.35),
+      right: makeAnchor('attach_fuel_tank_right', 0.432, 0.08, -0.35),
+      vent: makeAnchor('attach_fuel_tank_vent', 0, 0.43, 0.72),
+    },
     gunsight: {
       rear: makeAnchor('attach_gunsight_rear', 0, 0.6789, -0.50),
       front: makeAnchor('attach_gunsight_front', 0, 0.6781, -1.00),
@@ -1620,6 +1856,7 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
     cockpit,
     pilot,
     scarf,
+    pilotRig,
     breakaway: {
       leftWingBay,
       rightWingBay,

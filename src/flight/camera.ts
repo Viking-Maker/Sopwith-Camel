@@ -80,6 +80,7 @@ const COCKPIT_REST_PITCH = -0.055
 export class Chase {
   readonly camera = new PerspectiveCamera(50, 1, 0.15, 5600)
   distance = 0
+  private terrain: (x: number, z: number) => number = surface
   private orbit = new Quaternion()
   private desired = new Quaternion()
   private delta = new Quaternion()
@@ -104,12 +105,16 @@ export class Chase {
   private localEye = new Vector3()
   private localTarget = new Vector3()
 
+  setTerrain(sampler: (x: number, z: number) => number) {
+    this.terrain = sampler
+  }
+
   update(position: Vector3, attitude: Quaternion, speed: number,
     lookX: number, lookY: number, rear: boolean, dt: number, snap = false,
     focusTarget?: Vector3 | null) {
     const camera = this.camera
     if (camera.near !== 0.15) camera.near = 0.15
-    const nearGround = 1 - MathUtils.smoothstep(position.y - surface(position.x, position.z), 2, 20)
+    const nearGround = 1 - MathUtils.smoothstep(position.y - this.terrain(position.x, position.z), 2, 20)
     const attitudePitch = this.axis.copy(back).applyQuaternion(attitude).y * (rear ? 1 : -1)
     // Remove part of the bank without extracting Euler angles at the loop poles.
     const bank = this.axis.copy(right).applyQuaternion(attitude).y
@@ -141,7 +146,7 @@ export class Chase {
     this.target.copy(back).applyQuaternion(this.orbit).multiplyScalar(distance)
     this.offset.lerp(this.target, snap ? 1 : 1 - Math.exp(-22 * dt))
     camera.position.copy(position).add(this.offset)
-    camera.position.y = Math.max(camera.position.y, surface(camera.position.x, camera.position.z) + 2)
+    camera.position.y = Math.max(camera.position.y, this.terrain(camera.position.x, camera.position.z) + 2)
     // Aim from the actual damped, terrain-cleared position, retaining orbital roll.
     this.axis.subVectors(camera.position, position).normalize()
     this.target.copy(back).applyQuaternion(this.orbit)
@@ -206,7 +211,7 @@ export class Chase {
       eyeLocal.z,
     )
     camera.position.copy(this.localEye).applyQuaternion(attitude).add(position)
-    camera.position.y = Math.max(camera.position.y, surface(camera.position.x, camera.position.z) + 0.35)
+    camera.position.y = Math.max(camera.position.y, this.terrain(camera.position.x, camera.position.z) + 0.35)
 
     // Determine desired head yaw/pitch in aircraft-local frame
     let desiredYaw = rear ? -Math.PI * 0.86 : MathUtils.clamp(-lookX * 2.0, -2.05, 2.05)
