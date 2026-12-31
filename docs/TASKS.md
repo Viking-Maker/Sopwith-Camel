@@ -1,5 +1,9 @@
 # Work queue
 
+## DS27 - Service and relaunch the campaign wingman - In review
+
+DeepSeek track follow-up to DS22/DS26. A returning wingman taxis from the runway to the surveyed west service spot `(-60, -30)`, waits clear of the strip/outside the service zone at `(70, -30)` when occupied, and retries physically after clearance. Shared C12 service advances once per fixed tick for player and wingman; repair/treat/refuel/rearm keep identities, inventories and durations; cancellation, hits, facility destruction/damage, early filing, pause, loss, reload and double reservations are covered. Typed service/rejoin actions and snapshot are exposed for DS28; requested relaunch starts from the actual parked pose with a surveyed west-apron route and player-priority runway crossing. See [Wingman Service](WINGMAN_SERVICE.md), `docs/tasks/DS27.md`, `docs/screenshots/ds27/` and the fixed-step trace (`DS27_TRACE=1 npx vitest run src/campaign/wingman-service-trace.test.ts --reporter=verbose --silent=false`). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## DS25 - Report campaign developments in the squadron newspaper - In review
 
 Synced with `develop` (`cede281`) on `deepseek/ds25` (PR #112). The squadron newspaper reports the latest saved sortie day with one strategic item per operation, individual pilot records, supported victories, losses, replacements and sector-turn consequences matched by mission ID, deterministic headlines, legacy/quiet fallbacks and read-only storage behavior. See [Campaign](CAMPAIGN.md#astra16--first-posting), `docs/screenshots/ds25/` and `src/campaign/presentation/squadron-news.ts`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.

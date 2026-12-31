@@ -1,5 +1,8 @@
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
-import { AirfieldService, type AirfieldSnapshot, type Blocked, type Service, type ServiceEvent } from '../simulation/airfield'
+import {
+  AirfieldService, type AirfieldSnapshot, type Blocked, type Facility, type Observation,
+  type Service, type ServiceEvent,
+} from '../simulation/airfield'
 import { WESTERN_FRONT_AIRFIELD as home } from '../world/terrain'
 import type { Flight } from './simulation'
 
@@ -28,7 +31,7 @@ export interface GroundOperations {
 
 export class FieldOperations implements GroundOperations {
   private id: string
-  private readonly observations = new Map<string, Flight>()
+  protected readonly observations = new Map<string, Observation>()
   event?: ServiceEvent
   private noticeTicks = 0
   // A three-second switch outlasts both gun cooldown and the two-second projectile lifetime.
@@ -69,6 +72,17 @@ export class FieldOperations implements GroundOperations {
     if (event) this.finish(event)
   }
 
+  setFacility(facility: Facility) {
+    for (const event of this.service.setFacility(home.id, facility)) {
+      if (event.pilotId === this.pilot) this.finish(event)
+      else this.onServiceEvent(event)
+    }
+  }
+
+  protected extraObservations(): readonly (readonly [string, Observation])[] { return [] }
+
+  protected onServiceEvent(event: ServiceEvent) { void event }
+
   private bind(id: string) {
     this.id = id
     this.observations.clear()
@@ -100,7 +114,12 @@ export class FieldOperations implements GroundOperations {
       this.stores -= stores
       this.flight.outOfFuel = !this.fuel
     }
-    for (const event of this.service.step(this.observations)) this.finish(event)
+    const observations = new Map(this.observations)
+    for (const [id, observation] of this.extraObservations()) observations.set(id, observation)
+    for (const event of this.service.step(observations)) {
+      if (event.pilotId === this.pilot) this.finish(event)
+      else this.onServiceEvent(event)
+    }
   }
 }
 

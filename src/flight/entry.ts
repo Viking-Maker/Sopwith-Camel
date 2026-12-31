@@ -4,6 +4,7 @@ import { loadCampaigns, saveMission } from '../campaign/storage'
 import { approach, parking } from './airfield-drill'
 import { createWorkshop, loadDrill } from './airfield-hud'
 import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulation/combat-session'
+import type { WingmanServiceJob } from '../simulation/wingman-service'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
 import {
@@ -1568,11 +1569,14 @@ async function start() {
     if (team) {
       const wing = team.planes.wingman
       const signal = team.signalUntil > team.session.tick
+      const wingmanService = mission?.wingmanService
+      const servicing = wingmanService?.job ? wingmanService.label : null
       const status = element('wingStatus')
       status.hidden = !display.flightInstruments && !signal && !team.spectating
       status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
         : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal
-          : wing.departure ? 'No. 2 · ' + wing.departure.label : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
+          : servicing ? 'No. 2 · ' + servicing
+            : wing.departure ? 'No. 2 · ' + wing.departure.label : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
       element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating || team.session.wingmanLanded
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
@@ -1958,6 +1962,7 @@ async function start() {
       const e = team ? team.hud : encounter.active ? encounter.getHudSnapshot(game.state) : null
       return {
         airfield: ground?.snapshot,
+        wingmanService: mission?.wingmanService ?? null,
         objective: mission?.objective,
         practiceRangeVisible: view.practiceRangeVisible,
         team: team && structuredTeamState(team),
@@ -2145,6 +2150,15 @@ async function start() {
         team.session.aircraft(role).state.position.y = -10
       }
       return true
+    },
+    serviceWingman(job: WingmanServiceJob) {
+      return mission ? mission.serviceWingman(job) : 'solo'
+    },
+    cancelWingmanService() {
+      return mission ? mission.cancelWingmanService() : false
+    },
+    rejoinWingman() {
+      return mission ? mission.rejoinWingman() : 'solo'
     },
     poseTeamAircraft(
       role: 'wingman' | 'enemyLead' | 'enemyWing',

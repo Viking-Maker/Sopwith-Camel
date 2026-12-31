@@ -5,9 +5,11 @@ import {
   PLAYER_AIRCRAFT_ID, PLAYER_TEAM,
 } from '../flight/encounter'
 import { createFlightState, STEP_SECONDS, type FlightState } from '../physics/flight'
+import type { Observation } from './airfield'
 import { CombatLedger, type Loss, type TeamReport } from './combat-ledger'
 import { Sortie, station, type Aircraft, type Controls, type Layout, type Order, type Spawn } from './sortie'
 import { WingmanReturn, type RunwayTraffic, type WingmanReturnOptions, type WingmanReturnSnapshot } from './wingman-return'
+import type { WingmanRejoinBlocked } from './wingman-service'
 import {
   WINGMAN_EMERGENCY_CRITERIA,
   WingmanDeparture,
@@ -303,6 +305,58 @@ export class CombatSession {
 
   get wingmanDepartureHandoff(): DepartureHandoff | null {
     return this.handoff ? { ...this.handoff } : null
+  }
+
+  /** Shared C12 observation for the live wingman; parked return uses its real Flight. */
+  wingmanObservation(): Observation | null {
+    if (this.solo) return null
+    const wing = this.sim.aircraft.get(aircraftIds.wingman)
+    if (!wing) return null
+    const returned = this.returnSystem?.observation()
+    if (returned && !wing.damage.isDestroyed) return returned
+    return {
+      damage: wing.damage,
+      phase: wing.damage.isDestroyed ? 'Crashed' : 'Airborne',
+      landing: this.returnSystem?.snapshot()?.landing ?? undefined,
+      throttle: wing.throttle,
+      boosting: false,
+      state: { position: wing.state.position, speed: wing.state.speed },
+    }
+  }
+
+  wingmanRelaunchBlocked(): WingmanRejoinBlocked | null {
+    if (this.solo) return 'solo'
+    const wing = this.sim.aircraft.get(aircraftIds.wingman)
+    if (!wing) return 'solo'
+    if (wing.damage.isLost) return 'lost'
+    if (wing.damage.isDestroyed) return 'destroyed'
+    if (this.departureSystem?.active) return 'departing'
+    const parked = this.returnSystem?.active && this.returnSystem.snapshot()?.parked
+    if (!parked) return 'not-parked'
+    if (wing.state.speed !== 0 || wing.throttle !== 0 || (this.returnSystem?.observation()?.boosting ?? false)) {
+      return 'not-stopped'
+    }
+    if (!wing.hasFuel) return 'no-fuel'
+    return null
+  }
+
+  /** Typed relaunch for a parked serviced wingman, using its actual ground pose. */
+  relaunchWingman(order: 'form-up' | 'engage-freely' = 'form-up'): WingmanRejoinBlocked | null {
+    const reason = this.wingmanRelaunchBlocked()
+    if (reason) return reason
+    if (!this.departureSystem) return 'not-parked'
+    const wing = this.sim.aircraft.get(aircraftIds.wingman)!
+    this.returnSystem?.stop()
+    if (!this.sim.command(aircraftIds.wingman, { kind: order })) return 'destroyed'
+    this.handoff = null
+    this.departureSystem.begin({
+      state: wing.state,
+      previous: wing.previous,
+      throttle: wing.throttle,
+      damage: wing.damage,
+      hasFuel: wing.hasFuel,
+    })
+    return null
   }
 
   get escort(): EscortAircraftSnapshot | null {

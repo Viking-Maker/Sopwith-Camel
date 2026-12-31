@@ -176,6 +176,7 @@ export class WingmanDeparture {
   private flight?: Flight
   private activeFlag = false
   private occupancy: RunwayOccupancy = { occupied: false }
+  private taxiOccupancy: RunwayOccupancy = { occupied: false }
   private lead?: WingmanDepartureLead
   private stationError: number | null = null
   private stableTicks = 0
@@ -228,6 +229,7 @@ export class WingmanDeparture {
     this.flight = flight
     this.activeFlag = true
     this.occupancy = { occupied: false }
+    this.taxiOccupancy = { occupied: false }
     this.lead = undefined
     this.stationError = null
     this.stableTicks = 0
@@ -242,6 +244,7 @@ export class WingmanDeparture {
     this.controller = undefined
     this.flight = undefined
     this.occupancy = { occupied: false }
+    this.taxiOccupancy = { occupied: false }
     this.lead = undefined
     this.stationError = null
     this.stableTicks = 0
@@ -277,6 +280,7 @@ export class WingmanDeparture {
     if (!this.activeFlag) return
     this.lead = lead
     const occupancy = departureRunwayOccupancy(this.field, traffic, selfId)
+    this.taxiOccupancy = occupancy
     if (lead && !lead.destroyed && lead.grounded && !occupancy.occupied) {
       this.occupancy = { occupied: true, reason: 'lead-grounded:' + lead.id }
     } else {
@@ -365,6 +369,7 @@ export class WingmanDeparture {
         },
         field: this.field,
         runway: this.occupancy,
+        taxiRunway: this.taxiOccupancy,
       })
       controls = decision.controls
       this.stationError = decision.stationError
