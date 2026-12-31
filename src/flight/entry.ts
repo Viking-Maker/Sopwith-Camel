@@ -693,6 +693,21 @@ async function start() {
     trace.style.cssText = 'position:fixed;left:2%;top:19%;z-index:900;pointer-events:none;background:#102320df;color:white;padding:4px 7px;font:12px monospace;white-space:pre-line'
     document.body.append(trace)
   }
+  const recoverPad = document.createElement('button')
+  recoverPad.id = 'recoverPad'
+  recoverPad.type = 'button'
+  recoverPad.hidden = true
+  recoverPad.textContent = 'Tap to restore controller focus'
+  recoverPad.style.cssText = 'position:fixed;z-index:901;top:25%;left:50%;transform:translateX(-50%);padding:10px;background:#102320;color:white;border:1px solid #dfc38c'
+  document.body.append(recoverPad)
+  let unfocusedSince: number | undefined
+  function recoverPadFocus() {
+    if (game.mode !== 'flying' || document.hidden) return
+    padSession.recoverFromTap(canvas)
+    unfocusedSince = undefined
+    recoverPad.hidden = true
+  }
+  recoverPad.onclick = recoverPadFocus
   let frozen = false
   setCameraMode(cameraMode, false)
 
@@ -1041,7 +1056,10 @@ async function start() {
   element('orders').onclick = () => openSignals()
 
   element('launch').onclick = () => fly()
-  element('resume').onclick = () => fly()
+  element('resume').onclick = event => {
+    fly()
+    if (event.isTrusted && padSession.needsFocus) recoverPadFocus()
+  }
   element('restart').onclick = () => {
     if (!mission) return fly(true)
     if (filing || mission.stopped) return void fileMission(mission)
@@ -1725,6 +1743,13 @@ async function start() {
     const dt = Math.max(0, Math.min(0.2, (now - last) / 1000))
     last = now
     const controller = padSession.sample()
+    if (game.mode === 'flying' && padSession.needsFocus) {
+      unfocusedSince ??= now
+      recoverPad.hidden = now - unfocusedSince < 1200
+    } else {
+      unfocusedSince = undefined
+      recoverPad.hidden = true
+    }
     if (controller.status === 'connected' && controller.mapping === 'standard') {
       const padUsed = controller.buttons.some(b => b.pressed || b.value > 0.25)
         || controller.axes.some(a => Math.abs(a) > 0.25)

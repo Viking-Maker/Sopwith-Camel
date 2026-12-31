@@ -208,5 +208,21 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
     // Sample immediately so a deliberate new press on the next frame is accepted.
     sample()
   }
-  return { sample, transition, get sampleState() { return sampleState }, get index() { return index } }
+  function recoverFromTap(canvas: HTMLCanvasElement) {
+    if (!ipadFlight || document.hidden) return
+    remember(true)
+    canvas.tabIndex = -1
+    canvas.focus({ preventScroll: true })
+    // Use the same release guard as a fresh connection. If the browser
+    // still owns focus, sample() will retry when the document gets it back.
+    resume()
+    sample()
+  }
+
+  return {
+    sample, transition, recoverFromTap,
+    get needsFocus() { return ipadFlight && index !== undefined && !document.hidden && !document.hasFocus() },
+    get sampleState() { return sampleState },
+    get index() { return index },
+  }
 }

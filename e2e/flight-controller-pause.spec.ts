@@ -229,3 +229,34 @@ test('iPad keeps held inputs on late focus and recovers when hasFocus lags', asy
   expect(ready.shotsFired).toBe(after.shotsFired)
   expect((await sample(page, 7)).shotsFired).toBeGreaterThan(ready.shotsFired)
 })
+
+test('iPad can recover by touch after blur with no further pad input', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.addInitScript(installPad)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' })
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 })
+    Object.defineProperty(document, 'hasFocus', {
+      value: () => sessionStorage.blurred !== 'yes' || document.activeElement?.tagName === 'CANVAS',
+    })
+  })
+  await page.goto('/flight/')
+  await page.waitForFunction(() => '__FLIGHT__' in window)
+  await page.keyboard.press('Enter')
+  const before = await sample(page)
+  await page.evaluate(() => {
+    sessionStorage.testHeld = '[5]'
+    sessionStorage.blurred = 'yes'
+    window.dispatchEvent(new Event('blur'))
+  })
+  await page.waitForTimeout(300)
+  await page.evaluate(() => { sessionStorage.testHeld = '[]' })
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await page.locator('#recoverPad').click()
+  await expect(page.locator('canvas').first()).toBeFocused()
+  await expect(page.locator('#recoverPad')).toBeHidden()
+  const recovered = await sample(page, 7)
+  expect(recovered.shotsFired).toBeGreaterThan(before.shotsFired)
+  expect(recovered.mode).toBe('flying')
+  expect(await sample(page, 9)).toMatchObject({ mode: 'paused', paused: true })
+})
