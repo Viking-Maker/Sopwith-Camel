@@ -1,5 +1,7 @@
 # Squadron campaign
 
+[Astra20 · Persistent target damage](TARGET_RECOVERY.md) proposes a five-sortie example at Péronne Supply Yard. The current campaign records sector supply only. Depot strikes and rebuilding await design review.
+
 The squadron owns the war. A pilot owns a career. Choose an entry chapter and a pilot identity for an Allied squadron. The Central Powers are AI-controlled. Historical availability sets the baseline. Strategic actions can change the outcome.
 
 ## Astra16 · First posting
