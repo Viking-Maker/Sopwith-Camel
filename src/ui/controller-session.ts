@@ -138,7 +138,9 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
     }, 150)
   })
   window.addEventListener('focus', () => {
-    if (controllerBlur && samePadVisible()) {
+    // A delayed focus event may follow a timer that already saw focus.
+    // Preserve the release guard for the same active iPad session only.
+    if (focused && samePadVisible()) {
       controllerBlur = false
       cancelBlur()
       return
@@ -151,7 +153,9 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
   })
   window.addEventListener('pageshow', resume)
   window.addEventListener('pagehide', suspend)
-  window.addEventListener('gamepaddisconnected', guard.reset)
+  window.addEventListener('gamepaddisconnected', event => {
+    if (event.gamepad.index === index) guard.reset()
+  })
   document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume())
   window.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch') remember(false)
@@ -160,8 +164,15 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
   window.addEventListener('keydown', () => remember(false))
   requestControl()
 
+  let sampleState = 'waiting'
   function sample() {
-    if (!focused || document.hidden) return disconnected
+    // If focus arrived before hasFocus() changed, recover via the normal
+    // release guard even if the browser never sends another focus event.
+    if (ipadFlight && !focused && !document.hidden && document.hasFocus()) resume()
+    if (!focused || document.hidden) {
+      sampleState = 'suspended'
+      return disconnected
+    }
     const { controller } = pollController(navigator)
     const available = controller.status === 'connected' && controller.mapping === 'standard'
     if (ipadFlight) {
@@ -176,6 +187,7 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
     }
     index = available ? controller.index : undefined
     const pad = guard.sample(controller)
+    sampleState = !available ? 'unavailable' : pad.status === 'connected' ? 'live' : 'release guard'
     if (pad.status === 'connected' && !expected && pad.buttons.some(button => button.pressed)) remember(true)
     const message = !expected || pad.status === 'connected' ? ''
       : available ? 'Release buttons and centre sticks to continue.'
@@ -196,5 +208,21 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
     // Sample immediately so a deliberate new press on the next frame is accepted.
     sample()
   }
-  return { sample, transition, get index() { return index } }
+  function recoverFromTap(canvas: HTMLCanvasElement) {
+    if (!ipadFlight || document.hidden) return
+    remember(true)
+    canvas.tabIndex = -1
+    canvas.focus({ preventScroll: true })
+    // Use the same release guard as a fresh connection. If the browser
+    // still owns focus, sample() will retry when the document gets it back.
+    resume()
+    sample()
+  }
+
+  return {
+    sample, transition, recoverFromTap,
+    get needsFocus() { return ipadFlight && index !== undefined && !document.hidden && !document.hasFocus() },
+    get sampleState() { return sampleState },
+    get index() { return index },
+  }
 }

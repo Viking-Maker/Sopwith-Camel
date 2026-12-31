@@ -683,6 +683,32 @@ async function start() {
       ? ' · LS ' + controller.axes.slice(0, 2).map(axis => axis.toFixed(2)).join(',') : ''
     return 'Input · ' + source + ' · buttons ' + buttons + ' · ' + focus + stick
   }
+  // Local diagnostic only. A moving frame count distinguishes a stopped
+  // render loop from a controller whose values no longer change.
+  const trace = tracePause ? document.createElement('div') : null
+  let traceAt = -Infinity
+  let traceFrame = 0
+  if (trace) {
+    trace.id = 'inputTrace'
+    trace.style.cssText = 'position:fixed;left:2%;top:19%;z-index:900;pointer-events:none;background:#102320df;color:white;padding:4px 7px;font:12px monospace;white-space:pre-line'
+    document.body.append(trace)
+  }
+  const recoverPad = document.createElement('button')
+  recoverPad.id = 'recoverPad'
+  recoverPad.type = 'button'
+  recoverPad.hidden = true
+  recoverPad.textContent = 'Tap to restore controller focus'
+  recoverPad.style.cssText = 'position:fixed;z-index:901;top:25%;left:50%;transform:translateX(-50%);padding:10px;background:#102320;color:white;border:1px solid #dfc38c'
+  document.body.append(recoverPad)
+  let unfocusedSince: number | undefined
+  let noControlSince: number | undefined
+  function recoverPadFocus() {
+    if (game.mode !== 'flying' || document.hidden) return
+    padSession.recoverFromTap(canvas)
+    unfocusedSince = noControlSince = undefined
+    recoverPad.hidden = true
+  }
+  recoverPad.onclick = recoverPadFocus
   let frozen = false
   setCameraMode(cameraMode, false)
 
@@ -1031,7 +1057,10 @@ async function start() {
   element('orders').onclick = () => openSignals()
 
   element('launch').onclick = () => fly()
-  element('resume').onclick = () => fly()
+  element('resume').onclick = event => {
+    fly()
+    if (event.isTrusted && padSession.needsFocus) recoverPadFocus()
+  }
   element('restart').onclick = () => {
     if (!mission) return fly(true)
     if (filing || mission.stopped) return void fileMission(mission)
@@ -1715,6 +1744,27 @@ async function start() {
     const dt = Math.max(0, Math.min(0.2, (now - last) / 1000))
     last = now
     const controller = padSession.sample()
+    if (game.mode === 'flying' && padSession.needsFocus) {
+      unfocusedSince ??= now
+      recoverPad.hidden = now - unfocusedSince < 1200
+      // A visible page can retain a connected pad while receiving only
+      // neutral samples. Give the pilot time to refocus, then protect flight.
+      const active = !!touch || keys.size > 0 || throttlePointerId !== null ||
+        (controller.status === 'connected' && (
+          controller.axes.some(axis => Math.abs(axis) > tuning.deadZone) ||
+          controller.buttons.some(button => button.pressed || button.value > 0.25)))
+      if (active) noControlSince = undefined
+      else noControlSince ??= now
+      if (noControlSince !== undefined && now - noControlSince >= 3000) {
+        recoverPad.hidden = true
+        unfocusedSince = noControlSince = undefined
+        pause('No input while unfocused. Release controls and tap Resume flight.', 'Controller idle')
+        return
+      }
+    } else {
+      unfocusedSince = noControlSince = undefined
+      recoverPad.hidden = true
+    }
     if (controller.status === 'connected' && controller.mapping === 'standard') {
       const padUsed = controller.buttons.some(b => b.pressed || b.value > 0.25)
         || controller.axes.some(a => Math.abs(a) > 0.25)
@@ -1727,6 +1777,18 @@ async function start() {
       pause('Controller disconnected. Reconnect or use the keyboard to resume.', 'Pad sample changed')
     }
     const controls = readControls(controller, keys, tuning)
+    if (trace) {
+      traceFrame++
+      trace.hidden = game.mode !== 'flying'
+      if (!trace.hidden && now - traceAt >= 200) {
+        traceAt = now
+        const returning = team ? team.planes.player.returning : game.returning
+        trace.textContent = describePause(padSession.sampleState) +
+          '\nFrame ' + traceFrame + (returning ? ' · boundary turn' : '') +
+          ' · roll ' + controls.roll.toFixed(2) + ' · pitch ' + controls.pitch.toFixed(2) +
+          ' · power ' + controls.power + (controls.fire ? ' · fire' : '')
+      }
+    }
     if (ground && controls.brake && game.clearance < 6) controls.focus = false
     if (touch) Object.assign(controls, { pitch: touch.pitch, roll: touch.roll })
     const menuPad = display.controllerStickNavigation || controller.status !== 'connected'
