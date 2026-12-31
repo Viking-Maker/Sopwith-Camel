@@ -163,15 +163,62 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
     metalParts.push(breech)
 
     if (highDetail) {
-      // Brass feed block & cocking handle visible from cockpit
-      const feed = new THREE.BoxGeometry(0.090, 0.054, 0.09)
+      // Stepped top cover lid & rear hinge boss on Vickers Mk.I receiver
+      const topCover = new THREE.BoxGeometry(0.068, 0.014, 0.28)
+      topCover.translate(x, y + 0.036, -0.52)
+      metalParts.push(topCover)
+
+      const hingeBoss = new THREE.CylinderGeometry(0.011, 0.011, 0.074, 8)
+      hingeBoss.rotateZ(Math.PI * 0.5)
+      hingeBoss.translate(x, y + 0.036, -0.37)
+      brassParts.push(hingeBoss)
+
+      // Rear backplate flange, twin spade grips & central brass thumb trigger bar
+      const backplate = new THREE.BoxGeometry(0.088, 0.096, 0.014)
+      backplate.translate(x, y - 0.012, -0.326)
+      metalParts.push(backplate)
+
+      for (const gx of [-0.022, 0.022]) {
+        const grip = new THREE.CylinderGeometry(0.0065, 0.0065, 0.056, 6)
+        grip.translate(x + gx, y - 0.012, -0.304)
+        brassParts.push(grip)
+      }
+      const triggerBar = new THREE.BoxGeometry(0.028, 0.012, 0.018)
+      triggerBar.translate(x, y + 0.018, -0.312)
+      brassParts.push(triggerBar)
+
+      // Outer fusee spring cover housing & rear cooling-jacket brass collar
+      const fusee = new THREE.BoxGeometry(0.018, 0.044, 0.16)
+      fusee.translate(x + side * 0.044, y - 0.012, -0.58)
+      metalParts.push(fusee)
+
+      const jacketCollar = new THREE.CylinderGeometry(0.044, 0.044, 0.020, segs)
+      jacketCollar.rotateX(Math.PI * 0.5)
+      jacketCollar.translate(x, y, -0.71)
+      brassParts.push(jacketCollar)
+
+      // Stepped brass feed block, cartridge chute lip & knurled cocking crank handle
+      const feed = new THREE.BoxGeometry(0.092, 0.052, 0.088)
       feed.translate(x, y + 0.012, -0.44)
       brassParts.push(feed)
 
-      const crank = new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6)
+      const feedPawl = new THREE.BoxGeometry(0.056, 0.016, 0.058)
+      feedPawl.translate(x, y + 0.042, -0.44)
+      brassParts.push(feedPawl)
+
+      const chuteLip = new THREE.BoxGeometry(0.016, 0.030, 0.072)
+      chuteLip.translate(x + side * 0.052, y + 0.010, -0.44)
+      brassParts.push(chuteLip)
+
+      const crank = new THREE.CylinderGeometry(0.007, 0.007, 0.058, 6)
       crank.rotateZ(Math.PI * 0.5)
-      crank.translate(x + side * 0.054, y - 0.01, -0.37)
+      crank.translate(x + side * 0.054, y - 0.010, -0.368)
       brassParts.push(crank)
+
+      const crankKnob = new THREE.CylinderGeometry(0.012, 0.012, 0.022, 8)
+      crankKnob.rotateX(Math.PI * 0.5)
+      crankKnob.translate(x + side * 0.084, y - 0.010, -0.368)
+      brassParts.push(crankKnob)
     }
   }
 
@@ -181,18 +228,29 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
   sightTube.translate(0, 0.615, -0.72)
   brassParts.push(sightTube)
 
-  // Ocular & objective brass collars on the Aldis tube
+  // Ocular & objective brass collars plus rear eyepiece flange on the Aldis tube
   for (const cz of [-0.44, -1.00]) {
-    const collar = new THREE.CylinderGeometry(0.020, 0.020, 0.024, highDetail ? 12 : 7)
+    const collar = new THREE.CylinderGeometry(0.0205, 0.0205, 0.026, highDetail ? 12 : 7)
     collar.rotateX(Math.PI * 0.5)
     collar.translate(0, 0.615, cz)
     brassParts.push(collar)
+  }
+  if (highDetail) {
+    const eyepiece = new THREE.TorusGeometry(0.0185, 0.0042, 6, 14)
+    eyepiece.translate(0, 0.615, -0.424)
+    metalParts.push(eyepiece)
   }
 
   for (const sz of [-0.92, -0.54]) {
     const post = new THREE.CylinderGeometry(0.006, 0.008, 0.09, 6)
     post.translate(0, 0.57, sz)
     brassParts.push(post)
+    if (highDetail) {
+      const clamp = new THREE.CylinderGeometry(0.019, 0.019, 0.018, 10)
+      clamp.rotateX(Math.PI * 0.5)
+      clamp.translate(0, 0.615, sz)
+      brassParts.push(clamp)
+    }
   }
 
   // Period-appropriate RFC physical ring-and-bead auxiliary gunsight aligned from cockpit eye (0, 0.680, 0.18)
@@ -245,18 +303,18 @@ function buildVickersGunsGeometry(highDetail: boolean): { metal: THREE.BufferGeo
 /** Build the padded leather cockpit rim coaming arching around the open cockpit cutout. */
 function buildCockpitCoamingGeometry(highDetail: boolean): THREE.BufferGeometry {
   const curvePts: THREE.Vector3[] = []
-  const count = highDetail ? 32 : 16
+  const count = highDetail ? 36 : 16
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2
     const x = Math.sin(a) * 0.295
     const z = 0.02 + Math.cos(a) * 0.335
-    // Front edge arches up smoothly to meet the gun hump & windscreen, sides hug cockpit rim flush
-    const frontFactor = Math.max(0, -Math.cos(a))
-    const y = 0.402 + frontFactor * 0.062 - Math.abs(Math.sin(a)) * 0.044
+    // Smoothly rounded front arch hugging the gun hump & windscreen without a sharp center apex
+    const frontFactor = Math.pow(Math.max(0, -Math.cos(a)), 0.85)
+    const y = 0.402 + frontFactor * 0.056 - Math.abs(Math.sin(a)) * 0.042
     curvePts.push(new THREE.Vector3(x, y, z))
   }
   const curve = new THREE.CatmullRomCurve3(curvePts, true)
-  return new THREE.TubeGeometry(curve, highDetail ? 40 : 18, 0.044, highDetail ? 10 : 6, true)
+  return new THREE.TubeGeometry(curve, highDetail ? 44 : 18, 0.042, highDetail ? 12 : 6, true)
 }
 
 /** Build the Sopwith Camel cockpit interior tub, floorboards, seat, and control stick. */
@@ -281,9 +339,15 @@ function buildCockpitInteriorGeometry(highDetail: boolean): { wood: THREE.Buffer
   rearBulkhead.translate(0, -0.04, 0.36)
   darkParts.push(rearBulkhead)
 
-  const frontBulkhead = new THREE.BoxGeometry(0.68, 0.72, 0.04)
-  frontBulkhead.translate(0, 0.03, -0.335)
+  const frontBulkhead = new THREE.BoxGeometry(0.58, 0.70, 0.04)
+  frontBulkhead.translate(0, 0.02, -0.335)
   darkParts.push(frontBulkhead)
+
+  // Recessed mahogany/spruce instrument panel surround backing
+  const panelBacking = new THREE.BoxGeometry(0.51, 0.235, 0.02)
+  panelBacking.rotateX(-0.34)
+  panelBacking.translate(0, 0.293, -0.296)
+  woodParts.push(panelBacking)
 
   // Wicker / plywood pilot bucket seat
   const seatPan = new THREE.BoxGeometry(0.42, 0.04, 0.36)
@@ -803,11 +867,11 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
   )
   const glassMat = registerMat(
     new THREE.MeshStandardMaterial({
-      color: '#d8e6ea',
-      roughness: 0.12,
-      metalness: 0.15,
+      color: '#dceae8',
+      roughness: 0.10,
+      metalness: 0.16,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.16,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
@@ -947,24 +1011,37 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
   panelMesh.rotation.x = -0.34
   cockpit.add(panelMesh)
 
-  // Vintage framed windscreen mounted ahead of cockpit
-  const screenGlassGeom = registerGeo(new THREE.PlaneGeometry(0.28, 0.145))
+  // Vintage framed Triplex windscreen seated cleanly ahead of cockpit coaming
+  const screenGlassGeom = registerGeo(new THREE.PlaneGeometry(0.275, 0.140))
   const screenGlass = new THREE.Mesh(screenGlassGeom, glassMat)
   screenGlass.name = 'windscreen_glass'
-  screenGlass.position.set(0, 0.555, -0.355)
+  screenGlass.position.set(0, 0.540, -0.352)
   screenGlass.rotation.x = -0.52
   cockpit.add(screenGlass)
 
   const frameBars: THREE.BufferGeometry[] = []
-  const topBar = new THREE.BoxGeometry(0.292, 0.012, 0.012)
-  topBar.translate(0, 0.074, 0)
-  const botBar = new THREE.BoxGeometry(0.292, 0.014, 0.014)
+  const topBar = new THREE.BoxGeometry(0.288, 0.010, 0.010)
+  topBar.translate(0, 0.072, 0)
+  const botBar = new THREE.BoxGeometry(0.304, 0.018, 0.016)
   botBar.translate(0, -0.074, 0)
-  const lBar = new THREE.BoxGeometry(0.012, 0.155, 0.012)
-  lBar.translate(-0.142, 0, 0)
-  const rBar = new THREE.BoxGeometry(0.012, 0.155, 0.012)
-  rBar.translate(0.142, 0, 0)
+  const lBar = new THREE.BoxGeometry(0.010, 0.152, 0.010)
+  lBar.translate(-0.140, 0, 0)
+  const rBar = new THREE.BoxGeometry(0.010, 0.152, 0.010)
+  rBar.translate(0.140, 0, 0)
   frameBars.push(topBar, botBar, lBar, rBar)
+  if (high) {
+    // Upper corner gusset brackets & lower angled side braces seating the frame onto the gun hump
+    for (const sx of [-1, 1]) {
+      const corner = new THREE.BoxGeometry(0.024, 0.020, 0.012)
+      corner.translate(sx * 0.130, 0.064, 0)
+      frameBars.push(corner)
+
+      const brace = new THREE.CylinderGeometry(0.004, 0.004, 0.115, 6)
+      brace.rotateX(0.68)
+      brace.translate(sx * 0.140, -0.025, 0.038)
+      frameBars.push(brace)
+    }
+  }
   const screenFrameGeom = registerGeo(mergeBufferGeometries(frameBars))
   const screenFrame = new THREE.Mesh(screenFrameGeom, brassMat)
   screenFrame.position.copy(screenGlass.position)
@@ -1204,7 +1281,7 @@ export function createSopwithCamel(options: AircraftBuildOptions = {}): Aircraft
 
   const addSocket = (pos: THREE.Vector3, yOffset: number) => {
     if (!high) return
-    const sock = new THREE.BoxGeometry(0.048, 0.032, 0.092)
+    const sock = new THREE.BoxGeometry(0.040, 0.022, 0.076)
     sock.translate(pos.x, pos.y + yOffset, pos.z)
     socketParts.push(sock)
   }
