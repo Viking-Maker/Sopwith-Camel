@@ -33,7 +33,7 @@ export function createReleaseGuard() {
 
 // Only a tab-local hint crosses navigation. Never serialize live inputs or device IDs.
 const key = 'sopwith-camel.controller-session'
-export function createControllerSession(onWindowInactive?: () => void) {
+export function createControllerSession(onWindowInactive?: () => void, flightTuning?: { readonly deadZone: number }) {
   const guard = createReleaseGuard()
   let expected = false
   let focused = document.hasFocus()
@@ -61,6 +61,38 @@ export function createControllerSession(onWindowInactive?: () => void) {
 
   // During flight a momentary window blur must not disarm a held trigger.
   // Visibility changes and pagehide still suspend the session immediately.
+  // iPadOS may identify as a Mac. During a flight, a visible page can
+  // continue receiving gamepad samples while browser chrome has focus.
+  const ipadFlight = !!onWindowInactive && (/iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  let controllerBlur = false
+  let lastFlightInput = -Infinity
+  let steering = false
+  function clearFlightInput() {
+    steering = false
+    lastFlightInput = -Infinity
+    controllerBlur = false
+  }
+  function noteInput(controller: Controller) {
+    if (controller.status !== 'connected') return
+    // A pilot may release the button, keep steering for several seconds,
+    // then centre the stick. Timestamp that edge, never a resting axis.
+    const deflection = Math.max(Math.abs(controller.axes[0] ?? 0), Math.abs(controller.axes[1] ?? 0))
+    const deadZone = flightTuning?.deadZone ?? 0.14
+    const centred = steering && deflection <= deadZone
+    if (centred) steering = false
+    else if (deflection > deadZone + 0.04) steering = true
+    if (centred || [4, 5, 7].some(i => controller.buttons[i]?.pressed || (controller.buttons[i]?.value ?? 0) > 0.25)) {
+      lastFlightInput = performance.now()
+    }
+  }
+  function samePadVisible() {
+    if (!ipadFlight || document.hidden || index === undefined) return false
+    const { controller } = pollController(navigator)
+    if (controller.status !== 'connected' || controller.mapping !== 'standard' || controller.index !== index) return false
+    noteInput(controller)
+    return true
+  }
   let blurTimer: number | undefined
   function cancelBlur() {
     if (blurTimer !== undefined) window.clearTimeout(blurTimer)
@@ -68,11 +100,13 @@ export function createControllerSession(onWindowInactive?: () => void) {
   }
   function suspend() {
     cancelBlur()
+    clearFlightInput()
     focused = false
     guard.reset()
   }
   function resume() {
     cancelBlur()
+    clearFlightInput()
     focused = document.hasFocus()
     guard.reset()
     requestControl()
@@ -88,12 +122,27 @@ export function createControllerSession(onWindowInactive?: () => void) {
     }
     // Repeated blur events cannot extend the deadline.
     if (blurTimer !== undefined) return
+    // Rendering may stall between the stick release and the blur deadline.
+    const blurredAt = performance.now()
+    const hadPad = samePadVisible()
     blurTimer = window.setTimeout(() => {
       blurTimer = undefined
-      if (document.hidden || !document.hasFocus()) inactive()
+      if (!document.hidden && document.hasFocus()) return
+      // Accommodate a flight input arriving just before or after blur. Do not
+      // reset the release guard while the pilot is holding a flight control.
+      if (hadPad && samePadVisible() && (controllerBlur || blurredAt - lastFlightInput <= 200)) {
+        controllerBlur = true
+        return
+      }
+      inactive()
     }, 150)
   })
   window.addEventListener('focus', () => {
+    if (controllerBlur && samePadVisible()) {
+      controllerBlur = false
+      cancelBlur()
+      return
+    }
     if (blurTimer !== undefined && !document.hidden && document.hasFocus()) {
       cancelBlur()
       return
@@ -115,6 +164,12 @@ export function createControllerSession(onWindowInactive?: () => void) {
     if (!focused || document.hidden) return disconnected
     const { controller } = pollController(navigator)
     const available = controller.status === 'connected' && controller.mapping === 'standard'
+    if (ipadFlight) {
+      if (!available || index !== controller.index) {
+        clearFlightInput()
+      }
+      if (available) noteInput(controller)
+    }
     if (available && index !== controller.index) {
       remember(true)
       requestControl()

@@ -153,7 +153,7 @@ async function start() {
     rawSector === '4km' || rawSector === '8km' || rawSector === '20km' ? rawSector : '8km'
   const view = createView(canvas, flightQuality(display), isDrill, sectorPreset)
   const game = new Flight(view.gear, startMode, undefined, view.worldSpec)
-  const padSession = createControllerSession(onWindowInactive)
+  const padSession = createControllerSession(onWindowInactive, tuning)
   const drill = isDrill ? loadDrill(game) : null
   const mission = campaign ? new CampaignMission(campaign, missionKey, game, initialDifficulty) : undefined
   const ground = mission ?? drill
@@ -679,7 +679,9 @@ async function start() {
         button.pressed || button.value > 0.25 ? [i] : []).join(',') || 'none'
       : controller.status
     const focus = document.hidden ? 'hidden' : document.hasFocus() ? 'focused' : 'blurred'
-    return 'Input · ' + source + ' · buttons ' + buttons + ' · ' + focus
+    const stick = controller.status === 'connected'
+      ? ' · LS ' + controller.axes.slice(0, 2).map(axis => axis.toFixed(2)).join(',') : ''
+    return 'Input · ' + source + ' · buttons ' + buttons + ' · ' + focus + stick
   }
   let frozen = false
   setCameraMode(cameraMode, false)
@@ -994,7 +996,7 @@ async function start() {
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
     if (game.mode === 'crashed' && !isDogfightMode) return
     if (game.mode === 'crashed' && isDogfightMode) return
-    pauseDetails = tracePause ? describePause(source) : ''
+    pauseDetails = tracePause || source === 'Window blur' ? describePause(source) : ''
     reason = why
     game.mode = 'paused'
     sync()
