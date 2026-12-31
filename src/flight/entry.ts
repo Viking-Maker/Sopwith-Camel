@@ -683,6 +683,16 @@ async function start() {
       ? ' · LS ' + controller.axes.slice(0, 2).map(axis => axis.toFixed(2)).join(',') : ''
     return 'Input · ' + source + ' · buttons ' + buttons + ' · ' + focus + stick
   }
+  // Local diagnostic only. A moving frame count distinguishes a stopped
+  // render loop from a controller whose values no longer change.
+  const trace = tracePause ? document.createElement('div') : null
+  let traceAt = -Infinity
+  let traceFrame = 0
+  if (trace) {
+    trace.id = 'inputTrace'
+    trace.style.cssText = 'position:fixed;left:2%;top:19%;z-index:900;pointer-events:none;background:#102320df;color:white;padding:4px 7px;font:12px monospace;white-space:pre-line'
+    document.body.append(trace)
+  }
   let frozen = false
   setCameraMode(cameraMode, false)
 
@@ -1727,6 +1737,18 @@ async function start() {
       pause('Controller disconnected. Reconnect or use the keyboard to resume.', 'Pad sample changed')
     }
     const controls = readControls(controller, keys, tuning)
+    if (trace) {
+      traceFrame++
+      trace.hidden = game.mode !== 'flying'
+      if (!trace.hidden && now - traceAt >= 200) {
+        traceAt = now
+        const returning = team ? team.planes.player.returning : game.returning
+        trace.textContent = describePause(padSession.sampleState) +
+          '\nFrame ' + traceFrame + (returning ? ' · boundary turn' : '') +
+          ' · roll ' + controls.roll.toFixed(2) + ' · pitch ' + controls.pitch.toFixed(2) +
+          ' · power ' + controls.power + (controls.fire ? ' · fire' : '')
+      }
+    }
     if (ground && controls.brake && game.clearance < 6) controls.focus = false
     if (touch) Object.assign(controls, { pitch: touch.pitch, roll: touch.roll })
     const menuPad = display.controllerStickNavigation || controller.status !== 'connected'
