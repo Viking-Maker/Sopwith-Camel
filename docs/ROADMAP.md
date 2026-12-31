@@ -4,6 +4,8 @@ See the [master plan](MASTER_PLAN.md) for the complete delivery sequence and [ta
 
 Each milestone should leave a testable build. Versions indicate sequence, not promised dates.
 
+See the [next 20 proposed PRs](NEXT_20.md) for the build review, ordered briefs and decisions still needed.
+
 ## Current priority — campaign and gameplay
 
 Keep the playable 1918 Picardy campaign as the testbed. Finish the work on mission orders, combat reports, newspaper consequences, wingman response, servicing and orders. Test a win, a failure and a withdrawal through the next sortie and a reload. Check that the objective is clear, the fight is fun, landing matters, the result applies once and the next briefing explains what changed. Verify replacement after pilot loss and controller and touch play. Keep current balance until playtesting identifies a problem.
