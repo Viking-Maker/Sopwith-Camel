@@ -115,7 +115,6 @@ function parseDifficulty(raw: string | null): Difficulty {
 }
 
 async function start() {
-  const padSession = createControllerSession()
   const params = new URLSearchParams(location.search)
   const campaignMode = params.get('mode') === 'campaign'
   const missionKey = params.get('mission') as Mission
@@ -154,6 +153,7 @@ async function start() {
     rawSector === '4km' || rawSector === '8km' || rawSector === '20km' ? rawSector : '8km'
   const view = createView(canvas, flightQuality(display), isDrill, sectorPreset)
   const game = new Flight(view.gear, startMode, undefined, view.worldSpec)
+  const padSession = createControllerSession(onWindowInactive)
   const drill = isDrill ? loadDrill(game) : null
   const mission = campaign ? new CampaignMission(campaign, missionKey, game, initialDifficulty) : undefined
   const ground = mission ?? drill
@@ -2423,11 +2423,13 @@ async function start() {
     keys.clear()
     touch = undefined
     clearTouchStates()
+  })
+  function onWindowInactive() {
     gunAudio.suspend()
     if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
       pause('Window inactive', 'Window blur')
     }
-  })
+  }
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(request)
     syncDogfightMusic()

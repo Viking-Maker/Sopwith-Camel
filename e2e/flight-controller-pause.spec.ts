@@ -12,7 +12,12 @@ async function sample(page: Page, ...buttons: number[]) {
     const host = window as unknown as { __FLIGHT__: { getState(): State } }
     const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
     sessionStorage.testHeld = JSON.stringify(held)
-    for (let i = 0; i < 4; i++) await frame()
+    if (held.some(i => i === 4 || i === 5 || i === 7)) {
+      window.dispatchEvent(new Event('blur'))
+      window.dispatchEvent(new Event('focus'))
+    }
+    const start = performance.now()
+    for (let i = 0; i < 4 || (held.includes(7) && performance.now() - start < 250); i++) await frame()
     sessionStorage.testHeld = '[]'
     await frame()
     const { mode, throttle, shotsFired, team } = host.__FLIGHT__.getState()
@@ -54,6 +59,7 @@ for (const patrol of [false, true]) {
     const fire = await sample(page, 7)
     expect(fire.shotsFired).toBeGreaterThan(raise.shotsFired)
     const focused = await sample(page, 6, 7)
+    expect(focused.shotsFired).toBeGreaterThan(fire.shotsFired)
     for (const state of [lower, raise, fire, focused]) {
       expect(state).toMatchObject({ mode: 'flying', paused: false })
     }
@@ -62,6 +68,14 @@ for (const patrol of [false, true]) {
       await expect(page.locator('#reason')).toContainText('Input · Gamepad 9 · buttons 9')
     } else {
       await expect(page.locator('#reason')).not.toContainText('Input ·')
+      await page.locator('#resume').click()
+      await sample(page)
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false })
+        window.dispatchEvent(new Event('blur'))
+      })
+      await expect(page.locator('#reason')).toContainText('Window inactive')
+      await expect(page.locator('dialog[open]')).toBeVisible()
     }
   })
 }
