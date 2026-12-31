@@ -258,5 +258,18 @@ test('iPad can recover by touch after blur with no further pad input', async ({ 
   const recovered = await sample(page, 7)
   expect(recovered.shotsFired).toBeGreaterThan(before.shotsFired)
   expect(recovered.mode).toBe('flying')
+  // A second loss with a neutral but connected pad must not run indefinitely.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')!
+    canvas.blur()
+    sessionStorage.testHeld = '[5]'
+    window.dispatchEvent(new Event('blur'))
+  })
+  await page.waitForTimeout(350)
+  await page.evaluate(() => { sessionStorage.testHeld = '[]' })
+  await expect(page.locator('#reason')).toContainText('No input while unfocused', { timeout: 10000 })
+  await page.locator('#resume').click()
+  await expect(page.locator('canvas').first()).toBeFocused()
+  await sample(page)
   expect(await sample(page, 9)).toMatchObject({ mode: 'paused', paused: true })
 })

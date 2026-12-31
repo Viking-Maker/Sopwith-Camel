@@ -701,10 +701,11 @@ async function start() {
   recoverPad.style.cssText = 'position:fixed;z-index:901;top:25%;left:50%;transform:translateX(-50%);padding:10px;background:#102320;color:white;border:1px solid #dfc38c'
   document.body.append(recoverPad)
   let unfocusedSince: number | undefined
+  let noControlSince: number | undefined
   function recoverPadFocus() {
     if (game.mode !== 'flying' || document.hidden) return
     padSession.recoverFromTap(canvas)
-    unfocusedSince = undefined
+    unfocusedSince = noControlSince = undefined
     recoverPad.hidden = true
   }
   recoverPad.onclick = recoverPadFocus
@@ -1746,8 +1747,22 @@ async function start() {
     if (game.mode === 'flying' && padSession.needsFocus) {
       unfocusedSince ??= now
       recoverPad.hidden = now - unfocusedSince < 1200
+      // A visible page can retain a connected pad while receiving only
+      // neutral samples. Give the pilot time to refocus, then protect flight.
+      const active = !!touch || keys.size > 0 || throttlePointerId !== null ||
+        (controller.status === 'connected' && (
+          controller.axes.some(axis => Math.abs(axis) > tuning.deadZone) ||
+          controller.buttons.some(button => button.pressed || button.value > 0.25)))
+      if (active) noControlSince = undefined
+      else noControlSince ??= now
+      if (noControlSince !== undefined && now - noControlSince >= 3000) {
+        recoverPad.hidden = true
+        unfocusedSince = noControlSince = undefined
+        pause('No input while unfocused. Release controls and tap Resume flight.', 'Controller idle')
+        return
+      }
     } else {
-      unfocusedSince = undefined
+      unfocusedSince = noControlSince = undefined
       recoverPad.hidden = true
     }
     if (controller.status === 'connected' && controller.mapping === 'standard') {
