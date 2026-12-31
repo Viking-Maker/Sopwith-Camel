@@ -33,7 +33,7 @@ export function createReleaseGuard() {
 
 // Only a tab-local hint crosses navigation. Never serialize live inputs or device IDs.
 const key = 'sopwith-camel.controller-session'
-export function createControllerSession(onWindowInactive?: () => void) {
+export function createControllerSession(onWindowInactive?: () => void, flightTuning?: { readonly deadZone: number }) {
   const guard = createReleaseGuard()
   let expected = false
   let focused = document.hasFocus()
@@ -66,7 +66,13 @@ export function createControllerSession(onWindowInactive?: () => void) {
   const ipadFlight = !!onWindowInactive && (/iPad/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
   let controllerBlur = false
-  let lastFlightButton = -Infinity
+  let lastFlightInput = -Infinity
+  let steering = false
+  function clearFlightInput() {
+    steering = false
+    lastFlightInput = -Infinity
+    controllerBlur = false
+  }
   function samePadVisible() {
     if (!ipadFlight || document.hidden || index === undefined) return false
     const { controller } = pollController(navigator)
@@ -79,15 +85,13 @@ export function createControllerSession(onWindowInactive?: () => void) {
   }
   function suspend() {
     cancelBlur()
-    controllerBlur = false
-    lastFlightButton = -Infinity
+    clearFlightInput()
     focused = false
     guard.reset()
   }
   function resume() {
     cancelBlur()
-    controllerBlur = false
-    lastFlightButton = -Infinity
+    clearFlightInput()
     focused = document.hasFocus()
     guard.reset()
     requestControl()
@@ -106,9 +110,9 @@ export function createControllerSession(onWindowInactive?: () => void) {
     blurTimer = window.setTimeout(() => {
       blurTimer = undefined
       if (!document.hidden && document.hasFocus()) return
-      // Accommodate a button arriving just before or after blur. Do not
+      // Accommodate a flight input arriving just before or after blur. Do not
       // reset the release guard while the pilot is holding a flight control.
-      if ((controllerBlur || performance.now() - lastFlightButton <= 350) && samePadVisible()) {
+      if ((controllerBlur || performance.now() - lastFlightInput <= 350) && samePadVisible()) {
         controllerBlur = true
         return
       }
@@ -144,11 +148,19 @@ export function createControllerSession(onWindowInactive?: () => void) {
     const available = controller.status === 'connected' && controller.mapping === 'standard'
     if (ipadFlight) {
       if (!available || index !== controller.index) {
-        lastFlightButton = -Infinity
-        controllerBlur = false
+        clearFlightInput()
       }
-      if (available && [4, 5, 7].some(i => controller.buttons[i]?.pressed || (controller.buttons[i]?.value ?? 0) > 0.25)) {
-        lastFlightButton = performance.now()
+      if (available) {
+        // A pilot may release the button, keep steering for several seconds,
+        // then centre the stick. Timestamp that edge, never a resting axis.
+        const deflection = Math.max(Math.abs(controller.axes[0] ?? 0), Math.abs(controller.axes[1] ?? 0))
+        const deadZone = flightTuning?.deadZone ?? 0.14
+        const centred = steering && deflection <= deadZone
+        if (centred) steering = false
+        else if (deflection > deadZone + 0.04) steering = true
+        if (centred || [4, 5, 7].some(i => controller.buttons[i]?.pressed || (controller.buttons[i]?.value ?? 0) > 0.25)) {
+          lastFlightInput = performance.now()
+        }
       }
     }
     if (available && index !== controller.index) {
