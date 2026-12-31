@@ -1,0 +1,199 @@
+/* Read-only strategic stakes for Mission Orders, matching the campaign papers. */
+
+.strategic-stakes {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.55em 0 0.75em;
+  padding: 0.62em 0.78em 0.68em;
+  color: #392819;
+  background: rgba(255, 247, 226, 0.42);
+  border: 1px solid rgba(133, 102, 66, 0.72);
+  border-left: 3px solid #856642;
+  box-shadow: inset 0 0 18px rgba(145, 95, 40, 0.08);
+  font: 0.78em/1.35 Georgia, 'Times New Roman', serif;
+  overflow-wrap: anywhere;
+}
+
+.strategic-stakes *,
+.strategic-stakes *::before,
+.strategic-stakes *::after {
+  box-sizing: border-box;
+}
+
+.strategic-stakes--overview {
+  margin-top: 0;
+}
+
+.strategic-stakes__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15em 0.75em;
+  margin-bottom: 0.35em;
+}
+
+.strategic-stakes__title {
+  margin: 0;
+  color: #352313;
+  font: 700 0.98em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.strategic-stakes__priority {
+  margin: 0;
+  color: #5b4027;
+  font-size: 0.92em;
+}
+
+.strategic-stakes__priority-value {
+  font-weight: 700;
+}
+
+.strategic-stakes__ledger {
+  display: grid;
+  gap: 0.18em;
+  margin: 0;
+}
+
+.strategic-stakes__row {
+  display: grid;
+  grid-template-columns: minmax(8.5em, 0.42fr) minmax(0, 1fr);
+  gap: 0.15em 0.6em;
+  align-items: baseline;
+  padding: 0.16em 0;
+  border-top: 1px dotted rgba(131, 99, 51, 0.38);
+}
+
+.strategic-stakes__row:first-child {
+  border-top: none;
+}
+
+.strategic-stakes__label {
+  margin: 0;
+  color: #5b4027;
+  font-weight: 700;
+}
+
+.strategic-stakes__detail {
+  min-width: 0;
+  margin: 0;
+}
+
+.strategic-stakes__line {
+  display: inline;
+}
+
+.strategic-stakes__value {
+  white-space: normal;
+}
+
+.strategic-stakes__outcomes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42em;
+  margin-top: 0.48em;
+}
+
+.strategic-stakes__outcome {
+  min-width: 0;
+  padding: 0.38em 0.48em 0.42em;
+  background: rgba(252, 241, 216, 0.55);
+  border: 1px solid rgba(133, 102, 66, 0.45);
+}
+
+.strategic-stakes__outcome[data-outcome='completed'] {
+  border-top: 2px solid #42603f;
+}
+
+.strategic-stakes__outcome[data-outcome='failed'] {
+  border-top: 2px solid #8b3a2c;
+}
+
+.strategic-stakes__outcome[data-outcome='withdrawn'] {
+  border-top: 2px solid #756246;
+}
+
+.strategic-stakes__outcome-title {
+  margin: 0 0 0.18em;
+  color: #2f2114;
+  font: 700 0.86em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.strategic-stakes__outcome-line {
+  margin: 0.06em 0 0;
+  line-height: 1.3;
+}
+
+.strategic-stakes__change {
+  font-weight: 700;
+}
+
+.strategic-stakes__note {
+  margin: 0.42em 0 0;
+  padding-top: 0.32em;
+  border-top: 1px dotted rgba(131, 99, 51, 0.38);
+  color: #5a4328;
+  font-size: 0.9em;
+  line-height: 1.3;
+}
+
+/* Mission Orders list rows. The existing button keeps its exact accessible name. */
+.mission-orders__option {
+  margin: 0.5em 0;
+}
+
+.campaign-paper .mission-orders__option > button {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+.mission-orders__stakes {
+  margin: 0.18em 0 0;
+  padding: 0 0.15em;
+  color: #5b4027;
+  font: 0.78em/1.3 Georgia, 'Times New Roman', serif;
+}
+
+.mission-orders__priority {
+  color: #392819;
+  font-weight: 700;
+}
+
+@media (max-width: 620px) {
+  .strategic-stakes {
+    padding: 0.55em 0.62em 0.6em;
+    font-size: 0.8em;
+  }
+
+  .strategic-stakes__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.05em;
+  }
+
+  .strategic-stakes__outcomes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35em;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 531px) {
+  .strategic-stakes {
+    margin: 0.35em 0 0.5em;
+    padding: 0.45em 0.62em 0.5em;
+    font-size: 0.72em;
+  }
+
+  .strategic-stakes__outcomes {
+    gap: 0.32em;
+  }
+
+  .mission-orders__option {
+    margin: 0.32em 0;
+  }
+}

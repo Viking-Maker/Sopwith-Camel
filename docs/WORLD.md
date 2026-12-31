@@ -131,3 +131,52 @@ Measured on `/world/` at `1280×720` in headless Chromium (SwiftShader WebGL 2) 
 | --- | --- |
 | ![Front Trenches](screenshots/ag17/after-05-front-trenches.png) | ![Supply Depot](screenshots/ag17/after-06-supply-depot.png) |
 
+---
+
+## Flyable Airspace & Outer-Sector Navigation (AG17.5)
+
+Flight boundaries are derived dynamically from the active terrain bounds (`deriveSectorEnvelope(sizeMeters)` in `src/physics/sector.ts`) using Chebyshev axis distance (`max(|x|, |z|)`) so all four corners remain accessible.
+
+### Terrain Size vs. Usable Flight Limits
+
+| Sector Preset | Terrain Extent | Half-Extent | Turning Margin | Smooth Turn Start | Release Threshold | Ground Edge Limit | Campaign AI Boundary Radius | Local Duel Area (`FIRST_CONTACT_AREA`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **4 km (Fallback, `?sector=4km`)** | `4,000 m × 4,000 m` | `±2,000 m` | `400 m` | `1,600 m` | `1,400 m` | `1,990 m` | `1,900 m` | `1,900 m` |
+| **8 km (Production default)** | `8,000 m × 8,000 m` | `±4,000 m` | `400 m` | `3,600 m` | `3,400 m` | `3,990 m` | `3,900 m` | `1,900 m` |
+| **20 km (Experimental, `?sector=20km`)** | `20,000 m × 20,000 m` | `±10,000 m` | `400 m` | `9,600 m` | `9,400 m` | `9,990 m` | `9,900 m` | `1,900 m` |
+
+- **Validated 400 m turning margin:** Automated physics regressions (`src/physics/sector.test.ts`) exercise all four edges, all four corners, low-altitude turns, inward flight, and worst-case boosted outward dives (`> 68 m/s`, 20° dive). Peak straight-edge excursion stays inside `3,713 m` (`> 286 m` inside the `4,000 m` rim) and peak NE-corner boosted dive excursion reaches `3,794 m` (`> 206 m` inside the rim) without teleporting, abrupt reversals, or any new warning banner. Keeping `400 m` preserves full corner accessibility and AG17.5 thresholds.
+- **Seamless horizon skirt:** A lightweight `countryside_horizon_skirt` ring (+1 draw call, tucked 40 m under the rim and extending `3,200 m` outward) prevents finite terrain edges from appearing in oblique wide-FOV chase or cockpit turns near `±3,600 m`.
+- **Unchanged mission rules:** Airfield Defence (`1 km` perimeter), Combat Patrol (`300 m` radius at `z = -850`), Interception (`180 s` timer), capture line (`z = -1,000`), supply effects, fuel consumption, and campaign save schema remain unchanged.
+- **Outer-sector map projections (AG15/AG16):** `briefing-map.ts` and `tactical-map.ts` keep the `3 km × 2.5 km` operational chart (`500 m` grid, `1 km` scale bar) near Vert Galant for readable mission objectives, and automatically switch to an isotropic `8 km` sector chart (`1 km` grid, `2 km` scale bar, `±3.6 km` flyable limit, Bapaume Forward Strip, Albert Railhead, and outer landmarks) in Free Flight or whenever the player or a spotted contact enters the outer sector. Pilots can toggle between `Sector 8 km` and `Airfield 3 km` with mouse, touch, keyboard, or controller D-pad.
+
+### Reproducible Free Flight Round Trip & Browser Emulation Frame Timing
+
+Verified via `e2e/ag17-5-airspace.spec.ts` on `/flight/` (`1280×720`, headless Chromium SwiftShader WebGL 2):
+
+1. Depart Vert Galant `(0, 300, 210)` north past the old 1,600 m limit `(0, 300, -1700)` (`returning === false`).
+2. Fly over **Bapaume Forward Strip** `(520, 240, -2550)`, pause, and inspect the 8 km Sector Map (player un-clamped, home bearing `191° · 2,668 m`).
+3. Fly southwest over **Albert Railhead** `(-2150, 240, 1650)`, pause, and inspect the 8 km Sector Map (player un-clamped, home bearing `052° · 2,769 m`).
+4. Exercise the northern boundary `(0, 260, -3610)` in both **Chase** and **Cockpit** views (`returning === true`, seamless atmospheric horizon) and return to Vert Galant.
+5. Verify `?sector=4km` fallback engages `SectorTurn` at `1,600 m` and releases inside `1,400 m`.
+
+| Free Flight Sector (Chromium SwiftShader `1280×720`) | Median Frame (ms) | p95 Frame (ms) |
+| --- | ---: | ---: |
+| **4 km Fallback (`?sector=4km`)** | `300.0` | `333.3` |
+| **8 km Production (default)** | `350.0` | `433.3` |
+
+*Note: Above timings are headless Chromium SwiftShader CPU WebGL emulation checks and do not establish physical GPU performance on Xbox Series X Edge, Android Chrome, or iPad mini 4 Safari 15.*
+
+| Bapaume Forward Strip (Chase) | Bapaume Sector Map (8 km) |
+| --- | --- |
+| ![Bapaume Chase](screenshots/ag17-5/01-bapaume-chase.png) | ![Bapaume Sector Map](screenshots/ag17-5/02-bapaume-sector-map.png) |
+
+| Albert Railhead (Chase) | Albert Sector Map (8 km) |
+| --- | --- |
+| ![Albert Chase](screenshots/ag17-5/03-albert-chase.png) | ![Albert Sector Map](screenshots/ag17-5/04-albert-sector-map.png) |
+
+| Northern Boundary Turn (Chase) | Northern Boundary Turn (Cockpit) |
+| --- | --- |
+| ![Boundary Chase](screenshots/ag17-5/05-boundary-chase.png) | ![Boundary Cockpit](screenshots/ag17-5/06-boundary-cockpit.png) |
+
+

@@ -6,12 +6,19 @@ import { createWorkshop, loadDrill } from './airfield-hud'
 import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulation/combat-session'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
-import { createSnapshotFromMission } from './tactical-map-model'
+import {
+  createFreeFlightSnapshot,
+  createSnapshotFromMission,
+  recommendMapCoverage,
+  type TacticalMapSnapshot,
+} from './tactical-map-model'
 import { renderTacticalMap } from './tactical-map'
+import type { MapCoverageMode } from '../campaign/presentation/briefing-map'
+import type { WorldSectorPreset } from '../world'
 import { createControllerSession } from '../ui/controller-session'
 import { createHudControls } from '../settings/hud-controls'
 import { createDevicePreferences, type GamePreferences } from '../settings/preferences'
-import { attitude, groundPose, surface } from './ground'
+import { attitude, groundPose } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
@@ -40,7 +47,18 @@ import {
   type DogfightReport,
 } from './dogfight'
 import type { Difficulty } from '../ai'
-import type { AircraftDamage } from './damage'
+import type { AircraftDamage, AircraftDamageSnapshot } from './damage'
+import {
+  DAMAGE_PART_LABELS,
+  DAMAGE_PART_ORDER,
+  damagePartSummaries,
+  damageStatusLabel,
+  damageWarnings,
+  gunHeatSummary,
+  neutralDamageSnapshot,
+  type DamagePartKey,
+  type DamageWarningKey,
+} from './damage-hud'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
 import { Quaternion, Vector3 } from 'three'
 
@@ -97,7 +115,6 @@ function parseDifficulty(raw: string | null): Difficulty {
 }
 
 async function start() {
-  const padSession = createControllerSession()
   const params = new URLSearchParams(location.search)
   const campaignMode = params.get('mode') === 'campaign'
   const missionKey = params.get('mission') as Mission
@@ -131,8 +148,12 @@ async function start() {
     element('abandonDogfight').hidden = false
   }
 
-  const view = createView(canvas, flightQuality(display), isDrill)
-  const game = new Flight(view.gear, startMode)
+  const rawSector = params.get('sector')
+  const sectorPreset: WorldSectorPreset =
+    rawSector === '4km' || rawSector === '8km' || rawSector === '20km' ? rawSector : '8km'
+  const view = createView(canvas, flightQuality(display), isDrill, sectorPreset)
+  const game = new Flight(view.gear, startMode, undefined, view.worldSpec)
+  const padSession = createControllerSession(onWindowInactive, tuning)
   const drill = isDrill ? loadDrill(game) : null
   const mission = campaign ? new CampaignMission(campaign, missionKey, game, initialDifficulty) : undefined
   const ground = mission ?? drill
@@ -149,12 +170,13 @@ async function start() {
     difficulty: initialDifficulty,
     muzzles: view.enemyMuzzles ?? undefined,
     playerSpawn: game.state,
+    terrain: game.surface,
   })
   // Retain projectile sequence numbers across repeat swaps to preserve hit deduplication.
   const gunsBySerial = new Map<string, GunnerySession>()
   function bindDrill() {
     if (!drill || !view.spare) return
-    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear)
+    const pose = groundPose(new Vector3(parking.x, 0, parking.z), 0, -Math.PI / 2, game.gear, 0, view.worldSpec)
     view.spare.visible = !drill.spare.isLost
     view.spare.position.copy(pose.position)
     view.spare.quaternion.copy(pose.orientation)
@@ -203,13 +225,34 @@ async function start() {
   const tacticalMapBtn = element('tacticalMapBtn')
   const tacticalMapView = element('tacticalMapView')
   const tacticalMapBody = element('tacticalMapBody')
+  const toggleMapScaleBtn = element('toggleMapScale')
   const closeTacticalMapBtn = element('closeTacticalMap')
   let tacticalMapOpen = false
+  let tacticalMapSnapshot: TacticalMapSnapshot | null = null
+  let tacticalMapCoverage: MapCoverageMode = 'operational'
+
+  const canOpenTacticalMap = () => !filing && !isDogfightMode && !isDrill && (!!(mission && team) || !mission)
+
+  function renderCurrentTacticalMap() {
+    if (!tacticalMapSnapshot) return
+    tacticalMapBody.replaceChildren(renderTacticalMap(tacticalMapSnapshot, view.worldSpec, tacticalMapCoverage))
+    const canToggleScale = view.worldSpec.sizeMeters > 4000
+    toggleMapScaleBtn.hidden = !canToggleScale
+    if (canToggleScale) {
+      const sectorKm = Math.round(view.worldSpec.sizeMeters / 1000)
+      toggleMapScaleBtn.textContent = tacticalMapCoverage === 'sector'
+        ? 'Airfield 3 km'
+        : `Sector ${sectorKm} km`
+    }
+  }
 
   function openTacticalMap() {
-    if (!mission || !team || filing || game.mode !== 'paused' || tacticalMapOpen) return
-    const snapshot = createSnapshotFromMission(mission, team, game)
-    tacticalMapBody.replaceChildren(renderTacticalMap(snapshot))
+    if (!canOpenTacticalMap() || game.mode !== 'paused' || tacticalMapOpen) return
+    tacticalMapSnapshot = mission && team
+      ? createSnapshotFromMission(mission, team, game, view.worldSpec)
+      : createFreeFlightSnapshot(game, view.worldSpec, encounter)
+    tacticalMapCoverage = recommendMapCoverage(tacticalMapSnapshot, view.worldSpec)
+    renderCurrentTacticalMap()
     tacticalMapView.scrollTop = 0
     tacticalMapOpen = true
     pauseMenuView.hidden = true
@@ -220,9 +263,16 @@ async function start() {
     padSession.transition()
   }
 
+  function toggleTacticalMapScale() {
+    if (!tacticalMapOpen || view.worldSpec.sizeMeters <= 4000) return
+    tacticalMapCoverage = tacticalMapCoverage === 'sector' ? 'operational' : 'sector'
+    renderCurrentTacticalMap()
+  }
+
   function closeTacticalMap(restoreFocus = true) {
     if (!tacticalMapOpen) return
     tacticalMapOpen = false
+    tacticalMapSnapshot = null
     dialog.classList.remove('is-tactical-map')
     tacticalMapView.hidden = true
     pauseMenuView.hidden = false
@@ -235,6 +285,7 @@ async function start() {
   }
 
   tacticalMapBtn.onclick = () => openTacticalMap()
+  toggleMapScaleBtn.onclick = () => toggleTacticalMapScale()
   closeTacticalMapBtn.onclick = () => closeTacticalMap()
   function selectPatrol(enabled: boolean) {
     patrol = enabled
@@ -485,10 +536,123 @@ async function start() {
   }
   const distance = element('distance') as HTMLSelectElement
   const quality = element('quality') as HTMLSelectElement
+  const injuryEffectsSelect = element('injuryEffects') as HTMLSelectElement
   const hudControls = createHudControls(preferences)
   element('resetSettings').before(hudControls.group)
+
+  // On-demand pause condition summary and concise in-flight safety warnings (D06).
+  const conditionPartRows = new Map<DamagePartKey, { root: HTMLElement; value: HTMLElement; state: HTMLElement }>()
+  for (const key of DAMAGE_PART_ORDER) {
+    const row = document.createElement('div')
+    row.className = 'condition-part'
+    row.dataset.part = key
+    const term = document.createElement('dt')
+    term.textContent = DAMAGE_PART_LABELS[key]
+    const detail = document.createElement('dd')
+    const value = document.createElement('b')
+    const state = document.createElement('span')
+    detail.append(value, state)
+    row.append(term, detail)
+    element('conditionParts').append(row)
+    conditionPartRows.set(key, { root: row, value, state })
+  }
+  const safetyWarningEls = new Map<DamageWarningKey, HTMLElement>()
+  const safetyWarnings = element('safetyWarnings')
+  for (const key of [
+    'fire', 'engine-failed', 'pilot-incapacitated', 'pilot-critical', 'pilot-wounded', 'fuel-leak', 'guns-disabled',
+  ] as const) {
+    const chip = document.createElement('span')
+    chip.className = 'safety-warning'
+    chip.dataset.warning = key
+    chip.hidden = true
+    safetyWarnings.append(chip)
+    safetyWarningEls.set(key, chip)
+  }
+  const silhouetteParts: Record<DamagePartKey, string> = {
+    structure: 'dmgStructure',
+    engine: 'dmgEngine',
+    leftWing: 'dmgWingLeft',
+    rightWing: 'dmgWingRight',
+    tail: 'dmgTail',
+    fuel: 'dmgFuel',
+    guns: 'dmgGuns',
+    pilot: 'pilotHealthBar',
+  }
+
+  function currentPlayerDamageSnapshot(): AircraftDamageSnapshot | null {
+    if (encounter.active) {
+      return team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
+    }
+    return game.damage?.getSnapshot(ground?.ready ?? game.serviceEligible) ?? null
+  }
+
+  function refreshDamageHud() {
+    const live = currentPlayerDamageSnapshot()
+    const snapshot = live ?? neutralDamageSnapshot()
+    const panelVisible = encounter.active && display.damagePanel
+    const statusText = damageStatusLabel(snapshot)
+    const damagePlate = element('damagePlate')
+    damagePlate.hidden = !panelVisible
+    damagePlate.dataset.alert = String(statusText !== 'Intact')
+    damagePlate.dataset.critical = String(
+      snapshot.destroyed || snapshot.onFire || snapshot.engineFailed || snapshot.smokeLevel === 'heavy',
+    )
+    element('damageStatus').textContent = statusText
+
+    const parts = damagePartSummaries(snapshot)
+    for (const part of parts) {
+      const condition = snapshot.condition[part.key]
+      if (part.key === 'pilot') {
+        const pilotBar = element('pilotHealthBar')
+        pilotBar.style.width = `${Math.round(condition * 100)}%`
+        pilotBar.setAttribute('data-state', part.tier)
+      } else {
+        element(silhouetteParts[part.key]).setAttribute('data-state', part.tier)
+      }
+      const row = conditionPartRows.get(part.key)!
+      row.root.dataset.state = part.tier
+      row.value.textContent = part.percentText
+      row.state.textContent = part.stateLabel
+    }
+
+    const warnings = live ? damageWarnings(live, { panelStatus: panelVisible ? statusText : undefined }) : []
+    const activeWarnings = new Map(warnings.map(warning => [warning.key, warning]))
+    for (const [key, chip] of safetyWarningEls) {
+      const warning = activeWarnings.get(key)
+      if (chip.hidden === !warning) continue
+      if (warning) {
+        chip.textContent = warning.label
+        chip.dataset.severity = warning.severity
+        chip.hidden = false
+      } else {
+        chip.hidden = true
+        chip.textContent = ''
+        chip.removeAttribute('data-severity')
+      }
+    }
+    const hideWarnings = warnings.length === 0
+    if (safetyWarnings.hidden !== hideWarnings) safetyWarnings.hidden = hideWarnings
+
+    const conditionStatus = element('conditionStatus')
+    conditionStatus.textContent = statusText
+    conditionStatus.dataset.alert = String(statusText !== 'Intact')
+    conditionStatus.dataset.critical = String(
+      snapshot.destroyed || snapshot.onFire || snapshot.engineFailed || snapshot.smokeLevel === 'heavy',
+    )
+    const heat = currentGunHeat()
+    const gunHeat = gunHeatSummary(heat.heat, heat.overheated)
+    const gunHeatEl = element('conditionGunHeat')
+    gunHeatEl.textContent = gunHeat.label
+    gunHeatEl.dataset.state = gunHeat.state
+  }
+
+  function currentGunHeat(): { heat: number; overheated: boolean } {
+    if (team) return { heat: team.observer.heat, overheated: team.observer.overheated }
+    return gunnery.getHudSnapshot()
+  }
+
   const getDialogItems = () =>
-    Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a')).filter(
+    Array.from(dialog.querySelectorAll<HTMLElement>('button,select,input,a,[tabindex="0"]')).filter(
       el => !el.hidden && !el.matches(':disabled') && !el.closest('[hidden]') && el.offsetParent !== null,
     )
   const preflightItems = () =>
@@ -505,6 +669,46 @@ async function start() {
   let frames = 0
   let sample = last
   let reason = ''
+  // Opt-in, per page only. No controller identifiers, storage or uploads.
+  const tracePause = params.get('tracePause') === '1'
+  let pauseDetails = ''
+  function describePause(source: string) {
+    const { controller } = pollController(navigator)
+    const buttons = controller.status === 'connected'
+      ? controller.buttons.flatMap((button, i) =>
+        button.pressed || button.value > 0.25 ? [i] : []).join(',') || 'none'
+      : controller.status
+    const focus = document.hidden ? 'hidden' : document.hasFocus() ? 'focused' : 'blurred'
+    const stick = controller.status === 'connected'
+      ? ' · LS ' + controller.axes.slice(0, 2).map(axis => axis.toFixed(2)).join(',') : ''
+    return 'Input · ' + source + ' · buttons ' + buttons + ' · ' + focus + stick
+  }
+  // Local diagnostic only. A moving frame count distinguishes a stopped
+  // render loop from a controller whose values no longer change.
+  const trace = tracePause ? document.createElement('div') : null
+  let traceAt = -Infinity
+  let traceFrame = 0
+  if (trace) {
+    trace.id = 'inputTrace'
+    trace.style.cssText = 'position:fixed;left:2%;top:19%;z-index:900;pointer-events:none;background:#102320df;color:white;padding:4px 7px;font:12px monospace;white-space:pre-line'
+    document.body.append(trace)
+  }
+  const recoverPad = document.createElement('button')
+  recoverPad.id = 'recoverPad'
+  recoverPad.type = 'button'
+  recoverPad.hidden = true
+  recoverPad.textContent = 'Tap to restore controller focus'
+  recoverPad.style.cssText = 'position:fixed;z-index:901;top:25%;left:50%;transform:translateX(-50%);padding:10px;background:#102320;color:white;border:1px solid #dfc38c'
+  document.body.append(recoverPad)
+  let unfocusedSince: number | undefined
+  let noControlSince: number | undefined
+  function recoverPadFocus() {
+    if (game.mode !== 'flying' || document.hidden) return
+    padSession.recoverFromTap(canvas)
+    unfocusedSince = noControlSince = undefined
+    recoverPad.hidden = true
+  }
+  recoverPad.onclick = recoverPadFocus
   let frozen = false
   setCameraMode(cameraMode, false)
 
@@ -527,6 +731,8 @@ async function start() {
     if (next.cameraMode !== old.cameraMode) setCameraMode(next.cameraMode, false)
     distance.selectedIndex = view.chase.distance = next.chaseDistance
     quality.value = next.graphicsQuality
+    injuryEffectsSelect.value = next.injuryEffects
+    view.setInjuryEffects(next.injuryEffects)
     if (flightQuality(old) !== flightQuality(next)) {
       view.quality(flightQuality(next))
       gunnery.setMuzzles(view.muzzles)
@@ -551,6 +757,7 @@ async function start() {
     input('music').checked = next.musicEnabled && next.musicRequested
     if (next.musicVolume !== old.musicVolume) syncAllMusicVolume(next.musicVolume)
     syncDogfightMusic()
+    refreshDamageHud()
     lastHud = -Infinity
   }
   syncAllMusicVolume(display.musicVolume)
@@ -638,13 +845,13 @@ async function start() {
     last = performance.now()
 
     if (paused) {
-      tacticalMapBtn.hidden = !mission || !team || filing
+      tacticalMapBtn.hidden = !canOpenTacticalMap()
       if (mission && !filing) {
         element('restart').textContent = mission.pauseAction
         element('restart').hidden = !mission.pauseAction
         reason ||= mission.pauseGuidance()
       }
-      element('reason').textContent = reason
+      element('reason').textContent = [reason, pauseDetails].filter(Boolean).join(' · ')
       if (isDogfightMode) {
         element('abandonConfirm').hidden = true
         dogfight?.cancelAbandon()
@@ -696,6 +903,7 @@ async function start() {
 
     syncObserveBanner()
     syncDogfightMusic()
+    refreshDamageHud()
     lastHud = -Infinity
   }
 
@@ -725,7 +933,7 @@ async function start() {
     game.restart()
     restoreAids()
     gunnery.reset()
-    encounter.reset(game.state)
+    encounter.reset(game.state, game.surface)
     view.reset()
     gunAudio.resetEngines()
     signals.hidden = true
@@ -739,8 +947,10 @@ async function start() {
       const session = team && teamDifficulty === display.difficulty ? team.session : undefined
       session?.restart()
       teamDifficulty = display.difficulty
-      team = new TeamFlight(session ?? new CombatSession(surface, {
-        difficulty: teamDifficulty, friendlyBase: { x: 0, z: 210 },
+      team = new TeamFlight(session ?? new CombatSession(game.surface, {
+        difficulty: teamDifficulty,
+        friendlyBase: { x: 0, z: 210 },
+        sectorSizeMeters: view.worldSpec.sizeMeters,
       }))
     }
     view.enableTeam(!!team)
@@ -757,6 +967,7 @@ async function start() {
     closeTacticalMap(false)
     filing = saving = true
     game.mode = 'paused'
+    pauseDetails = ''
     reason = 'Filing mission report…'
     element('resume').hidden = true
     element('restart').hidden = true
@@ -795,14 +1006,14 @@ async function start() {
       game.restart()
       restoreAids()
       gunnery.reset()
-      encounter.reset(game.state)
+      encounter.reset(game.state, game.surface)
       view.reset()
     }
     game.fly()
     sync()
   }
 
-  function pause(why = '') {
+  function pause(why = '', source = why) {
     if (!signals.hidden) return
     if (tacticalMapOpen) {
       reason = why
@@ -811,6 +1022,7 @@ async function start() {
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
     if (game.mode === 'crashed' && !isDogfightMode) return
     if (game.mode === 'crashed' && isDogfightMode) return
+    pauseDetails = tracePause || source === 'Window blur' ? describePause(source) : ''
     reason = why
     game.mode = 'paused'
     sync()
@@ -845,7 +1057,10 @@ async function start() {
   element('orders').onclick = () => openSignals()
 
   element('launch').onclick = () => fly()
-  element('resume').onclick = () => fly()
+  element('resume').onclick = event => {
+    fly()
+    if (event.isTrusted && padSession.needsFocus) recoverPadFocus()
+  }
   element('restart').onclick = () => {
     if (!mission) return fly(true)
     if (filing || mission.stopped) return void fileMission(mission)
@@ -857,7 +1072,7 @@ async function start() {
     fly()
   }
   element('restartPractice').onclick = () => fly(true)
-  element('pause').onclick = () => pause()
+  element('pause').onclick = event => pause('', event.detail ? 'Pause button' : 'Pause activation')
   dialog.oncancel = event => {
     event.preventDefault()
     if (tacticalMapOpen) closeTacticalMap()
@@ -898,6 +1113,8 @@ async function start() {
 
   quality.onchange = () => preferences.update({ graphicsQuality: quality.value as GamePreferences['graphicsQuality'] })
   distance.onchange = () => preferences.update({ chaseDistance: distance.selectedIndex })
+  injuryEffectsSelect.onchange = () =>
+    preferences.update({ injuryEffects: injuryEffectsSelect.value as GamePreferences['injuryEffects'] })
   element('resetSettings').onclick = () => {
     setCameraMode(preferences.reset().cameraMode, false)
   }
@@ -918,7 +1135,7 @@ async function start() {
     }
     view.setEnemyEnabled(enabled)
     if (view.enemyMuzzles) encounter.setMuzzles(view.enemyMuzzles)
-    encounter.setEnabled(enabled, game.state)
+    encounter.setEnabled(enabled, game.state, game.surface)
     syncModeLabels()
     view.markDirty()
     lastHud = -Infinity
@@ -930,7 +1147,7 @@ async function start() {
     if (enabled && input('encounter').checked) {
       input('encounter').checked = false
       view.setEnemyEnabled(false)
-      encounter.setEnabled(false, game.state)
+      encounter.setEnabled(false, game.state, game.surface)
     }
     gunnery.setPracticeEnabled(enabled)
     syncModeLabels()
@@ -1058,9 +1275,19 @@ async function start() {
         tacticalMapView.scrollBy({ top: event.code === 'ArrowDown' ? 72 : -72 })
         return
       }
+      if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && !toggleMapScaleBtn.hidden) {
+        event.preventDefault()
+        const target = document.activeElement === toggleMapScaleBtn ? closeTacticalMapBtn : toggleMapScaleBtn
+        target.focus({ preventScroll: true })
+        return
+      }
       if (event.code === 'Enter' || event.code === 'Space') {
         event.preventDefault()
-        closeTacticalMap()
+        if (document.activeElement === toggleMapScaleBtn && !toggleMapScaleBtn.hidden) {
+          toggleTacticalMapScale()
+        } else {
+          closeTacticalMap()
+        }
         return
       }
       return
@@ -1083,7 +1310,7 @@ async function start() {
     }
     if (event.code === 'KeyP' || event.code === 'Escape') {
       event.preventDefault()
-      if (!event.repeat) pause()
+      if (!event.repeat) pause('', event.code)
       return
     }
     // A quick press and release can both arrive between animation frames.
@@ -1287,23 +1514,10 @@ async function start() {
     element('gunHeatBar').style.width = `${heatPct}%`
     element('gunHeatArc').setAttribute('stroke-dashoffset', arcStrokeOffset(clampedHeat, 88).toFixed(1))
     element('fireHeatRing').setAttribute('stroke-dashoffset', arcStrokeOffset(clampedHeat, 251.3).toFixed(1))
-    const gunState = g.overheated
-      ? (g.heat < 0.72 ? 'cooling' : 'overheated')
-      : g.heat >= 0.75
-        ? 'hot'
-        : g.heat >= 0.4
-          ? 'warm'
-          : 'cool'
-    element('gunCell').dataset.state = gunState
-    element('fire').dataset.state = gunState
-    element('gunState').textContent =
-      gunState === 'overheated'
-        ? 'Overheat'
-        : gunState === 'cooling'
-          ? 'Cooling'
-          : gunState === 'hot'
-            ? 'Hot'
-            : 'Ready'
+    const gunState = gunHeatSummary(g.heat, g.overheated)
+    element('gunCell').dataset.state = gunState.state
+    element('fire').dataset.state = gunState.state
+    element('gunState').textContent = gunState.label
 
     // Campaign order, compass pip and outer altimeter supply arcs
     const baseSubtitle = mission ? orders[missionKey].title : drill ? 'Airfield Drill' : isDogfightMode
@@ -1374,43 +1588,7 @@ async function start() {
     }
     element('practiceComplete').hidden = !(g.practiceComplete && game.mode === 'flying')
 
-    const partState = (val: number, lost = false) =>
-      lost ? 'lost' : val < 0.35 ? 'critical' : val < 0.72 ? 'damaged' : 'intact'
-
-    const damagePlate = element('damagePlate')
-    damagePlate.hidden = !encounter.active
-    if (encounter.active) {
-      const pDmgSnap = team?.observer.damage ?? encounter.getPlayerDamageSnapshot(ground?.ready ?? game.serviceEligible)
-      const c = pDmgSnap.condition
-      element('dmgEngine').setAttribute('data-state', partState(c.engine))
-      element('dmgGuns').setAttribute('data-state', partState(c.guns))
-      element('dmgFuel').setAttribute('data-state', partState(c.fuel))
-      element('dmgStructure').setAttribute('data-state', partState(c.structure))
-      element('dmgWingLeft').setAttribute('data-state', partState(c.leftWing, pDmgSnap.wingDetached === 'left'))
-      element('dmgWingRight').setAttribute('data-state', partState(c.rightWing, pDmgSnap.wingDetached === 'right'))
-      element('dmgTail').setAttribute('data-state', partState(c.tail))
-
-      const pilotBar = element('pilotHealthBar')
-      pilotBar.style.width = `${Math.round(c.pilot * 100)}%`
-      pilotBar.setAttribute('data-state', partState(c.pilot))
-
-      const statusText = pDmgSnap.destroyed
-        ? 'Down'
-        : pDmgSnap.onFire
-          ? 'On fire'
-          : pDmgSnap.engineFailed
-            ? 'Engine out'
-            : pDmgSnap.smokeLevel === 'heavy'
-              ? 'Critical'
-              : (mission ? game.damage?.isDamaged : team ? pDmgSnap.hitCount > 0 : encounter.playerDamage.isDamaged)
-                ? 'Damaged'
-                : 'Intact'
-      element('damageStatus').textContent = statusText
-      damagePlate.dataset.alert = String(statusText !== 'Intact')
-      damagePlate.dataset.critical = String(
-        pDmgSnap.destroyed || pDmgSnap.onFire || pDmgSnap.engineFailed || pDmgSnap.smokeLevel === 'heavy',
-      )
-    }
+    refreshDamageHud()
 
     if (now - sample >= 500) {
       element('fps').textContent = input('showFps').checked ? Math.round(frames * 1000 / (now - sample)) + ' FPS' : ''
@@ -1534,7 +1712,7 @@ async function start() {
     for (const hit of tick.hits) if (hit.event.targetId === team.observer.id) gunAudio.playIncomingHit()
     for (const loss of tick.losses) {
       const role = roles.find(r => team?.planes[r].id === loss.aircraftId)
-      if (role) view.breakup(team.session.aircraft(role).state.position)
+      if (role) view.breakup(team.session.aircraft(role).state.position, loss.cause === 'burning')
       if (loss.aircraftId === team.observer.id) gunAudio.playStructuralFailure()
     }
   }
@@ -1566,6 +1744,27 @@ async function start() {
     const dt = Math.max(0, Math.min(0.2, (now - last) / 1000))
     last = now
     const controller = padSession.sample()
+    if (game.mode === 'flying' && padSession.needsFocus) {
+      unfocusedSince ??= now
+      recoverPad.hidden = now - unfocusedSince < 1200
+      // A visible page can retain a connected pad while receiving only
+      // neutral samples. Give the pilot time to refocus, then protect flight.
+      const active = !!touch || keys.size > 0 || throttlePointerId !== null ||
+        (controller.status === 'connected' && (
+          controller.axes.some(axis => Math.abs(axis) > tuning.deadZone) ||
+          controller.buttons.some(button => button.pressed || button.value > 0.25)))
+      if (active) noControlSince = undefined
+      else noControlSince ??= now
+      if (noControlSince !== undefined && now - noControlSince >= 3000) {
+        recoverPad.hidden = true
+        unfocusedSince = noControlSince = undefined
+        pause('No input while unfocused. Release controls and tap Resume flight.', 'Controller idle')
+        return
+      }
+    } else {
+      unfocusedSince = noControlSince = undefined
+      recoverPad.hidden = true
+    }
     if (controller.status === 'connected' && controller.mapping === 'standard') {
       const padUsed = controller.buttons.some(b => b.pressed || b.value > 0.25)
         || controller.axes.some(a => Math.abs(a) > 0.25)
@@ -1575,9 +1774,21 @@ async function start() {
     // A held press suppressed by the release guard is still a connected controller.
     game.controller(padSession.index)
     if (game.mode !== mode && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
-      pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+      pause('Controller disconnected. Reconnect or use the keyboard to resume.', 'Pad sample changed')
     }
     const controls = readControls(controller, keys, tuning)
+    if (trace) {
+      traceFrame++
+      trace.hidden = game.mode !== 'flying'
+      if (!trace.hidden && now - traceAt >= 200) {
+        traceAt = now
+        const returning = team ? team.planes.player.returning : game.returning
+        trace.textContent = describePause(padSession.sampleState) +
+          '\nFrame ' + traceFrame + (returning ? ' · boundary turn' : '') +
+          ' · roll ' + controls.roll.toFixed(2) + ' · pitch ' + controls.pitch.toFixed(2) +
+          ' · power ' + controls.power + (controls.fire ? ' · fire' : '')
+      }
+    }
     if (ground && controls.brake && game.clearance < 6) controls.focus = false
     if (touch) Object.assign(controls, { pitch: touch.pitch, roll: touch.roll })
     const menuPad = display.controllerStickNavigation || controller.status !== 'connected'
@@ -1616,15 +1827,27 @@ async function start() {
         ? 'Release button to continue'
         : 'A / Enter to fly again · B for menu'
     } else if (tacticalMapOpen) {
-      if (action === 'back' || action === 'confirm') {
+      if (action === 'back') {
         closeTacticalMap()
+      } else if (action === 'confirm') {
+        if (document.activeElement === toggleMapScaleBtn && !toggleMapScaleBtn.hidden) {
+          toggleTacticalMapScale()
+        } else {
+          closeTacticalMap()
+        }
+      } else if ((action === 'left' || action === 'right') && !toggleMapScaleBtn.hidden) {
+        const target = document.activeElement === toggleMapScaleBtn ? closeTacticalMapBtn : toggleMapScaleBtn
+        target.focus({ preventScroll: true })
       } else if (action === 'down' || action === 'up') {
         tacticalMapView.scrollBy({ top: action === 'down' ? 88 : -88 })
       }
     } else if (game.mode === 'paused') {
       menu(action)
     } else if (controls.pause && !previous.pause) {
-      pause()
+      const key = ['Backspace', 'Escape', 'KeyP'].find(code => keys.has(code))
+      const button = controller.status === 'connected'
+        ? [1, 8, 9].find(i => controller.buttons[i]?.pressed) : undefined
+      pause('', key ?? 'Gamepad ' + button)
     } else if (isDogfightMode && dogfight && dogfight.phase === 'observing' && game.mode === 'crashed') {
       // Advance post-crash observation at fixed 60 Hz regardless of display frame rate.
       dogfight.advanceObservation(dt, () => {
@@ -1715,8 +1938,14 @@ async function start() {
       spectating: current.spectating,
       report: current.session.report,
       planes: Object.fromEntries(roles.map(role => {
-        const { id, state, stats, status, order, damage, returningToBase, departure } = current.planes[role]
-        return [role, { id, position: state.position.toArray(), stats, status, order, damage, returningToBase, departure }]
+        const {
+          id, state, stats, status, order, damage, returningToBase, departure,
+          departureHandoff, targetId, throttle, stationError,
+        } = current.planes[role]
+        return [role, {
+          id, position: state.position.toArray(), stats, status, order, damage, returningToBase, departure,
+          departureHandoff, targetId, throttle, stationError,
+        }]
       })),
     }
   }
@@ -1734,12 +1963,24 @@ async function start() {
         team: team && structuredTeamState(team),
         mode: game.mode,
         phase: game.phase,
+        landing: game.landing ?? null,
         grounded: game.grounded,
         braking: game.braking,
         assist: game.assist,
         boosting: game.boosting,
+        throttle: game.throttle,
         speed: data.airspeed,
         clearance: game.clearance,
+        surfaceY: game.surface(game.state.position.x, game.state.position.z),
+        attitude: (() => {
+          const a = attitude(game.state)
+          return { pitch: a.x, yaw: a.y, bank: a.z }
+        })(),
+        range: game.range,
+        returning: team ? team.planes.player.returning : game.returning,
+        sectorPreset,
+        envelope: game.envelope,
+        haze: view.haze,
         position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
         rollRate: game.state.rollRate,
         pitchRate: game.state.pitchRate,
@@ -1774,11 +2015,26 @@ async function start() {
         gunEffects: view.gunEffectsStats(),
         damageEffects: view.damageEffectsStats(),
         visualDamage: view.visualDamageStats(),
+        pilotPosture: view.pilotPostureStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
         cameraMode: view.cameraMode,
         pilotVisible: view.pilotVisible,
+        planeVisible: view.planeVisible,
+        wingmanVisible: view.wingmanVisible,
         physicalSight: view.physicalSight,
+        damageHud: {
+          panelVisible: !element('damagePlate').hidden,
+          status: element('conditionStatus').textContent,
+          warnings: Array.from(document.querySelectorAll<HTMLElement>('#safetyWarnings .safety-warning'))
+            .filter(chip => !chip.hidden).map(chip => chip.dataset.warning),
+          gunHeat: element('conditionGunHeat').textContent,
+          parts: Object.fromEntries(Array.from(document.querySelectorAll<HTMLElement>('#conditionParts .condition-part')).map(row => {
+            const value = row.querySelector('b')?.textContent ?? ''
+            const state = row.querySelector('span')?.textContent ?? ''
+            return [row.dataset.part, { value, state, tier: row.dataset.state }]
+          })),
+        },
       }
     },
     setCameraMode(mode: CameraMode, persist = true) {
@@ -1890,6 +2146,41 @@ async function start() {
       }
       return true
     },
+    poseTeamAircraft(
+      role: 'wingman' | 'enemyLead' | 'enemyWing',
+      options: {
+        position?: { x: number; y: number; z: number }
+        yaw?: number
+        pitch?: number
+        bank?: number
+        speed?: number
+      },
+    ) {
+      if (!team) return false
+      const current = team.session.aircraft(role)
+      if (current.damage.destroyed) return false
+      const mutable = current.state as unknown as {
+        position: Vector3; orientation: Quaternion
+        speed: number; pitchRate: number; rollRate: number
+      }
+      if (options.position) mutable.position.set(options.position.x, options.position.y, options.position.z)
+      mutable.orientation.setFromAxisAngle(new Vector3(0, 1, 0), options.yaw ?? 0)
+      if (options.pitch) {
+        mutable.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), options.pitch))
+      }
+      if (options.bank) {
+        mutable.orientation.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), options.bank))
+      }
+      mutable.orientation.normalize()
+      mutable.speed = options.speed ?? (mutable.speed || 40)
+      mutable.pitchRate = 0
+      mutable.rollRate = 0
+      const activeTeam = team
+      activeTeam.planes = Object.fromEntries(
+        roles.map(roleKey => [roleKey, activeTeam.session.aircraft(roleKey)]),
+      ) as TeamFlight['planes']
+      return true
+    },
     applyTestDamage(
       target: 'player' | 'enemy' | 'wingman' | 'enemyWing',
       component: 'structure' | 'engine' | 'leftWing' | 'rightWing' | 'tail' | 'fuel' | 'guns' | 'pilot',
@@ -1912,6 +2203,7 @@ async function start() {
         }).sim.aircraft.get(targetId)
         if (!aircraft) return null
         tracker = aircraft.damage
+        targetId = tracker.aircraftId
         const snapshot = team.planes[role]
         posePosition = snapshot.state.position
         poseOrientation = snapshot.state.orientation
@@ -1955,6 +2247,50 @@ async function start() {
         if (applied) appliedEvents.push(applied)
       }
       view.ingestDamageEvents(appliedEvents)
+      if (team) {
+        const activeTeam = team
+        activeTeam.planes = Object.fromEntries(
+          roles.map(role => [role, activeTeam.session.aircraft(role)]),
+        ) as TeamFlight['planes']
+        view.markDirty()
+        return tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+      }
+      const eHud = encounter.getHudSnapshot(game.state)
+      const ctrl = {
+        roll: 0, pitch: 0, lookX: 0, lookY: 0, power: 0,
+        brake: false, focus: false, fire: false, assist: false, boost: false,
+        rear: false, level: false, distance: false, camera: false, pause: false,
+      }
+      view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud)
+      hud(performance.now())
+      return tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+    },
+    restoreTestDamage(
+      target: 'player' | 'enemy' | 'wingman' | 'enemyWing',
+      patch: Partial<AircraftDamageSnapshot> & { condition?: Partial<AircraftDamageSnapshot['condition']> },
+    ) {
+      let tracker: AircraftDamage
+      if (team) {
+        const role = target === 'wingman' ? 'wingman'
+          : target === 'enemyWing' ? 'enemyWing'
+            : target === 'player' ? 'player' : 'enemyLead'
+        const targetId = aircraftIds[role]
+        const aircraft = (team.session as unknown as {
+          sim: { aircraft: ReadonlyMap<string, { damage: AircraftDamage }> }
+        }).sim.aircraft.get(targetId)
+        if (!aircraft) return null
+        tracker = aircraft.damage
+      } else {
+        if (!encounter.active) return null
+        tracker = target === 'player' ? encounter.playerDamage : encounter.enemyDamage
+      }
+      const current = tracker.getSnapshot(ground?.ready ?? game.serviceEligible)
+      const { condition, ...rest } = patch
+      tracker.restoreCondition({
+        ...current,
+        ...rest,
+        condition: { ...current.condition, ...condition },
+      })
       if (team) {
         const activeTeam = team
         activeTeam.planes = Object.fromEntries(
@@ -2072,6 +2408,68 @@ async function start() {
       hud(performance.now())
       return gunnery.getHudSnapshot()
     },
+    stepControls(
+      ticks: number,
+      inputControls: {
+        roll?: number
+        pitch?: number
+        power?: number
+        brake?: boolean
+        boost?: boolean
+        throttle?: number
+      } = {},
+      render = false,
+    ) {
+      if (game.mode !== 'flying') fly()
+      if (inputControls.throttle !== undefined) {
+        game.throttle = Math.max(0, Math.min(1, inputControls.throttle))
+      }
+      const ctrl = {
+        roll: inputControls.roll ?? 0,
+        pitch: inputControls.pitch ?? 0,
+        lookX: 0,
+        lookY: 0,
+        power: inputControls.power ?? 0,
+        brake: !!inputControls.brake,
+        focus: false,
+        fire: false,
+        assist: false,
+        boost: !!inputControls.boost,
+        rear: false,
+        level: false,
+        distance: false,
+        camera: false,
+        pause: false,
+      }
+      for (let i = 0; i < ticks && game.mode === 'flying'; i++) {
+        game.advance(STEP_SECONDS, ctrl, (flight, tickControls) => {
+          stepSimulationTick(flight, tickControls as ReturnType<typeof readControls>)
+        })
+        processGunneryEvents()
+        if (isDogfightMode && dogfight) evaluateDogfight(STEP_SECONDS)
+      }
+      if (render) {
+        const eHud = encounter.active ? encounter.getHudSnapshot(game.state) : null
+        view.draw(game, ctrl, STEP_SECONDS, gunnery, true, encounter, eHud, team)
+        updateReticle()
+        hud(performance.now())
+      }
+      const a = attitude(game.state)
+      return {
+        mode: game.mode,
+        phase: game.phase,
+        landing: game.landing ?? null,
+        grounded: game.grounded,
+        speed: game.state.speed,
+        throttle: game.throttle,
+        clearance: game.clearance,
+        surfaceY: game.surface(game.state.position.x, game.state.position.z),
+        range: game.range,
+        returning: game.returning,
+        position: { x: game.state.position.x, y: game.state.position.y, z: game.state.position.z },
+        attitude: { pitch: a.x, yaw: a.y, bank: a.z },
+      }
+    },
     setFrozen(value: boolean) {
       frozen = value
       last = performance.now()
@@ -2081,7 +2479,7 @@ async function start() {
   window.addEventListener('resize', view.resize)
   window.addEventListener('gamepaddisconnected', event => {
     if (event.gamepad.index === padSession.index && game.mode === 'flying') {
-      pause('Controller disconnected. Reconnect or use the keyboard to resume.')
+      pause('Controller disconnected. Reconnect or use the keyboard to resume.', 'Disconnect event')
     }
   })
   window.addEventListener('blur', () => {
@@ -2089,11 +2487,13 @@ async function start() {
     keys.clear()
     touch = undefined
     clearTouchStates()
+  })
+  function onWindowInactive() {
     gunAudio.suspend()
     if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
-      pause('Window inactive')
+      pause('Window inactive', 'Window blur')
     }
-  })
+  }
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(request)
     syncDogfightMusic()
@@ -2104,7 +2504,7 @@ async function start() {
       clearTouchStates()
       gunAudio.suspend()
       if (game.mode === 'flying' && (!dogfight || dogfight.phase === 'active' || dogfight.phase === 'observing')) {
-        pause('Flight suspended')
+        pause('Flight suspended', 'Visibility')
       }
     } else {
       last = performance.now()
@@ -2121,7 +2521,7 @@ async function start() {
   window.addEventListener('pagehide', event => {
     cancelAnimationFrame(request)
     nav.reset()
-    if (game.mode === 'flying') pause('Flight suspended')
+    if (game.mode === 'flying') pause('Flight suspended', 'Page hidden')
     music.pause()
     briefingMusic?.pause()
     combatMusic?.pause()

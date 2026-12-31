@@ -1,6 +1,6 @@
 # DS21 - Autonomous wingman takeoff and formation join trials
 
-DS21 is an isolated, deterministic departure controller and trial harness for a campaign wingman starting on the ground. It follows the [DS19 landing approach](WINGMAN_LANDING.md) and #89/DS20, and does not change the live game, campaign start, map, HUD, service, orders, saves, shared physics or the existing airborne campaign wingman. DS22 now connects this controller to live campaign missions; see [DS22 live campaign integration](#ds22---live-campaign-wingman-departure-and-formation-join) below. The isolated DS21 manifest and results remain unchanged.
+DS21 is an isolated, deterministic departure controller and trial harness for a campaign wingman starting on the ground. It follows the [DS19 landing approach](WINGMAN_LANDING.md) and #89/DS20, and does not change the live game, campaign start, map, HUD, service, orders, saves, shared physics or the existing airborne campaign wingman. DS22 connects this controller to live campaign missions; see [DS22 live campaign integration](#ds22---live-campaign-wingman-departure-and-formation-join) and [DS26 emergency response](#ds26---emergency-wingman-response-during-departure) below. The isolated DS21 manifest and results remain unchanged.
 
 The controller accepts flight observations, field geometry, runway occupancy and the moving lead pose, then returns ordinary player controls (`roll`, `pitch`, `power`, `brake`, with `boost: false` and `fire: false`). Every trial advances the real production Camel `Flight.tick` at 60 Hz using the actual gear, terrain surface, throttle, stall, ground roll and SectorTurn behavior for the wingman, lead and optional player. No wingman pose is written after setup, no aircraft is immune, no shared physics is changed, and test harness modules are never imported into gameplay.
 
@@ -276,3 +276,79 @@ Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 chec
 - **Damage:** damaged wingmen still follow actual `Flight.tick` physics and may crash or fail to complete takeoff; the controller does not add immunity or auto-repair. A destroyed wingman stops the adapter through the normal loss ledger.
 - **AG17.5 expanded flight boundaries:** DS22's live adapter delegates physics and boundary guidance to the production `Flight`/`SectorTurn`/`ground` contracts and contains no hardcoded 1.6 km boundary. AG17.5 (#105) will derive the flyable envelope from terrain bounds and expand `SectorTurn`/`Flight.tick` range handling while preserving the 4 km fallback and 20 km experiment. DS22 live departure/join and DS20 Return to Base will inherit that envelope automatically; the isolated DS21 manifest/trials remain intentionally scoped to the 1.6 km field. The Vert Galant runway/east parking plateau (`maxX + 45 = 90 m`) and taxi survey should remain unchanged for the existing route. Shared dependency and re-test note was posted on PR #105; re-run the DS22 and DS20 tests after AG17.5 lands.
 - **Device coverage:** no physical Xbox Series X, Android phone or iPad mini 4 verification was performed here. Browser evidence is Chromium emulation only.
+
+---
+
+# DS26 - Emergency wingman response during departure
+
+DS26 adds an emergency departure-to-combat handoff to the live DS22 adapter and `CombatSession`. A threat arriving before the normal five-second formation handoff can now transfer No. 2 to the existing C10 combat AI as soon as the aircraft is safely airborne. Calm departures keep the unchanged formation join and five-second handoff. The [DS21 harness](WINGMAN_DEPARTURE.md#ds21---autonomous-wingman-takeoff-and-formation-join-trials), placed-mode rules, AI tuning, damage model, campaign timers, saves and solo flights are unchanged.
+
+## Modules and triggers
+
+- `src/simulation/wingman-departure.ts` - `WINGMAN_EMERGENCY_CRITERIA`, `WINGMAN_ASSIST_ORDERS`, `WingmanDepartureEmergencySnapshot`, and the adapter's `evaluateEmergency()`. The snapshot exposes `reasons`, `safe`, `clearance`, `airspeed`, `separation`, `blockedBy` and the order gate while departure is active.
+- `src/simulation/combat-session.ts` - detects the three emergency inputs each fixed tick, records `wingmanDepartureHandoff` (`{ tick, reason }`) once, and hands control to the existing `Sortie` AI before advancing that tick.
+- `src/flight/entry.ts` - exposes the handoff metadata and the test-only `poseTeamAircraft`/structured-state fields used by the Playwright review. Normal gameplay rendering and rules are untouched.
+
+No. 2 hands off early only when **all** of these are true:
+
+1. A trigger is live:
+   - **visible threat** - a live hostile contact in the wingman's existing C10 5 Hz contact scan (sight range and terrain line of sight with the session terrain), airborne above the terrain. Before accepting the handoff, `CombatSession` rechecks the line of sight against current positions so terrain occlusion cannot trigger or target through a ridge;
+   - **attack on the lead** - the player's shared `AircraftDamage` records a new hit within the last `3 s` (`attackMemorySeconds`); or
+   - **explicit assistance order** - the stored order is `help-me`, `cover-me` or `protect`.
+2. The stored order allows a threat response (`form-up`, `disengage` and `return-to-base` suppress visible-threat/attack responses; `return-to-base` keeps its DS22/DS20 path).
+3. Safety criteria reuse existing flight-model limits:
+   - clearance **>= 55 m AGL** (the DS21 climb-to-join gate / C10 recovery clearance),
+   - airspeed **>= 26 m/s** (the DS21 join speed gate), and
+   - separation from the lead **>= 20 m** (the DS21 minimum separation acceptance limit).
+
+Grounded states (`taxi`, `hold`, `lineup`, `takeoff`), explicit grounded holds (`held`, Return to Base), aborted/cancelled departures, player loss, player runway priority and solo flights cannot trigger the handoff. The existing `return-to-base` command still stops/holds the adapter exactly as in DS22.
+
+## Single handoff and preserved state
+
+- On the first tick where a trigger is present and safe, `CombatSession` stops `WingmanDeparture` **before** `Sortie.step()` and uses the existing `sim.command(wing, storedOrder)` scan refresh without changing order values. `Sortie` then runs its normal AI decision once; the departure controller is inactive, so there is no second physics tick, no teleport, no immunity and no duplicate controller.
+- The wingman keeps its `camel-2` ID, pilot ID, shared `AircraftDamage`, fuel/ammo flags, stored order and current pose/rates. No repair, refuel, ammo reset or invulnerability exists. Hits applied before, during or after the handoff continue through the shared damage path.
+- After handoff, danger clearing follows the existing C10/Sortie order semantics: default `engage-freely` drops the lost target and regroups to the lead station; explicit orders such as `form-up`, `disengage`, `return-to-base` or an attack assignment continue to supersede the default. Entering the handoff records one `{ tick, reason }`; repeated orders and later ticks never re-open departure or move the handoff tick.
+- `get wingmanDepartureHandoff()` and `aircraft('wingman').departureHandoff` expose the single handoff (`formation`, `visible-threat`, `lead-attacked` or `assistance-order`). The departure snapshot remains `null` after handoff, preserving the DS22 HUD/status readout contract.
+
+## Fixed-step evidence and benchmark
+
+Run from the repository root:
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx vitest run src/simulation/wingman-emergency.test.ts src/campaign/wingman-emergency.test.ts
+DS26_BENCH=1 npx vitest run src/simulation/wingman-emergency-bench.test.ts --reporter=verbose --silent=false
+# PowerShell: $env:DS26_BENCH='1'; npx vitest run src/simulation/wingman-emergency-bench.test.ts --reporter=verbose --silent=false
+```
+
+Measured by `DS26_BENCH=1` on Windows Node 24.20.0, fixed 60 Hz real `Flight.tick` and `Sortie` steps (timings depend on host load):
+
+| Scenario | Trigger -> response | Clearance at decision | Airspeed | Separation | Notes |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Visible threat at formation (before 5 s handoff) | **9 ticks / 150.0 ms** | 85.0 m AGL | 31.9 m/s | 95.1 m | `visible-threat`; min clearance 85.0 m, min separation 95.0 m, max step 0.5335 m/tick, digest `197f48e3` |
+| Unsafe low climb (alert at ~4 m AGL) | alert to handoff **825 ticks / 13,750 ms**; safe criteria to handoff **1 tick / 16.7 ms** | 55.0 m AGL | 36.3 m/s | 1376.2 m | waits for all three gates; `blockedBy` exposed while unsafe |
+| Repeated `help-me` order (every 30 ticks then after handoff) | safe criteria to handoff **1 tick / 16.7 ms** | 55.0 m AGL | 36.3 m/s | 1376.2 m | `assistance-order`; one handoff; repeated orders stable |
+| Campaign live Interception (two live Dr.Is) | injection to handoff **9 ticks** | 85 m class | - | - | formation tick 9245; first burst 1166 ticks later, 2 shots; mission timer advanced 1176 airborne ticks; wing fuel 0.800 -> 0.725, stores 0.600 -> 0.595; objective completed after clearing, wing returned |
+
+Thresholds are exported as `WINGMAN_EMERGENCY_CRITERIA`: `{ clearance: 55, airspeed: 26, separation: 20, attackMemorySeconds: 3 }`. The worst-case contact-scan alignment is 13 fixed ticks (216.7 ms) because the trigger reuses C10's 5 Hz scan; the canonical formation injection measured 9 ticks. A fresh line-of-sight check runs only when accepting a visible-threat handoff.
+
+### Performance budget
+
+The calm DS22 live benchmark still produces the same replay digest `e3f6d43f`, same 10,645 ticks, same maximum wingman movement 0.7449 m/tick and no changed physics. Detection reuses the existing 5 Hz C10 contacts rather than adding per-tick terrain raycasts; the fresh LOS recheck is one call at handoff acceptance. Alternating five-run host samples of the 10,645-tick calm departure gave a median **25.6 us/tick before** and **21.0 us/tick after** (ranges 11.6-27.3 and 15.9-33.2 us/tick overlap; host load varies), with no new render objects, textures, draw calls, audio voices or damage logic. No damage system or performance budget was relaxed.
+
+## Tests, screenshots and limits
+
+- `src/simulation/wingman-emergency.test.ts` - 15 fast fixed-step tests: threat before 5 s handoff with combat AI firing and contiguous movement, attack on lead, ammunition/fuel limits and damageability, calm formation handoff, unsafe low climb gating, ground attack alert hold, close turning-lead separation gate, disappearing contact, repeated assistance orders, through-terrain rejection, regroup to station, ground/air loss override, grounded hold/airborne Return to Base precedence, solo flight and pause/resume trace equality.
+- `src/campaign/wingman-emergency.test.ts` - live Interception campaign with two real Dr.I AI enemies, pre-existing engine/structure damage, fuel and stores: early handoff, mission timer advancing only with player airborne ticks, stores/fuel expenditure, one return/filing path and preserved damage; no mission timer or balance changes.
+- `e2e/wingman-emergency.spec.ts` - 2 Chromium Playwright tests with live enemies and the real signals menu: formation-before-threat -> emergency handoff -> wingman firing -> regroup, plus repeated `Help me` grounded hold -> safe airborne `assistance-order` handoff with unchanged handoff tick. Screenshots in [`docs/screenshots/ds26/`](screenshots/ds26): [formation](screenshots/ds26/ds26-01-formation-before-threat.jpg), [emergency handoff](screenshots/ds26/ds26-02-emergency-handoff.jpg), [wingman engaging](screenshots/ds26/ds26-03-wingman-engaging.jpg), [regrouped](screenshots/ds26/ds26-04-regrouped.jpg), [grounded Help order](screenshots/ds26/ds26-05-help-order-ground-hold.jpg), [Help order handoff](screenshots/ds26/ds26-06-help-order-handoff.jpg).
+- **Device coverage:** all browser evidence is headless Chromium with SwiftShader emulation at 1280x720. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending owner verification; no physical-device pass is claimed.
+- **Limits:** detection depends on the existing 5 Hz contact scan (up to 13-tick notice); attacks are recognized from applied damage hits with a 3 s memory, not near misses or enemy intent; the safety separation gate is from the lead only; dry/grounded/held/aborted/order-suppressed departures wait or keep their existing state; terrain/obstacle routing remains the surveyed Vert Galant contract from DS21/DS22. The test-only `poseTeamAircraft` helper and structured telemetry fields are not used by gameplay.
+
+## Final verification and preview
+
+Local Windows Node 24.20.0 results for DS26: `npm run typecheck` passed, `npm run lint` passed, `npm test` passed **413 tests with 6 opt-in/skipped** across 57 files (52 passed, 5 skipped), `npm run build` passed, and the targeted Chromium Playwright specs (`wingman-emergency`, `campaign-departure`, `campaign-wingman`, `campaign-missions`, `aircraft-damage`) passed **9/9**. A full parallel Chromium sweep passed **191/197**; the 6 unrelated parallel-load/asset failures (`aircraft-board`, `flight`, `hangar`, `squadron-roll`, `tactical-map`, `world`) all passed on an isolated 1-worker rerun (**6/6**). DS26 benchmark (`DS26_BENCH=1`) printed the fixed-step table above; `DS22_BENCH=1` calm replay still matches digest `e3f6d43f`. No physical Xbox Series X, Android phone or iPad mini 4 check was run.
+
+To preview manually: run `npm ci && npm run build && npm run preview -- --host 127.0.0.1 --port 4173`, open `/`, choose **Campaign -> New Campaign -> Accept posting -> Mission Orders -> Launch**, press **Enter** to start engines, take off with **E / throttle and ArrowDown / pull back**, and keep the player airborne while No. 2 taxis, takes off and climbs. An approaching Dr.I brings the emergency handoff during `Climb`/`Joining`/`Formation` before five seconds; after the handoff the No. 2 readout switches to the existing AI status and No. 2 engages/regroups. To check assistance orders, tap **Orders** while No. 2 is still grounded, choose **Help me**, repeat it if desired, then take off; No. 2 waits for the safe airborne criteria and hands off once. For the deterministic screenshot run use `npx playwright test e2e/wingman-emergency.spec.ts --workers=1` after `npm run build`. Chromium evidence is emulation, not physical-device verification.

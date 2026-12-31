@@ -1,6 +1,6 @@
 # D03 — In-world aircraft visual damage: fuselage, cowling, fuel and guns
 
-**Status:** implemented slice for review · builds on the approved D01 design (PR #85) and D02 wing/tail prototype (PR #88) · old HUD damage panel retained for comparison
+**Status:** implemented slice for review · builds on the approved D01 design (PR #85) and D02 wing/tail prototype (PR #88) · D06 retired the default HUD panel; optional Arcade panel remains
 
 D03 extends the reusable, snapshot-driven visual damage layer from wings and tail to the rest of the static airframe on both the **Sopwith Camel** and **Fokker Dr.I**. It maps the real damage snapshot fields and the existing section thresholds onto localized punctures, torn fuselage fabric, damaged cowling, restrained oil marks, leaking-only fuel staining and visible gun-mount damage. Physics, combat balance, HUD markup, warnings and the existing damage model are unchanged. Pilot pose, animated smoke/fire, audio, gun behavior and HUD changes remain later slices.
 
@@ -16,7 +16,9 @@ D03 extends the reusable, snapshot-driven visual damage layer from wings and tai
   - `guns` → punctures and dark bent-metal mount debris around the synchronized gun breeches/mounts, kept outside the central sightline.
   - `leftWing` / `rightWing` / `tail` → D02 bullet holes, torn fabric, ribs and strips, unchanged; `wingDetached` still hides the lost wing bay and shows maximum critical wear.
 - **Snapshot truth:** fuel stains are gated by the actual `leakingFuel` field as well as the fuel threshold. Fabric holes or tears alone never add leak or fire marks, and `onFire` does not add static flame marks in this slice (animated fire/smoke stays with `DamageEffects` for a later slice).
-- **Not covered yet:** pilot posture/injury rig, animated cowl-side fire/smoke tuning, audio, gun-behavior changes, loss of the old `#damagePlate` panel, crash/down variants, and physical-device tuning beyond documented budgets.
+- **Pilot posture (D05):** see [Pilot Posture](PILOT_POSTURE.md) for the separate articulated Camel pilot/wingman injury rig (upright/wounded/critical/zero-only incapacitated poses, 0.4 s blend, optional subtle marks via Full/Reduced/Off). It reads only pilot health and does not alter the section thresholds or decals here.
+- **D04 smoke/fire/leak:** implemented in [Damage Effects](DAMAGE_EFFECTS.md) from the same snapshot, with short cowl-side flames and fuel vapour; this page remains the static airframe decal slice.
+- **Not covered in D03:** audio, gun-behavior changes, crash/down variants, Fokker pilot articulation and physical-device tuning beyond documented budgets. D06 later retired the permanent panel from Standard/Immersive while keeping it optional in Arcade and adding warnings plus Pause summary ([Damage HUD](DAMAGE_HUD.md)).
 
 ## Threshold mapping
 
@@ -57,7 +59,7 @@ All sections are clean at `>= 0.72` or unknown/NaN condition. Fuel holes with `l
 - Feature counts only select a prefix of each fixed section layout, so damage grows progressively and does not jitter or relocate per frame.
 - Nothing resets or decays in flight. Only a repaired snapshot, an explicit restart/reset (`clear()`), a quality/model rebuild, or an aircraft identity change clears/replaces marks.
 - Fuel stains require both a damaged fuel section and `leakingFuel: true`; fire/animated smoke are not inferred from holes or fabric damage.
-- The old `#damagePlate` panel remains visible alongside the in-world marks for comparison.
+- Since D06 the old `#damagePlate` panel is opt-in only in Arcade; Standard/Immersive read in-world marks, warnings and the Pause condition summary.
 
 ## Performance budget and added cost
 
@@ -93,7 +95,7 @@ Automated checks run on `deepseek/d03`:
 
 ### Screenshots
 
-Real in-game captures from `e2e/visual-damage-d03.spec.ts` (old damage panel retained; default normal chase distance 12.8 m unless noted). Phone captures use an emulated 844×390 landscape viewport; Xbox captures use an emulated 1920×1080 viewport. They are browser viewport sizes, not physical-device claims.
+Real in-game captures from `e2e/visual-damage-d03.spec.ts` (historical frames opt into Arcade so the old damage panel is visible for comparison with D06 Standard; default normal chase distance 12.8 m unless noted). Phone captures use an emulated 844×390 landscape viewport; Xbox captures use an emulated 1920×1080 viewport. They are browser viewport sizes, not physical-device claims.
 
 | Frame | View / snapshot | What it shows |
 | --- | --- | --- |
@@ -120,6 +122,6 @@ Known readability limitation: at exact level chase directly behind the Camel, th
 
 ## Next slices (from PR #85)
 
-1. Pilot posture/injury rig and cockpit readability separate from airframe state.
-2. Player smoke/fire tuning and cowl-side flame anchors reusing `DamageEffects` (still no fire marks derived from holes/fabric).
-3. Down/crash variants, HUD damage-plate removal once all sections are readable in-world, and a physical-device performance pass on the required hardware matrix.
+1. **D04 implemented** - player smoke/fire tuning and cowl-side flame anchors reusing `DamageEffects`; see [DAMAGE_EFFECTS.md](DAMAGE_EFFECTS.md). Still no fire marks derived from holes/fabric.
+2. Down/crash variants and a physical-device performance/readability pass on the required hardware matrix. HUD damage-plate retirement is implemented in D06 ([Damage HUD](DAMAGE_HUD.md)).
+3. Fokker Dr.I articulated pilot posture if the low-detail opponent budget allows; Camel posture is covered by D05 (see [Pilot Posture](PILOT_POSTURE.md)).

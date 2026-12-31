@@ -8,6 +8,7 @@ export type {
   AircraftFactory,
   AircraftInstance,
   AircraftMarkings,
+  AircraftPilotRig,
   AircraftSpec,
   AircraftStats,
   ControlSurfaceLimits,
@@ -39,6 +40,19 @@ export {
   type AircraftCatalogEntry,
   type AircraftCatalogId,
 } from './catalog.ts'
+
+export {
+  AircraftPilotPosture,
+  PILOT_POSTURE_BLEND_SECONDS,
+  PILOT_POSTURE_THRESHOLDS,
+  createAircraftPilotPosture,
+  pilotPostureTier,
+  type InjuryEffects,
+  type PilotPostureInput,
+  type PilotPosturePose,
+  type PilotPostureState,
+  type PilotPostureTier,
+} from './pilot-posture.ts'
 
 export {
   AircraftVisualDamage,
