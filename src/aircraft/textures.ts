@@ -153,12 +153,20 @@ function paintWingSurface(
     // Soft shadow flanking rib tape
     const ribGrad = ctx.createLinearGradient(rx - step * 0.25, 0, rx + step * 0.25, 0)
     ribGrad.addColorStop(0, 'rgba(0, 0, 0, 0)')
-    ribGrad.addColorStop(0.35, isUpperSurface ? 'rgba(0, 0, 0, 0.14)' : 'rgba(92, 74, 42, 0.16)')
-    ribGrad.addColorStop(0.5, isUpperSurface ? 'rgba(255, 245, 215, 0.14)' : 'rgba(255, 252, 240, 0.15)')
-    ribGrad.addColorStop(0.65, isUpperSurface ? 'rgba(0, 0, 0, 0.14)' : 'rgba(92, 74, 42, 0.16)')
+    ribGrad.addColorStop(0.35, isUpperSurface ? 'rgba(0, 0, 0, 0.14)' : 'rgba(72, 58, 34, 0.18)')
+    ribGrad.addColorStop(0.5, isUpperSurface ? 'rgba(255, 245, 215, 0.14)' : 'rgba(255, 250, 232, 0.20)')
+    ribGrad.addColorStop(0.65, isUpperSurface ? 'rgba(0, 0, 0, 0.14)' : 'rgba(72, 58, 34, 0.18)')
     ribGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = ribGrad
     ctx.fillRect(rx - step * 0.25, y, step * 0.5, h)
+
+    // Subtle linen rib-stitching highlights visible overhead from the cockpit
+    if (!isUpperSurface && i < ribCount) {
+      ctx.fillStyle = 'rgba(248, 240, 214, 0.22)'
+      for (let s = 1; s < 10; s++) {
+        ctx.fillRect(rx - 0.8, y + (s / 10) * h, 1.6, 2.2)
+      }
+    }
   }
 
   // Faint main spar lines (front spar ~18% chord, rear spar ~68% chord)
@@ -307,11 +315,34 @@ function buildFuselageTexture(width: number, height: number, markings: AircraftM
     ctx.fillRect(0, bellyBand * 0.72, metalEnd, h - bellyBand * 1.44)
 
     // Subtle brushed-metal streaks and engine-bay cooling louvers on both sides
-    for (let i = 0; i < 42; i++) {
-      const y = bellyBand * 0.75 + (i / 42) * (h - bellyBand * 1.5)
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(20,24,28,0.06)'
-      ctx.fillRect(0, y, metalEnd, 1.5)
+    for (let i = 0; i < 64; i++) {
+      const y = bellyBand * 0.75 + (i / 64) * (h - bellyBand * 1.5)
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.075)' : 'rgba(20,24,28,0.075)'
+      ctx.fillRect(0, y, metalEnd, 1.3)
     }
+
+    // Subtle dorsal decking seam lines, gun-bay fasteners & faint cordite/oil patina visible from cockpit
+    const dorsalMid = h * 0.5
+    ctx.strokeStyle = 'rgba(34, 38, 42, 0.34)'
+    ctx.lineWidth = Math.max(1, h / 320)
+    for (const offset of [-h * 0.085, h * 0.085]) {
+      ctx.beginPath()
+      ctx.moveTo(0, dorsalMid + offset)
+      ctx.lineTo(metalEnd, dorsalMid + offset)
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(28, 32, 36, 0.42)'
+      for (let x = 8; x < metalEnd - 6; x += Math.max(10, metalEnd / 18)) {
+        ctx.beginPath()
+        ctx.arc(x, dorsalMid + offset + (offset > 0 ? -3 : 3), 1.15, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    const dorsalPatina = ctx.createLinearGradient(0, dorsalMid - h * 0.09, 0, dorsalMid + h * 0.09)
+    dorsalPatina.addColorStop(0, 'rgba(38, 30, 20, 0)')
+    dorsalPatina.addColorStop(0.5, 'rgba(38, 30, 20, 0.14)')
+    dorsalPatina.addColorStop(1, 'rgba(38, 30, 20, 0)')
+    ctx.fillStyle = dorsalPatina
+    ctx.fillRect(0, dorsalMid - h * 0.09, metalEnd, h * 0.18)
 
     // Louvered inspection vents on starboard and port forward nose panels
     for (const cy of [h * 0.74, h * 0.26]) {
@@ -592,19 +623,33 @@ function buildPropellerBlurTexture(size: number): CreatedTexture {
   )
 }
 
-/** Create varnished spruce grain texture for interplane, cabane and landing-gear struts. */
+/** Create fine-grained varnished Sitka spruce texture for interplane, cabane and landing-gear struts. */
 function buildSpruceTexture(width: number, height: number): CreatedTexture {
   return createProceduralTexture(
     width,
     height,
     (ctx, w, h) => {
-      ctx.fillStyle = RAF_COLORS.woodSpruce
+      const base = ctx.createLinearGradient(0, 0, w, 0)
+      base.addColorStop(0, '#8d5b28')
+      base.addColorStop(0.35, '#a87036')
+      base.addColorStop(0.7, '#96612d')
+      base.addColorStop(1, '#7f5022')
+      ctx.fillStyle = base
       ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 28; i++) {
-        const x = (i / 28) * w
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(75, 42, 14, 0.16)' : 'rgba(235, 192, 120, 0.14)'
-        ctx.fillRect(x, 0, w / 42, h)
+      // Fine straight Sitka spruce grain fibers
+      for (let i = 0; i < 64; i++) {
+        const x = (i / 64) * w
+        const alpha = 0.08 + ((i * 37) % 11) / 100
+        ctx.fillStyle = i % 2 === 0 ? `rgba(58, 31, 10, ${alpha})` : `rgba(238, 198, 128, ${alpha * 0.85})`
+        ctx.fillRect(x, 0, Math.max(1, w / 80), h)
       }
+      // Subtle transverse medullary sheen variation
+      const sheen = ctx.createLinearGradient(0, 0, 0, h)
+      sheen.addColorStop(0, 'rgba(255, 226, 168, 0.08)')
+      sheen.addColorStop(0.5, 'rgba(0, 0, 0, 0.06)')
+      sheen.addColorStop(1, 'rgba(255, 226, 168, 0.08)')
+      ctx.fillStyle = sheen
+      ctx.fillRect(0, 0, w, h)
     },
     { repeat: true },
   )
@@ -671,29 +716,35 @@ function drawInstrumentPanel(
   h: number,
   state: CockpitInstrumentsState,
 ): void {
-  // Varnished mahogany dashboard base
+  // Varnished mahogany dashboard base with subtle warm center polish
   const wood = ctx.createLinearGradient(0, 0, 0, h)
-  wood.addColorStop(0, '#62351a')
-  wood.addColorStop(0.45, '#4c2713')
-  wood.addColorStop(1, '#33190b')
+  wood.addColorStop(0, '#6a391c')
+  wood.addColorStop(0.45, '#4e2813')
+  wood.addColorStop(1, '#2f1609')
   ctx.fillStyle = wood
   ctx.fillRect(0, 0, w, h)
 
-  // Rich horizontal mahogany wood grain
-  for (let i = 0; i < 24; i++) {
-    const gy = (i / 24) * h
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(22, 10, 4, 0.22)' : 'rgba(138, 82, 40, 0.10)'
-    ctx.fillRect(0, gy, w, Math.max(1.5, h / 32))
+  // Fine horizontal mahogany wood grain & subtle figure
+  for (let i = 0; i < 40; i++) {
+    const gy = (i / 40) * h
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(20, 8, 3, 0.24)' : i % 3 === 1 ? 'rgba(148, 86, 40, 0.11)' : 'rgba(60, 28, 12, 0.14)'
+    ctx.fillRect(0, gy, w, Math.max(1.2, h / 48))
   }
 
-  // Darkened bevel border & four brass corner mounting screws
-  ctx.strokeStyle = 'rgba(20, 10, 4, 0.65)'
-  ctx.lineWidth = Math.max(2, h * 0.025)
-  ctx.strokeRect(ctx.lineWidth * 0.5, ctx.lineWidth * 0.5, w - ctx.lineWidth, h - ctx.lineWidth)
+  // Darkened bevel border, fine gold chamfer line & four slotted brass corner mounting screws
+  const borderW = Math.max(2, h * 0.025)
+  ctx.strokeStyle = 'rgba(18, 8, 3, 0.72)'
+  ctx.lineWidth = borderW
+  ctx.strokeRect(borderW * 0.5, borderW * 0.5, w - borderW, h - borderW)
 
-  const screwInsetX = w * 0.035
-  const screwInsetY = h * 0.08
-  const screwR = Math.max(2, h * 0.022)
+  ctx.strokeStyle = 'rgba(199, 162, 75, 0.28)'
+  ctx.lineWidth = Math.max(1, h * 0.008)
+  const inset = borderW * 1.15
+  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2)
+
+  const screwInsetX = w * 0.036
+  const screwInsetY = h * 0.085
+  const screwR = Math.max(2, h * 0.024)
   for (const [sx, sy] of [
     [screwInsetX, screwInsetY],
     [w - screwInsetX, screwInsetY],
@@ -701,45 +752,108 @@ function drawInstrumentPanel(
     [w - screwInsetX, h - screwInsetY],
   ] as const) {
     ctx.beginPath()
+    ctx.arc(sx, sy, screwR * 1.28, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(14, 7, 3, 0.55)'
+    ctx.fill()
+    ctx.beginPath()
     ctx.arc(sx, sy, screwR, 0, Math.PI * 2)
     ctx.fillStyle = RAF_COLORS.brass
     ctx.fill()
     ctx.strokeStyle = '#3d2c12'
-    ctx.lineWidth = Math.max(1, screwR * 0.35)
+    ctx.lineWidth = Math.max(1, screwR * 0.32)
     ctx.beginPath()
     ctx.moveTo(sx - screwR * 0.7, sy - screwR * 0.3)
     ctx.lineTo(sx + screwR * 0.7, sy + screwR * 0.3)
     ctx.stroke()
   }
 
+  // Small riveted brass engine/maker placard on lower-right corner
+  {
+    const pw = w * 0.21
+    const ph = h * 0.115
+    const px = w * 0.71
+    const py = h * 0.805
+    const pg = ctx.createLinearGradient(px, py, px, py + ph)
+    pg.addColorStop(0, '#d8b768')
+    pg.addColorStop(1, '#8c6927')
+    ctx.fillStyle = 'rgba(12, 6, 3, 0.5)'
+    ctx.fillRect(px + 1, py + 1.5, pw, ph)
+    ctx.fillStyle = pg
+    ctx.fillRect(px, py, pw, ph)
+    ctx.strokeStyle = '#38250e'
+    ctx.lineWidth = Math.max(1, h * 0.006)
+    ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1)
+    ctx.fillStyle = '#241809'
+    ctx.font = `700 ${Math.max(6, Math.round(ph * 0.34))}px Georgia, serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('CLERGET 9B', px + pw * 0.5, py + ph * 0.36)
+    ctx.font = `600 ${Math.max(5, Math.round(ph * 0.26))}px Georgia, serif`
+    ctx.fillText('130 HP · F.1', px + pw * 0.5, py + ph * 0.71)
+  }
+
   const drawBezelAndFace = (gx: number, gy: number, gr: number, darkFace: boolean) => {
     // Drop shadow recess
     ctx.beginPath()
-    ctx.arc(gx, gy + gr * 0.04, gr * 1.04, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(12, 6, 3, 0.55)'
+    ctx.arc(gx, gy + gr * 0.05, gr * 1.05, 0, Math.PI * 2)
+    ctx.fillStyle = 'rgba(10, 5, 2, 0.62)'
     ctx.fill()
 
     // Stepped brass bezel
     const bezelGrad = ctx.createLinearGradient(gx - gr, gy - gr, gx + gr, gy + gr)
-    bezelGrad.addColorStop(0, '#e3c474')
-    bezelGrad.addColorStop(0.5, RAF_COLORS.brass)
-    bezelGrad.addColorStop(1, '#7c5d22')
+    bezelGrad.addColorStop(0, '#ecd084')
+    bezelGrad.addColorStop(0.45, RAF_COLORS.brass)
+    bezelGrad.addColorStop(1, '#6f511c')
     ctx.beginPath()
     ctx.arc(gx, gy, gr, 0, Math.PI * 2)
     ctx.fillStyle = bezelGrad
     ctx.fill()
 
+    // Tiny bezel mounting screws at 60° intervals on high-res panel
+    if (gr >= 36) {
+      ctx.fillStyle = '#3d2b10'
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.25
+        ctx.beginPath()
+        ctx.arc(gx + Math.cos(a) * gr * 0.935, gy + Math.sin(a) * gr * 0.935, Math.max(1.1, gr * 0.025), 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
     // Inner bevel ring
     ctx.beginPath()
-    ctx.arc(gx, gy, gr * 0.88, 0, Math.PI * 2)
-    ctx.fillStyle = '#2a2217'
+    ctx.arc(gx, gy, gr * 0.875, 0, Math.PI * 2)
+    ctx.fillStyle = '#241c13'
     ctx.fill()
 
-    // Dial face
+    // Dial face with soft inner vignette
+    const faceGrad = ctx.createRadialGradient(gx, gy - gr * 0.12, gr * 0.1, gx, gy, gr * 0.84)
+    if (darkFace) {
+      faceGrad.addColorStop(0, '#222628')
+      faceGrad.addColorStop(1, '#121517')
+    } else {
+      faceGrad.addColorStop(0, '#f5ecd7')
+      faceGrad.addColorStop(1, '#ddd0b0')
+    }
     ctx.beginPath()
     ctx.arc(gx, gy, gr * 0.83, 0, Math.PI * 2)
-    ctx.fillStyle = darkFace ? '#181b1d' : '#efe6cf'
+    ctx.fillStyle = faceGrad
     ctx.fill()
+  }
+
+  const drawGlassSheen = (gx: number, gy: number, gr: number) => {
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(gx, gy, gr * 0.82, 0, Math.PI * 2)
+    ctx.clip()
+    const sheen = ctx.createLinearGradient(gx - gr * 0.7, gy - gr * 0.7, gx + gr * 0.5, gy + gr * 0.5)
+    sheen.addColorStop(0, 'rgba(255, 252, 240, 0.14)')
+    sheen.addColorStop(0.32, 'rgba(255, 252, 240, 0.03)')
+    sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0)')
+    sheen.addColorStop(1, 'rgba(0, 0, 0, 0.08)')
+    ctx.fillStyle = sheen
+    ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2)
+    ctx.restore()
   }
 
   const drawNeedle = (gx: number, gy: number, gr: number, angleRad: number, color: string, lengthRatio = 0.68, widthRatio = 0.085) => {
@@ -748,7 +862,7 @@ function drawInstrumentPanel(
     ctx.rotate(angleRad)
     ctx.fillStyle = color
     const tip = gr * lengthRatio
-    const tail = gr * 0.20
+    const tail = gr * 0.22
     const halfW = Math.max(1.1, gr * widthRatio * 0.55)
     ctx.beginPath()
     ctx.moveTo(tip, 0)
@@ -778,48 +892,96 @@ function drawInstrumentPanel(
     darkFace: boolean,
     label: string,
     majorTicks: number,
-    redLowZone = false,
+    opts?: {
+      subLabel?: string
+      numerals?: readonly string[]
+      redLowZone?: boolean
+      amberMidZone?: boolean
+      redHighStart?: number
+    },
   ) => {
     drawBezelAndFace(gx, gy, gr, darkFace)
 
     const startA = Math.PI * 0.75 // 7:30 o'clock
     const sweepA = Math.PI * 1.50 // 270 deg clockwise sweep
 
-    if (redLowZone) {
+    if (opts?.redLowZone) {
       ctx.beginPath()
       ctx.arc(gx, gy, gr * 0.72, startA, startA + sweepA * 0.28)
       ctx.strokeStyle = '#c43b2b'
-      ctx.lineWidth = Math.max(2, gr * 0.11)
+      ctx.lineWidth = Math.max(2, gr * 0.10)
+      ctx.stroke()
+    }
+    if (opts?.amberMidZone) {
+      ctx.beginPath()
+      ctx.arc(gx, gy, gr * 0.72, startA + sweepA * 0.28, startA + sweepA * 0.42)
+      ctx.strokeStyle = '#d49a33'
+      ctx.lineWidth = Math.max(2, gr * 0.085)
+      ctx.stroke()
+    }
+    if (opts?.redHighStart !== undefined) {
+      ctx.beginPath()
+      ctx.arc(gx, gy, gr * 0.72, startA + sweepA * opts.redHighStart, startA + sweepA)
+      ctx.strokeStyle = '#c43b2b'
+      ctx.lineWidth = Math.max(2, gr * 0.095)
       ctx.stroke()
     }
 
     const ink = darkFace ? '#efe6cf' : '#1d1a16'
     ctx.strokeStyle = ink
-    for (let t = 0; t <= majorTicks; t++) {
-      const a = startA + (t / majorTicks) * sweepA
-      ctx.lineWidth = Math.max(1.1, gr * 0.065)
+    // Minor ticks between each major interval
+    const minorTotal = majorTicks * 2
+    for (let m = 0; m <= minorTotal; m++) {
+      if (m % 2 === 0) continue
+      const a = startA + (m / minorTotal) * sweepA
+      ctx.lineWidth = Math.max(0.8, gr * 0.032)
       ctx.beginPath()
-      ctx.moveTo(gx + Math.cos(a) * gr * 0.58, gy + Math.sin(a) * gr * 0.58)
-      ctx.lineTo(gx + Math.cos(a) * gr * 0.79, gy + Math.sin(a) * gr * 0.79)
+      ctx.moveTo(gx + Math.cos(a) * gr * 0.67, gy + Math.sin(a) * gr * 0.67)
+      ctx.lineTo(gx + Math.cos(a) * gr * 0.78, gy + Math.sin(a) * gr * 0.78)
       ctx.stroke()
     }
+    for (let t = 0; t <= majorTicks; t++) {
+      const a = startA + (t / majorTicks) * sweepA
+      ctx.lineWidth = Math.max(1.2, gr * 0.062)
+      ctx.beginPath()
+      ctx.moveTo(gx + Math.cos(a) * gr * 0.59, gy + Math.sin(a) * gr * 0.59)
+      ctx.lineTo(gx + Math.cos(a) * gr * 0.79, gy + Math.sin(a) * gr * 0.79)
+      ctx.stroke()
 
-    // Crisp vintage dial title
+      if (opts?.numerals && opts.numerals[t] !== undefined && gr >= 34) {
+        ctx.fillStyle = ink
+        ctx.font = `700 ${Math.max(7, Math.round(gr * 0.165))}px Georgia, serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(opts.numerals[t]!, gx + Math.cos(a) * gr * 0.44, gy + Math.sin(a) * gr * 0.44)
+      }
+    }
+
+    // Crisp vintage dial title & optional scale sub-label
     ctx.fillStyle = ink
-    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.26))}px Georgia, serif`
+    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.22))}px Georgia, serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(label, gx, gy + gr * 0.42)
+    ctx.fillText(label, gx, gy + gr * (opts?.subLabel ? 0.34 : 0.40))
+    if (opts?.subLabel && gr >= 34) {
+      ctx.fillStyle = darkFace ? 'rgba(239, 230, 207, 0.72)' : 'rgba(29, 26, 22, 0.68)'
+      ctx.font = `600 ${Math.max(6, Math.round(gr * 0.12))}px Georgia, serif`
+      ctx.fillText(opts.subLabel, gx, gy + gr * 0.53)
+    }
 
     const clamped = Math.max(0, Math.min(1, normValue))
     const angle = startA + clamped * sweepA
     drawNeedle(gx, gy, gr, angle, darkFace ? '#f7f0db' : '#a8291f')
     drawHubCap(gx, gy, gr)
+    drawGlassSheen(gx, gy, gr)
   }
 
   // 1. Airspeed Indicator (0–140 MPH) — left
   const mph = Math.max(0, state.airspeedMps * 2.23694)
-  drawStandardGauge(w * 0.16, h * 0.44, h * 0.28, mph / 140, true, 'MPH', 7)
+  drawStandardGauge(w * 0.16, h * 0.44, h * 0.28, mph / 140, true, 'MPH', 7, {
+    numerals: ['0', '20', '40', '60', '80', '100', '120', '140'],
+    redHighStart: 120 / 140,
+  })
 
   // 2. Altimeter (0–10,000 ft; long hand = 1,000 ft/rev, short hand = 10,000 ft/rev) — center-left
   const altFt = Math.max(0, state.altitudeMeters * 3.28084)
@@ -829,32 +991,54 @@ function drawInstrumentPanel(
     const gr = h * 0.29
     drawBezelAndFace(gx, gy, gr, true)
     ctx.strokeStyle = '#efe6cf'
-    for (let t = 0; t < 10; t++) {
-      const a = -Math.PI * 0.5 + (t / 10) * Math.PI * 2
-      ctx.lineWidth = Math.max(1.1, gr * 0.065)
+    for (let m = 0; m < 20; m++) {
+      const a = -Math.PI * 0.5 + (m / 20) * Math.PI * 2
+      const isMajor = m % 2 === 0
+      ctx.lineWidth = Math.max(isMajor ? 1.2 : 0.8, gr * (isMajor ? 0.062 : 0.032))
       ctx.beginPath()
-      ctx.moveTo(gx + Math.cos(a) * gr * 0.60, gy + Math.sin(a) * gr * 0.60)
+      ctx.moveTo(gx + Math.cos(a) * gr * (isMajor ? 0.60 : 0.68), gy + Math.sin(a) * gr * (isMajor ? 0.60 : 0.68))
       ctx.lineTo(gx + Math.cos(a) * gr * 0.79, gy + Math.sin(a) * gr * 0.79)
       ctx.stroke()
+      if (isMajor && gr >= 34) {
+        ctx.fillStyle = '#efe6cf'
+        ctx.font = `700 ${Math.max(7, Math.round(gr * 0.17))}px Georgia, serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(String(m / 2), gx + Math.cos(a) * gr * 0.45, gy + Math.sin(a) * gr * 0.45)
+      }
     }
     ctx.fillStyle = '#efe6cf'
-    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.25))}px Georgia, serif`
+    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.21))}px Georgia, serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('ALT', gx, gy + gr * 0.38)
+    ctx.fillText('ALT', gx, gy + gr * 0.27)
+    if (gr >= 34) {
+      ctx.fillStyle = 'rgba(239, 230, 207, 0.70)'
+      ctx.font = `600 ${Math.max(6, Math.round(gr * 0.105))}px Georgia, serif`
+      ctx.fillText('x1000 FT', gx, gy - gr * 0.22)
+    }
     const tenKAngle = -Math.PI * 0.5 + ((altFt % 10000) / 10000) * Math.PI * 2
     const oneKAngle = -Math.PI * 0.5 + ((altFt % 1000) / 1000) * Math.PI * 2
     drawNeedle(gx, gy, gr, tenKAngle, '#d4b46a', 0.46, 0.11)
     drawNeedle(gx, gy, gr, oneKAngle, '#f7f0db', 0.70, 0.08)
     drawHubCap(gx, gy, gr)
+    drawGlassSheen(gx, gy, gr)
   }
 
   // 3. Tachometer (0–1,600 RPM) — center-right (ivory dial with crimson needle)
   const rpmNorm = Math.max(0, state.rpm) / 1600
-  drawStandardGauge(w * 0.63, h * 0.36, h * 0.29, rpmNorm, false, 'RPM', 8)
+  drawStandardGauge(w * 0.63, h * 0.36, h * 0.29, rpmNorm, false, 'RPM', 8, {
+    subLabel: 'x100',
+    numerals: ['0', '2', '4', '6', '8', '10', '12', '14', '16'],
+    redHighStart: 1350 / 1600,
+  })
 
   // 4. Oil Pressure / Engine Health (0–100%) — right
-  drawStandardGauge(w * 0.84, h * 0.44, h * 0.28, state.oilPressure, true, 'OIL', 6, true)
+  drawStandardGauge(w * 0.84, h * 0.44, h * 0.28, state.oilPressure, true, 'OIL', 6, {
+    subLabel: 'PRESS',
+    redLowZone: true,
+    amberMidZone: true,
+  })
 
   // 5. Magnetic Compass — lower center (rotating rose under fixed brass lubber mark)
   {
@@ -867,42 +1051,55 @@ function drawInstrumentPanel(
     ctx.save()
     ctx.translate(gx, gy)
     ctx.rotate(-headingRad)
+    // 24 fine compass degree ticks
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      const isCard = i % 6 === 0
+      const isInter = i % 3 === 0
+      ctx.strokeStyle = isCard ? '#efe6cf' : 'rgba(239, 230, 207, 0.5)'
+      ctx.lineWidth = Math.max(0.8, gr * (isCard ? 0.05 : isInter ? 0.036 : 0.022))
+      ctx.beginPath()
+      ctx.moveTo(Math.cos(a) * gr * (isCard ? 0.68 : isInter ? 0.72 : 0.76), Math.sin(a) * gr * (isCard ? 0.68 : isInter ? 0.72 : 0.76))
+      ctx.lineTo(Math.cos(a) * gr * 0.82, Math.sin(a) * gr * 0.82)
+      ctx.stroke()
+    }
     const cardinals = [
       ['N', 0, '#e35642'],
       ['E', Math.PI * 0.5, '#efe6cf'],
       ['S', Math.PI, '#efe6cf'],
       ['W', Math.PI * 1.5, '#efe6cf'],
     ] as const
-    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.32))}px Georgia, serif`
+    ctx.font = `700 ${Math.max(7, Math.round(gr * 0.30))}px Georgia, serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const [letter, angle, color] of cardinals) {
       ctx.save()
       ctx.rotate(angle)
       ctx.fillStyle = color
-      ctx.fillText(letter, 0, -gr * 0.54)
+      ctx.fillText(letter, 0, -gr * 0.52)
       ctx.restore()
     }
     // Fine compass rose cross
-    ctx.strokeStyle = 'rgba(239, 230, 207, 0.45)'
-    ctx.lineWidth = Math.max(1, gr * 0.05)
+    ctx.strokeStyle = 'rgba(239, 230, 207, 0.48)'
+    ctx.lineWidth = Math.max(1, gr * 0.048)
     ctx.beginPath()
-    ctx.moveTo(0, -gr * 0.32)
-    ctx.lineTo(0, gr * 0.32)
-    ctx.moveTo(-gr * 0.32, 0)
-    ctx.lineTo(gr * 0.32, 0)
+    ctx.moveTo(0, -gr * 0.30)
+    ctx.lineTo(0, gr * 0.30)
+    ctx.moveTo(-gr * 0.30, 0)
+    ctx.lineTo(gr * 0.30, 0)
     ctx.stroke()
     ctx.restore()
 
-    // Fixed top lubber triangle
+    // Fixed top lubber triangle & hairline
     ctx.fillStyle = RAF_COLORS.brass
     ctx.beginPath()
-    ctx.moveTo(gx, gy - gr * 0.76)
+    ctx.moveTo(gx, gy - gr * 0.74)
     ctx.lineTo(gx - gr * 0.14, gy - gr * 0.94)
     ctx.lineTo(gx + gr * 0.14, gy - gr * 0.94)
     ctx.closePath()
     ctx.fill()
     drawHubCap(gx, gy, gr * 0.75)
+    drawGlassSheen(gx, gy, gr)
   }
 }
 
@@ -957,14 +1154,27 @@ function buildLeatherTexture(size: number): CreatedTexture {
     size,
     size,
     (ctx, w, h) => {
-      ctx.fillStyle = RAF_COLORS.leather
+      const grad = ctx.createLinearGradient(0, 0, 0, h)
+      grad.addColorStop(0, '#4f2f1e')
+      grad.addColorStop(0.5, RAF_COLORS.leather)
+      grad.addColorStop(1, '#311a0e')
+      ctx.fillStyle = grad
       ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 650; i++) {
         const px = ((i * 53 + 11) % 997) / 997 * w
         const py = ((i * 97 + 29) % 991) / 991 * h
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(98, 62, 38, 0.25)' : 'rgba(24, 12, 6, 0.25)'
-        ctx.fillRect(px, py, 3, 2)
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(112, 70, 42, 0.24)' : 'rgba(20, 10, 4, 0.28)'
+        ctx.fillRect(px, py, 2.5, 1.8)
       }
+      // Subtle leather upholstery seam stitching along the coaming repeat
+      ctx.strokeStyle = 'rgba(196, 168, 126, 0.26)'
+      ctx.lineWidth = Math.max(1, h / 96)
+      ctx.setLineDash([Math.max(3, w / 28), Math.max(3, w / 28)])
+      ctx.beginPath()
+      ctx.moveTo(0, h * 0.5)
+      ctx.lineTo(w, h * 0.5)
+      ctx.stroke()
+      ctx.setLineDash([])
     },
     { repeat: true },
   )
