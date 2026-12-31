@@ -1,5 +1,9 @@
 # Work queue
 
+## Astra20 · Persistent target damage and rebuilding · Design review
+
+[Review the proposal](TARGET_RECOVERY.md) against the [completed design checklist](tasks/Astra20.md). Decide whether to trial two confirmed hits and repairs from deliveries at maximum strip readiness. Implementation is separate.
+
 ## DS25 - Report campaign developments in the squadron newspaper - In review
 
 Synced with `develop` (`cede281`) on `deepseek/ds25` (PR #112). The squadron newspaper reports the latest saved sortie day with one strategic item per operation, individual pilot records, supported victories, losses, replacements and sector-turn consequences matched by mission ID, deterministic headlines, legacy/quiet fallbacks and read-only storage behavior. See [Campaign](CAMPAIGN.md#astra16--first-posting), `docs/screenshots/ds25/` and `src/campaign/presentation/squadron-news.ts`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.

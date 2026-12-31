@@ -1,5 +1,9 @@
 # Project status
 
+## Astra20 · Péronne Supply Yard · Proposed
+
+[PR #106](https://github.com/Viking-Maker/Sopwith-Camel/pull/106) documents [damage across sorties](TARGET_RECOVERY.md), upgrade and retry rules, and read-only views for AG17 and DS23–25. AG18 mission results alone supply no proof of a depot hit. No runtime or save changes.
+
 ## AG19 · In review
 
 Synced `antigravity/ag19-cockpit` with latest `develop` (`b95aaca`, including D04, D05 and D06) and refined the historical Sopwith Camel F.1 cockpit in `src/aircraft/sopwith-camel.ts` and `src/aircraft/textures.ts` with **zero added draw calls** (`54` normal / `52` low) and identical physical ring-and-bead sight alignment (`rear-front=(0.007, 0.023)`, `conv=(0.010, 0.028)`). Upgrades include high-contrast analog dials with numerals, minor ticks, caution arcs, bezel rivets, glass sheen, and a `CLERGET 9B · 130 HP · F.1` placard; detailed Vickers Mk.I gun breeches (top covers, hinge bosses, backplates, spade grips, thumb triggers, fusee housings, feed pawls, chute lips, cocking knobs); seated Triplex windscreen gussets and hollow Aldis rear eyepiece; refined Sitka spruce struts, stitched saddle-leather coaming, dorsal aluminum decking fasteners/patina, and upper-wing rib stitching; plus removed protruding bulkhead corners. See [COCKPIT_VIEW.md](COCKPIT_VIEW.md#ag19--historical-camel-cockpit-refinement) and `docs/screenshots/ag19/`. Typecheck, lint, 485 unit tests (60 passed, 5 skipped), production build, and `e2e/ag19-cockpit.spec.ts` passed in Chromium/SwiftShader. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
