@@ -390,7 +390,9 @@ test('one operation per missionId shows actual outcomes, separate losses and per
   await expect(patrol.locator('[data-field="operation-account"]')).toHaveText(
     'Arthur William Bigglesworth and Hugh Fraser Campbell flew a Combat Patrol. ' +
     'The objective was completed. One aircraft was lost. ' +
-    'One pilot was killed; no pilots were captured.',
+    'One pilot was killed; no pilots were captured. ' +
+    'Arthur William Bigglesworth was credited with 1 confirmed victory. ' +
+    'No strategic record was filed for this earlier sortie.',
   )
 
   // Withdrawal with confirmed victories keeps the personal credit intact but
@@ -403,9 +405,12 @@ test('one operation per missionId shows actual outcomes, separate losses and per
   const interceptionAccount = interception.locator('[data-field="operation-account"]')
   await expect(interceptionAccount).toHaveText(
     'Arjan Singh Chand flew an Interception. The objective was withdrawn. ' +
-    'No aircraft were lost. No pilots were killed or captured.',
+    'No aircraft were lost. No pilots were killed or captured. ' +
+    'Arjan Singh Chand was credited with 2 confirmed victories. ' +
+    'No strategic record was filed for this earlier sortie.',
   )
-  await expect(interceptionAccount).not.toContainText(/victory|victories|completed|failed/i)
+  await expect(interceptionAccount).toContainText('The objective was withdrawn.')
+  await expect(interceptionAccount).not.toContainText(/objective was completed|objective failed|objective was failed/i)
 
   const defence = operations.nth(2)
   await expect(defence).toHaveAttribute('data-mission', 'defence')
@@ -414,7 +419,8 @@ test('one operation per missionId shows actual outcomes, separate losses and per
   await expect(defence.locator('[data-field="operation-outcome"]')).toHaveAttribute('data-state', 'failed')
   await expect(defence.locator('[data-field="operation-account"]')).toHaveText(
     'Pieter Jacobus Botha flew an Airfield Defence. The objective failed. ' +
-    'No aircraft were lost. No pilots were killed or captured.',
+    'No aircraft were lost. No pilots were killed or captured. ' +
+    'No strategic record was filed for this earlier sortie.',
   )
 
   // Aircraft losses and casualties remain separate totals and separate prose.
@@ -877,7 +883,9 @@ test('saved v2 edition uses the mission date after filing, groups the crew and l
   await expect(operation.locator('[data-field="operation-account"]')).toHaveText(
     'Arthur William Bigglesworth and Hugh Fraser Campbell flew a Combat Patrol. ' +
     'The objective was withdrawn. One aircraft was lost. ' +
-    'No pilots were killed or captured.',
+    'No pilots were killed or captured. ' +
+    'Arthur William Bigglesworth was credited with 1 confirmed victory. ' +
+    'No strategic record was filed for this earlier sortie.',
   )
   await expect(article.locator('[data-total-value="pilotsLostOrCaptured"]')).toHaveText('0')
   await expect(article.locator('[data-total-value="aircraftLost"]')).toHaveText('1')
@@ -909,4 +917,84 @@ test('saved v2 edition uses the mission date after filing, groups the crew and l
   await expect(page.getByRole('heading', { name: 'Squadron Headquarters' })).toBeVisible()
   await expect(newsButton).toBeFocused()
   expect(await readSavedCampaigns(page)).toEqual([seeded])
+})
+
+test('DS25 operation crew, replacement and consequences render long names and markup-like text literally', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const longName = `Maximilian-Constantine von-Habsburg-Lothringen-Wittelsbach-${'W'.repeat(80)}`
+  const longAircraft = `B${'3889'.repeat(20)}`
+  const hostile = '<img src=x onerror="window.__squadronNewsXss = true"> & "quoted"'
+  const input: SquadronNewsInput = {
+    day: '1918-04-03',
+    displayDate: '3 April 1918',
+    squadronName: hostile,
+    pilots: [
+      { id: 'p1', name: longName },
+      { id: 'p2', name: `<b>${hostile}</b>` },
+    ],
+    history: [
+      row('operation-row', {
+        pilotId: 'p1',
+        aircraftId: longAircraft,
+        fate: 'killed',
+        condition: 'lost',
+        victories: 1,
+        missionId: hostile,
+        mission: 'intercept',
+        objective: 'failed',
+        replacementPilotId: 'p2',
+      }),
+    ],
+    sectorTurns: [{
+      missionId: hostile,
+      mission: 'intercept',
+      objective: 'failed',
+      failureReason: hostile,
+      startControl: 50,
+      endControl: 46,
+      controlChangeRequested: -4,
+      enemySupply: 'delivered',
+      startStage: 0,
+      endStage: 1,
+      emergencySerial: hostile,
+    }],
+  }
+  const article = await openNews(page, input)
+  await expect(article.locator('img, script, button, b, em, a, input, select, textarea')).toHaveCount(0)
+  await expectReadOnly(article)
+  const operation = article.locator('.squadron-news__operation').first()
+  await expect(operation).toHaveAttribute('data-mission-id', hostile)
+  await expect(operation).toHaveAttribute('data-strategic-state', 'recorded')
+  await expect(operation.locator('[data-field="operation-crew-entry"]').first()).toContainText(longName)
+  await expect(operation.locator('[data-field="operation-crew-entry"]').first()).toContainText(longAircraft)
+  await expect(operation.locator('[data-field="operation-crew-entry"]').first()).toContainText(hostile)
+  await expect(operation.locator('[data-field="operation-account"]')).toContainText(hostile)
+  await expect(operation.locator('[data-field="operation-account"]')).toContainText(longName)
+  await expect(article).toContainText(hostile)
+  expect(await page.evaluate(() => window.__squadronNewsXss)).toBeUndefined()
+  await expectNoHorizontalOverflow(page)
+  const metrics = await page.evaluate(() => {
+    const operationElement = document.querySelector<HTMLElement>('.squadron-news__operation')
+    const crew = Array.from(document.querySelectorAll<HTMLElement>('.squadron-news__operation-crew li'))
+    if (!operationElement || !crew.length) throw new Error('DS25 operation is missing')
+    const describe = (node: HTMLElement) => {
+      const rect = node.getBoundingClientRect()
+      return {
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+        left: rect.left,
+        right: rect.right,
+      }
+    }
+    return {
+      operation: describe(operationElement),
+      crew: crew.map(describe),
+    }
+  })
+  expect(metrics.operation.scrollWidth).toBeLessThanOrEqual(metrics.operation.clientWidth)
+  for (const line of metrics.crew) {
+    expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)
+    expect(line.left).toBeGreaterThanOrEqual(-1)
+    expect(line.right).toBeLessThanOrEqual(391)
+  }
 })

@@ -46,6 +46,13 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   page.on('pageerror', err => errors.push(err.message))
 
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })
@@ -95,7 +102,8 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   })
   const glideState = await page.evaluate(() => (window as unknown as { __FLIGHT__: DamageFlightApi }).__FLIGHT__.getState())
   expect(glideState.playerDamage!.engineFailed).toBe(true)
-  await expect(page.locator('#warnings')).toContainText('ENGINE FAILED')
+  await expect(page.locator('#damageStatus')).toHaveText('Engine out')
+  await expect(page.locator('#warnings')).toHaveCount(0)
   await page.screenshot({ path: `${SHOT_DIR}/04-engine-failure-pilot-injured.png` })
 
   // 5. Enemy structural failure outcome with detached parts
@@ -109,7 +117,7 @@ test('A09 damage stages, smoke/fire trails, silhouette HUD, zero X hit markers, 
   expect(downState.enemyDamage!.destroyed).toBe(true)
   expect(downState.enemyDamage!.outcome).toBe('structural-failure')
   await expect(page.locator('#enemyDown')).toBeVisible()
-  await expect(page.locator('#warnings')).not.toContainText('ENEMY DOWN')
+  await expect(page.locator('#warnings')).toHaveCount(0)
   await page.screenshot({ path: `${SHOT_DIR}/05-enemy-structural-failure.png` })
 
   // 6. Restart cleanly restores all condition values

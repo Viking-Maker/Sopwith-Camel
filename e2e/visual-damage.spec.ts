@@ -14,6 +14,8 @@ interface VisualSectionState {
   tears: number
   ribs: number
   strips: number
+  stains: number
+  fragments: number
 }
 
 interface VisualState {
@@ -23,6 +25,8 @@ interface VisualState {
   tears: number
   ribs: number
   strips: number
+  stains: number
+  fragments: number
   drawCalls: number
   rebuilds: number
   sharedTextures: number
@@ -30,6 +34,10 @@ interface VisualState {
     leftWing: VisualSectionState
     rightWing: VisualSectionState
     tail: VisualSectionState
+    structure: VisualSectionState
+    engine: VisualSectionState
+    fuel: VisualSectionState
+    guns: VisualSectionState
   }
 }
 
@@ -77,7 +85,7 @@ const getApi = (page: import('@playwright/test').Page) => ({
 })
 
 const SHOT_DIR = 'docs/screenshots/d02'
-const INTACT_SECTION = { tier: 'intact', holes: 0, tears: 0, ribs: 0, strips: 0 }
+const INTACT_SECTION = { tier: 'intact', holes: 0, tears: 0, ribs: 0, strips: 0, stains: 0, fragments: 0 }
 const ENEMY_POSE = { enemyOffset: { x: 8, y: 2, z: -62 }, enemyYaw: 2.2, enemyBank: 0.16 }
 
 test('D02 independent in-world wing and tail damage at normal chase distance', async ({ page }) => {
@@ -87,6 +95,13 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   page.on('pageerror', error => errors.push(error.message))
 
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => {
+    let saved: Record<string, unknown> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem('sopwith-camel.preferences.v1') ?? '{}') as Record<string, unknown>
+    } catch { /* fresh test storage */ }
+    localStorage.setItem('sopwith-camel.preferences.v1', JSON.stringify({ ...saved, version: 1, damagePanel: true }))
+  })
   await page.goto('/flight/?start=air&encounter=1')
   await page.keyboard.press('Enter')
   await expect(page.locator('#prompt')).toBeHidden({ timeout: 20000 })
@@ -102,7 +117,7 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   expect(intact.visualDamage.player.activeSections).toBe(0)
   expect(intact.visualDamage.player.drawCalls).toBe(0)
   expect(intact.visualDamage.resources).toEqual({
-    geometries: 1, textures: 2, materials: 3, maxInstances: 103,
+    geometries: 1, textures: 3, materials: 4, maxInstances: 173,
   })
   expect(await page.locator('#damageStatus').textContent()).toBe('Intact')
   const intactTextureCount = intact.render.textures
@@ -125,7 +140,7 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   expect(damagedVisual.ribs).toBe(damagedVisual.state.leftWing.ribs + damagedVisual.state.tail.ribs)
   expect(damagedVisual.strips).toBe(damagedVisual.state.leftWing.strips + damagedVisual.state.tail.strips)
   expect(damagedVisual.drawCalls).toBe(3)
-  expect(damagedVisual.sharedTextures).toBe(2)
+  expect(damagedVisual.sharedTextures).toBe(3)
   const damagedTextureCount = damaged.render.textures
   expect(damagedTextureCount).toBeLessThanOrEqual(intactTextureCount + 2)
   expect(await page.locator('#damageStatus').textContent()).toBe('Damaged')
@@ -147,15 +162,18 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   expect(criticalVisual.state.leftWing.tier).toBe('critical')
   expect(criticalVisual.state.rightWing.tier).toBe('damaged')
   expect(criticalVisual.state.tail.tier).toBe('damaged')
-  expect(criticalVisual.activeSections).toBe(3)
+  expect(criticalVisual.state.engine.tier).toBe('critical')
+  expect(criticalVisual.state.structure.tier).toBe('damaged')
+  expect(criticalVisual.activeSections).toBe(5)
   expect(criticalVisual.holes).toBeGreaterThan(damagedVisual.holes)
   expect(criticalVisual.tears).toBeGreaterThan(damagedVisual.tears)
   expect(criticalVisual.ribs).toBeGreaterThan(damagedVisual.ribs)
   expect(criticalVisual.strips).toBeGreaterThan(damagedVisual.strips)
-  expect(criticalVisual.drawCalls).toBe(3)
+  expect(criticalVisual.drawCalls).toBe(4)
   expect(criticalVisual.rebuilds).toBeGreaterThan(damagedVisual.rebuilds)
   expect(critical.playerDamage!.smokeLevel).toBe('heavy')
-  expect(critical.render.textures).toBe(damagedTextureCount)
+  const criticalTextureCount = critical.render.textures
+  expect(criticalTextureCount).toBeLessThanOrEqual(damagedTextureCount + 1)
   expect(await page.locator('#damageStatus').textContent()).toBe('Critical')
   await page.screenshot({ path: `${SHOT_DIR}/03-critical.png` })
 
@@ -169,7 +187,8 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   const restarted = await api.state()
   expect(restarted.playerDamage!.hitCount).toBe(0)
   expect(restarted.visualDamage.player).toMatchObject({
-    groupVisible: false, activeSections: 0, holes: 0, tears: 0, ribs: 0, strips: 0, drawCalls: 0,
+    groupVisible: false, activeSections: 0, holes: 0, tears: 0, ribs: 0, strips: 0,
+    stains: 0, fragments: 0, drawCalls: 0,
   })
 
   await api.apply('player', 'tail', 3)
@@ -185,7 +204,7 @@ test('D02 independent in-world wing and tail damage at normal chase distance', a
   expect(tailVisual.ribs).toBe(tailVisual.state.tail.ribs)
   expect(tailVisual.strips).toBe(tailVisual.state.tail.strips)
   expect(tailVisual.drawCalls).toBe(3)
-  expect(tailOnly.render.textures).toBe(damagedTextureCount)
+  expect(tailOnly.render.textures).toBe(criticalTextureCount)
   expect(tailOnly.playerDamage!.condition.leftWing).toBe(1)
   expect(tailOnly.playerDamage!.condition.rightWing).toBe(1)
   expect(tailOnly.playerDamage!.condition.tail).toBeLessThan(0.72)

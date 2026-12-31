@@ -4,12 +4,13 @@ Open **Settings** on the airfield or pause with Menu, View, B, P or the pause bu
 
 | Setting | Default and scope |
 | --- | --- |
-| [Flight HUD](HUD.md) | Standard. The five individual choices determine the displayed preset. |
+| [Flight HUD](HUD.md) | Standard. The six individual choices determine the displayed preset. **Damage panel** is on only in Arcade, so Standard/Immersive retire the permanent silhouette and pilot bar; Pause always keeps the detailed condition summary and concise safety warnings remain available. |
 | Camera | Chase, normal distance. A camera URL parameter applies to the opened view. Y, V, touch and menu selections save the preferred view. |
 | Graphics | Auto preserves High scenery on the airfield and Medium in flight. Explicit Low, Medium and High apply across screens. Hangar aircraft use low detail on Low and high detail otherwise. |
 | Music and effects | Independent 35% levels. Ready means music is allowed and waiting for activation. Use the music button to opt in. The existing quieter flight music mix remains. M or the pause music control toggles playback. A browser can require a fresh tap or key press after navigation. |
 | AI pilots | Quick Dogfight starts on Regular, First Contact on Recruit. Each remembers its own selection. Explicit difficulty links select the corresponding pilot. |
 | Controls | 14% dead zone, 100% sensitivity, stick navigation on, leveling on, landing aid off. Disabling stick navigation leaves steering and D-pad navigation available. |
+| Injury effects | Full keeps the four pilot injury poses with subtle shoulder/scarf marks. Reduced keeps the poses and hides marks. Off keeps the pilot upright and mark-free. Stored locally, default Full, resets to Full. |
 | Other | FPS off. Reduced menu animation initially follows the device motion preference. |
 
 ## Storage and recovery

@@ -1,4 +1,5 @@
 import { SectorTurn } from '../physics/sector'
+import { WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
 import { Vector3 } from 'three'
 import { createPilot, fokkerDrI, presets, type Difficulty, type Guidance } from '../ai'
 import { join, separate, station, type Layout, type Order } from '../ai/formation'
@@ -30,7 +31,7 @@ export interface Controls { flight: FlightInput, trigger: boolean, boost?: boole
 export type Status = 'forming' | 'holding' | 'engaging' | 'searching' | 'returning' |
   'disengaging' | 'retreating' | 'lost-assignment' | 'destroyed'
 
-function equip(spec: Spawn) {
+function equip(spec: Spawn, sectorSizeMeters: number) {
   const { id, team, pilotId, model, seed, combatSeed = seed + 1, difficulty = 'Recruit' } = spec
   const state = { ...spec.state, position: spec.state.position.clone(),
     orientation: spec.state.orientation.clone() }
@@ -38,7 +39,7 @@ function equip(spec: Spawn) {
   return {
     id, team, pilotId, state, previous: state, difficulty,
     base: { x: spec.base?.x ?? state.position.x, z: spec.base?.z ?? state.position.z },
-    hasFuel: true, hasAmmo: true, sector: new SectorTurn(), throttle: 0,
+    hasFuel: true, hasAmmo: true, sector: new SectorTurn(sectorSizeMeters), throttle: 0,
     config: model === 'camel' ? sopwithCamel : fokkerDrI,
     muzzles: model === 'camel' ? DEFAULT_CAMEL_MUZZLES : DEFAULT_FOKKER_MUZZLES,
     damage: new AircraftDamage(id, combatSeed + 17),
@@ -91,8 +92,11 @@ export class Sortie {
   readonly metrics = { shots: 0, hits: 0, losses: 0, collisions: 0, minDistance: Infinity }
   private overlaps = new Set<string>()
 
-  constructor(private readonly terrain: Terrain,
-    private readonly area: { x: number, z: number, radius: number } = FIRST_CONTACT_AREA) {}
+  constructor(
+    private readonly terrain: Terrain,
+    private readonly area: { x: number, z: number, radius: number } = FIRST_CONTACT_AREA,
+    private readonly sectorSizeMeters: number = WESTERN_FRONT_WORLD_SPEC.sizeMeters,
+  ) {}
 
   get aircraft(): ReadonlyMap<string, Aircraft> { return this.roster }
 
@@ -101,7 +105,7 @@ export class Sortie {
       this.used.size >= 32 || [...this.roster.values()].some(a => a.pilotId === spec.pilotId)) {
       throw new RangeError('Invalid or duplicate identity, or sortie full')
     }
-    const a = equip(spec)
+    const a = equip(spec, this.sectorSizeMeters)
     this.roster.set(a.id, a)
     this.used.add(a.id)
     this.dirty = true

@@ -13,7 +13,7 @@ import {
 } from './world-preview-state.ts'
 
 describe('world preview camera and UI state', () => {
-  it('provides curated presets covering airfield, takeoff, apron, high altitude, bridge, village, and approach', () => {
+  it('provides curated presets covering airfield, takeoff, apron, high altitude, bridge, village, approach, trenches, and depot', () => {
     const ids = WORLD_VIEW_PRESETS.map(p => p.id)
     expect(ids).toEqual([
       'airfield-overview',
@@ -23,6 +23,8 @@ describe('world preview camera and UI state', () => {
       'river-bridge',
       'village-church',
       'approach-final',
+      'front-trenches',
+      'supply-depot',
     ])
 
     for (const preset of WORLD_VIEW_PRESETS) {

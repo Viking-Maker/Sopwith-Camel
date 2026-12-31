@@ -1,0 +1,236 @@
+/* Strategic summary shown at the top of a mission's combat report. */
+
+.sector-report {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 42rem);
+  max-width: 100%;
+  margin: 0 auto 0.75rem;
+  color: #251d13;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.34) 0%, transparent 44%, rgba(120, 94, 58, 0.09) 50%, transparent 54%, rgba(92, 68, 38, 0.14) 100%),
+    repeating-linear-gradient(0deg, rgba(110, 86, 52, 0.028) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at top left, #f6ecd4 0%, #ecdcb8 58%, #dcc392 100%);
+  border: 2px solid #594732;
+  border-top: 5px solid #1d3c5c;
+  border-radius: 3px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 5px #f0e2c0,
+    inset 0 0 0 6.5px rgba(89, 71, 50, 0.55),
+    inset 0 0 42px rgba(104, 78, 42, 0.22);
+  padding: clamp(0.85rem, 2.5vw, 1.45rem) clamp(0.95rem, 3vw, 1.75rem);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(16px, calc(11px + 0.5vw), 18px);
+  line-height: 1.36;
+  overflow-wrap: anywhere;
+}
+
+.sector-report *,
+.sector-report *::before,
+.sector-report *::after {
+  box-sizing: border-box;
+}
+
+.sector-report::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 94% 8%, rgba(130, 95, 52, 0.17), transparent 32%),
+    radial-gradient(circle at 5% 96%, rgba(110, 80, 44, 0.15), transparent 32%);
+}
+
+.sector-report > * {
+  position: relative;
+}
+
+.sector-report__masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.55rem 1rem;
+  border-bottom: 2px solid #3c3022;
+  padding-bottom: 0.42rem;
+  margin-bottom: 0.5rem;
+}
+
+.sector-report__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.sector-report__kicker {
+  margin: 0;
+  font: 700 0.74em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.sector-report__title {
+  margin: 0;
+  font: 700 1.4em/1.08 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #211911;
+}
+
+.sector-report__roundel {
+  flex: 0 0 auto;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 50%;
+  background: radial-gradient(#a62f23 0 26%, #f5ebd2 27% 50%, #1d3c5c 51% 100%);
+  border: 2px solid #3c3022;
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.28);
+}
+
+.sector-report__ledger {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.sector-report__row {
+  display: grid;
+  grid-template-columns: minmax(8.5em, 0.42fr) minmax(0, 1fr);
+  gap: 0.15em 0.75em;
+  align-items: baseline;
+  padding: 0.28em 0;
+  border-top: 1px dotted rgba(60, 48, 34, 0.55);
+}
+
+.sector-report__row:first-child {
+  border-top: none;
+}
+
+.sector-report__label {
+  margin: 0;
+  font: 700 0.76em/1.3 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: #5a4328;
+}
+
+.sector-report__detail {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.96em;
+  line-height: 1.36;
+  color: #1e160f;
+}
+
+.sector-report__value {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sector-report__result {
+  display: inline-block;
+  padding: 0.08em 0.48em;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.42);
+  font: 700 0.86em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #3c3022;
+}
+
+.sector-report__result[data-objective='completed'] {
+  color: #264a2d;
+}
+
+.sector-report__result[data-objective='failed'] {
+  color: #7e241b;
+}
+
+.sector-report__result[data-objective='withdrawn'] {
+  color: #74460f;
+}
+
+.sector-report__control-range,
+.sector-report__change,
+.sector-report__emergency {
+  display: inline;
+}
+
+.sector-report__arrow {
+  color: #6b5338;
+}
+
+.sector-report__change [data-field='control-change'] {
+  font: 700 1.02em/1.2 'Courier New', Courier, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.sector-report__note-inline {
+  color: #5a4328;
+  font-size: 0.88em;
+}
+
+.sector-report__serial {
+  font: 700 1.04em/1.25 'Courier New', Courier, ui-monospace, monospace;
+  letter-spacing: 0.03em;
+}
+
+.sector-report__historical,
+.sector-report__footnote {
+  margin: 0.5rem 0 0;
+  padding-top: 0.38rem;
+  border-top: 1px dotted rgba(60, 48, 34, 0.55);
+  color: #5a4328;
+  font-size: 0.84em;
+  line-height: 1.34;
+}
+
+.sector-report__historical {
+  border-left: 4px solid #7c5a16;
+  padding: 0.4rem 0.55rem;
+  border-top: 1px solid rgba(60, 48, 34, 0.45);
+  background: rgba(255, 250, 236, 0.3);
+  color: #3a2a1b;
+}
+
+@media (max-width: 34rem) {
+  .sector-report__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.06em;
+  }
+
+  .sector-report__title {
+    font-size: 1.28em;
+  }
+}
+
+@media (max-height: 30rem) and (min-width: 30rem) {
+  .sector-report {
+    margin-bottom: 0.5rem;
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .sector-report__masthead {
+    padding-bottom: 0.26rem;
+    margin-bottom: 0.32rem;
+  }
+
+  .sector-report__roundel {
+    width: 1.75em;
+    height: 1.75em;
+  }
+
+  .sector-report__row {
+    padding: 0.2em 0;
+  }
+
+  .sector-report__footnote,
+  .sector-report__historical {
+    margin-top: 0.35rem;
+    padding-top: 0.28rem;
+  }
+}
