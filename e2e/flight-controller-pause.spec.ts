@@ -230,7 +230,7 @@ test('iPad keeps held inputs on late focus and recovers when hasFocus lags', asy
   expect((await sample(page, 7)).shotsFired).toBeGreaterThan(ready.shotsFired)
 })
 
-test('iPad can recover by touch after blur with no further pad input', async ({ page }) => {
+test('iPad can refocus during held input and recover after neutral input loss', async ({ page }) => {
   test.setTimeout(60000)
   await page.addInitScript(installPad)
   await page.addInitScript(() => {
@@ -249,12 +249,15 @@ test('iPad can recover by touch after blur with no further pad input', async ({ 
     sessionStorage.blurred = 'yes'
     window.dispatchEvent(new Event('blur'))
   })
-  await page.waitForTimeout(300)
-  await page.evaluate(() => { sessionStorage.testHeld = '[]' })
-  await expect(page.locator('dialog[open]')).toHaveCount(0)
-  await page.locator('#recoverPad').click()
+  // Exercise manual recovery with a held control, independently of the
+  // neutral timeout tested below. A held button must not bypass the guard.
+  await page.locator('#recoverPad').click({ timeout: 10000 })
   await expect(page.locator('canvas').first()).toBeFocused()
   await expect(page.locator('#recoverPad')).toBeHidden()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(page.locator('.controller-recovery')).toBeVisible()
+  await sample(page)
+  await expect(page.locator('.controller-recovery')).toBeHidden()
   const recovered = await sample(page, 7)
   expect(recovered.shotsFired).toBeGreaterThan(before.shotsFired)
   expect(recovered.mode).toBe('flying')
