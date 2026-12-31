@@ -1,5 +1,9 @@
 # Work queue
 
+## December 31 · Proposed assignments
+
+[Next 20 PRs and individual briefs](NEXT_20.md) · Start Astra21 and AG21 independently. DS29 follows DS28 #111. AG20 #101 remains separate. Earlier review labels below reflect the original handoffs. See [progress](PROGRESS.md) for merged work.
+
 ## DS27 - Service and relaunch the campaign wingman - In review
 
 DeepSeek track follow-up to DS22/DS26. A returning wingman taxis from the runway to the surveyed west service spot `(-60, -30)`, waits clear of the strip/outside the service zone at `(70, -30)` when occupied, and retries physically after clearance. Shared C12 service advances once per fixed tick for player and wingman; repair/treat/refuel/rearm keep identities, inventories and durations; cancellation, hits, facility destruction/damage, early filing, pause, loss, reload and double reservations are covered. Typed service/rejoin actions and snapshot are exposed for DS28; requested relaunch starts from the actual parked pose with a surveyed west-apron route and player-priority runway crossing. See [Wingman Service](WINGMAN_SERVICE.md), `docs/tasks/DS27.md`, `docs/screenshots/ds27/` and the fixed-step trace (`DS27_TRACE=1 npx vitest run src/campaign/wingman-service-trace.test.ts --reporter=verbose --silent=false`). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
