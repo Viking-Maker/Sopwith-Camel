@@ -61,6 +61,17 @@ export function createControllerSession(onWindowInactive?: () => void) {
 
   // During flight a momentary window blur must not disarm a held trigger.
   // Visibility changes and pagehide still suspend the session immediately.
+  // iPadOS may identify as a Mac. During a flight, a visible page can
+  // continue receiving gamepad samples while browser chrome has focus.
+  const ipadFlight = !!onWindowInactive && (/iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  let controllerBlur = false
+  let lastFlightButton = -Infinity
+  function samePadVisible() {
+    if (!ipadFlight || document.hidden || index === undefined) return false
+    const { controller } = pollController(navigator)
+    return controller.status === 'connected' && controller.mapping === 'standard' && controller.index === index
+  }
   let blurTimer: number | undefined
   function cancelBlur() {
     if (blurTimer !== undefined) window.clearTimeout(blurTimer)
@@ -68,11 +79,15 @@ export function createControllerSession(onWindowInactive?: () => void) {
   }
   function suspend() {
     cancelBlur()
+    controllerBlur = false
+    lastFlightButton = -Infinity
     focused = false
     guard.reset()
   }
   function resume() {
     cancelBlur()
+    controllerBlur = false
+    lastFlightButton = -Infinity
     focused = document.hasFocus()
     guard.reset()
     requestControl()
@@ -90,10 +105,22 @@ export function createControllerSession(onWindowInactive?: () => void) {
     if (blurTimer !== undefined) return
     blurTimer = window.setTimeout(() => {
       blurTimer = undefined
-      if (document.hidden || !document.hasFocus()) inactive()
+      if (!document.hidden && document.hasFocus()) return
+      // Accommodate a button arriving just before or after blur. Do not
+      // reset the release guard while the pilot is holding a flight control.
+      if ((controllerBlur || performance.now() - lastFlightButton <= 350) && samePadVisible()) {
+        controllerBlur = true
+        return
+      }
+      inactive()
     }, 150)
   })
   window.addEventListener('focus', () => {
+    if (controllerBlur && samePadVisible()) {
+      controllerBlur = false
+      cancelBlur()
+      return
+    }
     if (blurTimer !== undefined && !document.hidden && document.hasFocus()) {
       cancelBlur()
       return
@@ -115,6 +142,15 @@ export function createControllerSession(onWindowInactive?: () => void) {
     if (!focused || document.hidden) return disconnected
     const { controller } = pollController(navigator)
     const available = controller.status === 'connected' && controller.mapping === 'standard'
+    if (ipadFlight) {
+      if (!available || index !== controller.index) {
+        lastFlightButton = -Infinity
+        controllerBlur = false
+      }
+      if (available && [4, 5, 7].some(i => controller.buttons[i]?.pressed || (controller.buttons[i]?.value ?? 0) > 0.25)) {
+        lastFlightButton = performance.now()
+      }
+    }
     if (available && index !== controller.index) {
       remember(true)
       requestControl()

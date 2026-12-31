@@ -994,7 +994,7 @@ async function start() {
     if (isDogfightMode && dogfight && (dogfight.phase === 'preflight' || dogfight.phase === 'report')) return
     if (game.mode === 'crashed' && !isDogfightMode) return
     if (game.mode === 'crashed' && isDogfightMode) return
-    pauseDetails = tracePause ? describePause(source) : ''
+    pauseDetails = tracePause || source === 'Window blur' ? describePause(source) : ''
     reason = why
     game.mode = 'paused'
     sync()
