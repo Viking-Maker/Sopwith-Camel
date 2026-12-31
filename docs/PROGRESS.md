@@ -1,5 +1,9 @@
 # Project status
 
+## DS28 · Context-sensitive wingman orders — In review
+
+On `deepseek/ds28` synced with `develop` and stacked on the DS27 service/relaunch seams. The existing signals menu now presents short, phase-aware orders: Hold position (ground departure braking or airborne safe orbit), Circle airfield, Break off attack (reused `disengage`), Defend airfield, plain Return to Base kept separately, Return, service and rejoin, and eligibility-checked Take off and rejoin. New airborne orders cancel/replace the previous controller safely, ground/touchdown/taxi/service phases lock conflicting switches, and the shared HUD/tactical-map label reports confident acknowledgements and the live No. 2 state without restoring the removed warning banner. Touch, keyboard, D-pad/confirm/back and desktop ground X-hold access are covered. `CampaignMission` orchestrates the existing DS27 C12 jobs and relaunch; no fire, launching or supply/damage change occurs outside completed jobs. New unit/integration tests and `e2e/campaign-orders.spec.ts` evidence (screenshots in `docs/screenshots/ds28/`) are documented in [Wingman Orders](WINGMAN_ORDERS.md). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## Astra20 · Péronne Supply Yard · Proposed
 
 [PR #106](https://github.com/Viking-Maker/Sopwith-Camel/pull/106) documents [damage across sorties](TARGET_RECOVERY.md), upgrade and retry rules, and read-only views for AG17 and DS23–25. AG18 mission results alone supply no proof of a depot hit. No runtime or save changes.

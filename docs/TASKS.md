@@ -1,5 +1,9 @@
 # Work queue
 
+## DS28 · Context-sensitive wingman orders · In review
+
+DeepSeek track follow-up to DS26 and DS27. The signals menu now filters by No. 2's live phase and offers Hold position (ground braking or safe orbit), Circle airfield, Break off attack (reusing `disengage`), Defend airfield, plain Return to Base separately, Return, service and rejoin, and eligibility-gated Take off and rejoin while keeping the airborne menu short and the existing controller bindings. Touch/keyboard/Xbox D-pad/confirm/back work in the menu; HUD and tactical map share concise acknowledgements and consistent No. 2 status; controller locking covers takeoff, touchdown, taxi and service. Added pure menu/simulation/campaign regression tests and Chromium evidence in [Wingman Orders](WINGMAN_ORDERS.md), `docs/screenshots/ds28/` and `e2e/campaign-orders.spec.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## Astra20 · Persistent target damage and rebuilding · Design review
 
 [Review the proposal](TARGET_RECOVERY.md) against the [completed design checklist](tasks/Astra20.md). Decide whether to trial two confirmed hits and repairs from deliveries at maximum strip readiness. Implementation is separate.
