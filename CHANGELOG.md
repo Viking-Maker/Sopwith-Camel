@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Astra20 proposes [persistent depot damage and rebuilding](docs/TARGET_RECOVERY.md) for design review. Gameplay and save formats are unchanged.
+
 - DS25 expands the squadron newspaper into a read-only campaign edition for the latest filed sortie day: one strategic item per operation, matched sector turns by mission ID with shared control, supply and enemy-stage interpretation, individual pilot records and victories, recorded losses and replacements, deterministic fact-based headlines, legacy/quiet fallbacks and no storage writes. See [Campaign](docs/CAMPAIGN.md#astra16--first-posting), `docs/screenshots/ds25/` and PR #112.
 
 - DS24 adds a read-only strategic summary to each filed campaign mission report, matched by `missionId`. It shows the recorded result and failure reason, start/end Allied control, actual percentage-point change after clamping, recorded supply outcome, enemy stage/position movement with cap or minimum distinctions, and an issued emergency aircraft serial while omitting unsupported facts for historical saves and preserving every individual pilot, wingman, replacement and aircraft outcome. Evidence is in `docs/screenshots/ds24/` and `e2e/battlefield-consequences.spec.ts`.

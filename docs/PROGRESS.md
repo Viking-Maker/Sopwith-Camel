@@ -1,5 +1,9 @@
 # Project status
 
+## Astra20 · Péronne Supply Yard · Proposed
+
+[PR #106](https://github.com/Viking-Maker/Sopwith-Camel/pull/106) documents [damage across sorties](TARGET_RECOVERY.md), upgrade and retry rules, and read-only views for AG17 and DS23–25. AG18 mission results alone supply no proof of a depot hit. No runtime or save changes.
+
 ## DS25 - Report campaign developments in the squadron newspaper - In review
 
 From latest `develop` (`cede281`, including D06 #103, D05 #99 and DS26 #108) on `deepseek/ds25` (PR #112). Expands the existing squadron newspaper and `newsView()` with a read-only edition for the latest saved sortie day, joining history and `sectorTurns` strictly by `missionId` with the same control clamping, supply, stage movement, failure reason and historical fallback interpretation as the DS24 combat report. Each operation item lists individual pilot records by ID, personal victory credits, losses, posted replacements and supported strategic consequences; replacements and second crew are never double-counted. Headlines vary deterministically from saved facts and stable IDs, legacy and quiet fallbacks remain, and viewing/reopening/reloading writes nothing. Unit, typecheck, lint, build, dedicated Chromium emulation tests and related newspaper/campaign regressions passed; screenshots are in `docs/screenshots/ds25/`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.
