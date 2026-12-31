@@ -73,10 +73,25 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
     lastFlightInput = -Infinity
     controllerBlur = false
   }
+  function noteInput(controller: Controller) {
+    if (controller.status !== 'connected') return
+    // A pilot may release the button, keep steering for several seconds,
+    // then centre the stick. Timestamp that edge, never a resting axis.
+    const deflection = Math.max(Math.abs(controller.axes[0] ?? 0), Math.abs(controller.axes[1] ?? 0))
+    const deadZone = flightTuning?.deadZone ?? 0.14
+    const centred = steering && deflection <= deadZone
+    if (centred) steering = false
+    else if (deflection > deadZone + 0.04) steering = true
+    if (centred || [4, 5, 7].some(i => controller.buttons[i]?.pressed || (controller.buttons[i]?.value ?? 0) > 0.25)) {
+      lastFlightInput = performance.now()
+    }
+  }
   function samePadVisible() {
     if (!ipadFlight || document.hidden || index === undefined) return false
     const { controller } = pollController(navigator)
-    return controller.status === 'connected' && controller.mapping === 'standard' && controller.index === index
+    if (controller.status !== 'connected' || controller.mapping !== 'standard' || controller.index !== index) return false
+    noteInput(controller)
+    return true
   }
   let blurTimer: number | undefined
   function cancelBlur() {
@@ -107,12 +122,15 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
     }
     // Repeated blur events cannot extend the deadline.
     if (blurTimer !== undefined) return
+    // Rendering may stall between the stick release and the blur deadline.
+    const blurredAt = performance.now()
+    const hadPad = samePadVisible()
     blurTimer = window.setTimeout(() => {
       blurTimer = undefined
       if (!document.hidden && document.hasFocus()) return
       // Accommodate a flight input arriving just before or after blur. Do not
       // reset the release guard while the pilot is holding a flight control.
-      if ((controllerBlur || performance.now() - lastFlightInput <= 350) && samePadVisible()) {
+      if (hadPad && samePadVisible() && (controllerBlur || blurredAt - lastFlightInput <= 200)) {
         controllerBlur = true
         return
       }
@@ -150,18 +168,7 @@ export function createControllerSession(onWindowInactive?: () => void, flightTun
       if (!available || index !== controller.index) {
         clearFlightInput()
       }
-      if (available) {
-        // A pilot may release the button, keep steering for several seconds,
-        // then centre the stick. Timestamp that edge, never a resting axis.
-        const deflection = Math.max(Math.abs(controller.axes[0] ?? 0), Math.abs(controller.axes[1] ?? 0))
-        const deadZone = flightTuning?.deadZone ?? 0.14
-        const centred = steering && deflection <= deadZone
-        if (centred) steering = false
-        else if (deflection > deadZone + 0.04) steering = true
-        if (centred || [4, 5, 7].some(i => controller.buttons[i]?.pressed || (controller.buttons[i]?.value ?? 0) > 0.25)) {
-          lastFlightInput = performance.now()
-        }
-      }
+      if (available) noteInput(controller)
     }
     if (available && index !== controller.index) {
       remember(true)

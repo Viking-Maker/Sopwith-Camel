@@ -138,12 +138,15 @@ test('iPad keeps flying when the left stick centres during or after a button pre
   await page.keyboard.press('Enter')
   let before = await sample(page)
   for (const button of [4, 5, 7]) {
-    await page.evaluate(i => {
-      sessionStorage.stickX = i === 5 ? '0' : '0.35'
-      sessionStorage.stickY = i === 5 ? '0.3' : '0'
+    await page.evaluate(async i => {
+      sessionStorage.stickX = i === 5 ? '0' : '0.55'
+      sessionStorage.stickY = i === 5 ? '0.55' : '0'
       sessionStorage.testHeld = JSON.stringify([i])
+      const start = performance.now()
+      for (let frames = 0; frames < 3 || performance.now() - start < 200; frames++) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      }
     }, button)
-    await page.waitForTimeout(300)
     if (button !== 7) {
       // Keep steering past the button grace period to isolate the centre transition.
       await page.evaluate(() => { sessionStorage.testHeld = '[]' })
