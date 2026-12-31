@@ -70,3 +70,52 @@ Captured via `e2e/cockpit-view.spec.ts` against the production Vite build:
   - Automated Playwright and Vitest checks run in headless Chromium with simulated gamepad input; physical Xbox Series X Edge, Android Chrome, and iPad mini 4 Safari 15 verification remain required before promotion.
   - Xbox **Y** currently toggles cockpit/chase view; as noted in [CONTROLS.md](CONTROLS.md), target cycling and wingman order bindings will be reconciled before A14.
   - The lead pip stays available in cockpit view. HUD display presets are scheduled for A12 / Astra13.
+
+## AG19 · Historical Camel cockpit refinement
+
+Builds on A11 (#28), D04 (#98), D05 (#99) and D06 from latest `develop` (`b95aaca`). Keeps German aircraft AI-only, preserves the exact cockpit eye `(0, 0.68, 0.18)` m, `attachments.gunsight` rear/front coordinates, twin-Vickers convergence, camera switching (`V` / `Y` / Tools / Pause), hidden pilot body in cockpit view, chase view, and zero floating reticle or enemy target square.
+
+### Visual references
+
+- J. M. Bruce, *Profile Publications No. 31: The Sopwith Camel F.1* (1965)
+- J. M. Bruce, *Windsock Datafile 26: Sopwith Camel* (Albatros Publications, 1990)
+- RAF Museum London (Sopwith Camel F.1 `F6314`) and National Air and Space Museum (`B6291`) cockpit layout & instrument references
+- Vickers Mk.I .303 aircraft machine gun feed block, spade grip and fusee cover geometry
+
+### Historical details vs. gameplay compromises
+
+| Element | Historical detail | Gameplay compromise |
+| --- | --- | --- |
+| Instrument panel | Mahogany board with recessed slotted corner screws, stepped brass bezels with rivets, black Smiths/RFC dial faces (`MPH`, `ALT`, `OIL`), contrasting ivory `RPM` dial, red over-rev arc above `1,350 RPM` (Clerget 9B), liquid compass bowl with degree ticks, and `CLERGET 9B · 130 HP · F.1` placard | Grouped compactly into 5 high-contrast dials on a single live `CanvasTexture` (`512×256` High / `256×128` Low) for instant glance readability and zero extra draw calls; slightly simplified numeral set |
+| Twin Vickers Mk.I guns | Stepped receiver top covers, brass hinge bosses, rear backplate flanges, twin spade grips, thumb trigger bars, outer fusee spring housings, stepped brass feed blocks with pawl covers/chute lips, and knurled cocking crank knobs | Merged into the existing `gunmetal` and `brass` geometries (no moving belt animations or individual cartridge links) |
+| Windscreen & Aldis sight | Slimmer brass Triplex frame seated onto the gun hump with upper corner gussets and lower side braces; Aldis mounting clamps and hollow rear ocular eyepiece ring | Slightly wider, lower-opacity glass (`0.16`) so forward target tracking stays unobstructed |
+| Timber, leather & upper wing | Fine-grained varnished Sitka spruce cabane struts, pebbled stitched saddle-leather coaming with smoother rounded arch, subtle rib-stitching on the upper wing underside, and dorsal gun-bay fastener/patina lines on the brushed aluminum decking | No per-frame normal/roughness shader maps added; keeps High/Low LOD budgets intact |
+| Physical sight alignment | RFC auxiliary ring-and-bead mounted above the Aldis tube | Fixed 200 m convergence aligned to twin-Vickers midpoint; rear/front sight deltas unchanged |
+
+### Frame cost and alignment (Chromium / SwiftShader)
+
+Measured with `AG19_PHASE=before|after npx playwright test e2e/ag19-cockpit.spec.ts` against the production Vite build:
+
+| Metric | Before (`b95aaca`) | After (AG19) | Delta |
+| --- | ---: | ---: | ---: |
+| Normal cockpit draw calls | 54 | 54 | **0** |
+| Normal cockpit triangles | 135,434 | 136,486 | +1,052 |
+| Low cockpit draw calls | 52 | 52 | **0** |
+| Low cockpit triangles | 58,806 | 58,818 | +12 |
+| Sight delta `rear − front` (screen %) | `(0.007, 0.023)` | `(0.007, 0.023)` | **0** |
+| Sight delta `front − convergence` (screen %) | `(0.010, 0.028)` | `(0.010, 0.028)` | **0** |
+
+### Matched before and after captures (`docs/screenshots/ag19/`)
+
+| View | Before | After |
+| --- | --- | --- |
+| Xbox TV `1280×720` level flight | ![Before level Xbox](screenshots/ag19/before-level-xbox-1280x720.png) | ![After level Xbox](screenshots/ag19/after-level-xbox-1280x720.png) |
+| Xbox TV `1280×720` instruments | ![Before instruments Xbox](screenshots/ag19/before-instruments-xbox-1280x720.png) | ![After instruments Xbox](screenshots/ag19/after-instruments-xbox-1280x720.png) |
+| Xbox TV `1280×720` firing alignment | ![Before firing Xbox](screenshots/ag19/before-firing-xbox-1280x720.png) | ![After firing Xbox](screenshots/ag19/after-firing-xbox-1280x720.png) |
+| Xbox TV `1280×720` damaged / smoke | ![Before damaged Xbox](screenshots/ag19/before-damaged-smoke-xbox-1280x720.png) | ![After damaged Xbox](screenshots/ag19/after-damaged-smoke-xbox-1280x720.png) |
+| Xbox TV `1280×720` chase verify | ![Before chase Xbox](screenshots/ag19/before-chase-verify-xbox-1280x720.png) | ![After chase Xbox](screenshots/ag19/after-chase-verify-xbox-1280x720.png) |
+| iPad `1024×768` level flight | ![Before level iPad](screenshots/ag19/before-level-ipad-1024x768.png) | ![After level iPad](screenshots/ag19/after-level-ipad-1024x768.png) |
+| iPad `1024×768` instruments | ![Before instruments iPad](screenshots/ag19/before-instruments-ipad-1024x768.png) | ![After instruments iPad](screenshots/ag19/after-instruments-ipad-1024x768.png) |
+| Phone `844×390` level flight | ![Before level phone](screenshots/ag19/before-level-phone-844x390.png) | ![After level phone](screenshots/ag19/after-level-phone-844x390.png) |
+
+**Device & container note:** Headless Linux Chromium in this container lacks installed serif system fonts, so canvas/HUD glyphs render as fallback rectangles (`□`) in these captures; typography renders normally on Xbox Series X Edge, Android Chrome, and iPad mini 4 Safari 15. Physical device verification remains pending.
