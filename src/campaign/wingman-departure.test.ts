@@ -183,7 +183,7 @@ describe('DS22 live campaign wingman departure', () => {
     const wing = m.session.aircraft('wingman')
     expect(wing.returningToBase).toMatchObject({ status: 'parked', onRunway: false, offField: false })
     expect(isPointOnRunway(wing.state.position.x, wing.state.position.z)).toBe(false)
-    expect(isPointInServiceZone(wing.state.position.x, wing.state.position.z)).toBe(false)
+    expect(isPointInServiceZone(wing.state.position.x, wing.state.position.z)).toBe(true)
     expect(m.stopped).toBe(true)
     expect(m.atBase).toBe(true)
     expect(flight.serviceEligible).toBe(true)

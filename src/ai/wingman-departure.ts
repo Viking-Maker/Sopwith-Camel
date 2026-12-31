@@ -105,6 +105,8 @@ export interface DepartureStepInput {
   readonly flight: DepartureObservation
   readonly field: DepartureFieldGeometry
   readonly runway: RunwayOccupancy
+  /** Actual runway/final traffic, without the grounded-lead launch hold. */
+  readonly taxiRunway?: RunwayOccupancy
 }
 
 export interface WingmanDepartureControls {
@@ -215,6 +217,7 @@ export function createWingmanDepartureController(options: WingmanDepartureOption
   let blockedSeconds = 0
   let waypoints: Waypoint[] = []
   let waypointIndex = 0
+  let gateIndex: number | null = null
   let joinedFlag = false
   let previousStation: Vector3 | null = null
   let previousStationVelocity: Vector3 | null = null
@@ -229,6 +232,7 @@ export function createWingmanDepartureController(options: WingmanDepartureOption
     blockedSeconds = 0
     waypoints = []
     waypointIndex = 0
+    gateIndex = null
     joinedFlag = false
     previousStation = null
     previousStationVelocity = null
@@ -262,11 +266,25 @@ export function createWingmanDepartureController(options: WingmanDepartureOption
     geometry = { direction: chosen, axisHeading, zSign, holdShortZ, holdShortX, corridorX }
     if (!onRunway && grounded) {
       waypoints = []
-      if (Math.abs(state.position.x - corridorX) > 0.75) {
+      gateIndex = null
+      const westApron = state.position.x < b.minX
+      if (westApron) {
+        // West-apron relaunch: taxi to a hold point clear of the runway edge,
+        // wait there for actual runway traffic, then cross and join the east
+        // corridor before the normal hold-short and lineup sequence.
+        const westHoldX = Math.min(state.position.x, b.minX - 10)
+        waypoints.push({ x: westHoldX, z: state.position.z })
+        gateIndex = 0
         waypoints.push({ x: corridorX, z: state.position.z })
+        waypoints.push({ x: corridorX, z: holdShortZ })
+        waypoints.push({ x: holdShortX, z: holdShortZ })
+      } else {
+        if (Math.abs(state.position.x - corridorX) > 0.75) {
+          waypoints.push({ x: corridorX, z: state.position.z })
+        }
+        waypoints.push({ x: corridorX, z: holdShortZ })
+        waypoints.push({ x: holdShortX, z: holdShortZ })
       }
-      waypoints.push({ x: corridorX, z: holdShortZ })
-      waypoints.push({ x: holdShortX, z: holdShortZ })
       waypointIndex = 0
       phase = 'taxi'
     } else if (grounded) {
@@ -513,6 +531,7 @@ export function createWingmanDepartureController(options: WingmanDepartureOption
 
   function step(input: DepartureStepInput): WingmanDepartureDecision {
     const { flight, field, runway } = input
+    const taxiRunway = input.taxiRunway ?? runway
     const state = flight.state
     const x = state.position.x
     const y = state.position.y
@@ -563,20 +582,27 @@ export function createWingmanDepartureController(options: WingmanDepartureOption
       } else {
         const distance = Math.hypot(target.x - x, target.z - z)
         const finalWaypoint = waypointIndex === waypoints.length - 1
-        if (!finalWaypoint && distance < TUNING.taxiWaypointRadius) {
-          waypointIndex++
-        }
-        if (finalWaypoint && distance < TUNING.taxiWaypointRadius) {
-          controls = holdControls(field, state, flight.throttle, heading)
-          if (speed < 0.35) phase = 'hold'
+        if (gateIndex === waypointIndex && taxiRunway.occupied) {
+          // Wait clear of the runway before crossing; keep braking at the gate.
+          controls = taxiToward(
+            field, state, flight.throttle, heading, target.x, target.z, true, TUNING.taxiCornerSpeed,
+          )
         } else {
-          const active = waypoints[waypointIndex]!
-          const activeFinal = waypointIndex === waypoints.length - 1
-          const maxSpeed = activeFinal && Math.hypot(active.x - x, active.z - z) < 10
-            ? TUNING.taxiCornerSpeed : TUNING.taxiSpeed
-          controls = taxiToward(field, state, flight.throttle, heading, active.x, active.z, activeFinal, maxSpeed)
-          if (activeFinal && Math.hypot(active.x - x, active.z - z) < TUNING.taxiHoldRadius && speed < 0.5) {
-            phase = 'hold'
+          if (!finalWaypoint && distance < TUNING.taxiWaypointRadius) {
+            waypointIndex++
+          }
+          if (finalWaypoint && distance < TUNING.taxiWaypointRadius) {
+            controls = holdControls(field, state, flight.throttle, heading)
+            if (speed < 0.35) phase = 'hold'
+          } else {
+            const active = waypoints[waypointIndex]!
+            const activeFinal = waypointIndex === waypoints.length - 1
+            const maxSpeed = activeFinal && Math.hypot(active.x - x, active.z - z) < 10
+              ? TUNING.taxiCornerSpeed : TUNING.taxiSpeed
+            controls = taxiToward(field, state, flight.throttle, heading, active.x, active.z, activeFinal, maxSpeed)
+            if (activeFinal && Math.hypot(active.x - x, active.z - z) < TUNING.taxiHoldRadius && speed < 0.5) {
+              phase = 'hold'
+            }
           }
         }
       }

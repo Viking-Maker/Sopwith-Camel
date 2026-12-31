@@ -3,9 +3,17 @@ import { createVertGalantField } from '../ai/wingman-landing-field'
 import { FieldOperations, fuelSeconds, rackSize, volley } from '../flight/airfield-drill'
 import type { Flight } from '../flight/simulation'
 import { createFlightState, STEP_SECONDS } from '../physics/flight'
-import { AirfieldService } from '../simulation/airfield'
+import { AirfieldService, type Observation, type ServiceEvent } from '../simulation/airfield'
 import { CombatSession, aircraftIds, type CombatTick } from '../simulation/combat-session'
 import { wingmanDeparturePose } from '../simulation/wingman-departure'
+import {
+  WINGMAN_SERVICE_LABELS,
+  type WingmanAction,
+  type WingmanRejoinBlocked,
+  type WingmanServiceBlocked,
+  type WingmanServiceJob,
+  type WingmanServiceSnapshot,
+} from '../simulation/wingman-service'
 import { isPointOnRunway, isPointInServiceZone, WESTERN_FRONT_AIRFIELD as home } from '../world/terrain'
 import type { Aircraft, Campaign, MissionResult, Pilot } from './campaign'
 import { sectorSummary } from './sector'
@@ -55,6 +63,7 @@ export class CampaignMission extends FieldOperations {
   withdraw() { this.decision ??= 'withdrawn' }
   private wingFuel: number
   private wingStores: number
+  private wingEvent?: ServiceEvent
 
   constructor(readonly campaign: Campaign, readonly mission: Mission, flight: Flight, difficulty: Difficulty) {
     const crew = assignment(campaign)
@@ -122,6 +131,147 @@ export class CampaignMission extends FieldOperations {
   get atBase() {
     const { x, z } = this.flight.state.position
     return isPointOnRunway(x, z) || isPointInServiceZone(x, z)
+  }
+
+  protected override extraObservations(): readonly (readonly [string, Observation])[] {
+    const wing = this.crew.wing
+    if (!wing) return []
+    const observation = this.session.wingmanObservation()
+    return observation ? [[wing.plane.id, observation]] : []
+  }
+
+  protected override onServiceEvent(event: ServiceEvent) {
+    this.wingEvent = {
+      ...event,
+      action: { ...event.action },
+    }
+    if (event.result === 'completed') this.syncWingSupply()
+  }
+
+  private syncWingSupply() {
+    const wing = this.crew.wing
+    if (!wing) return
+    const frame = this.snapshot.aircraft.find(a => a.id === wing.plane.id)
+    if (!frame) return
+    this.wingFuel = frame.fuel
+    this.wingStores = frame.stores
+    this.session.limitWing(this.wingFuel > 0, this.wingStores >= volley)
+  }
+
+  private wingServiceJob() {
+    const wing = this.crew.wing
+    if (!wing) return undefined
+    return this.snapshot.jobs.find(job => job.pilotId === wing.pilot.id)
+  }
+
+  /** Normal C12 eligibility for a wingman job, including its live observation. */
+  wingmanServiceBlocked(job: WingmanServiceJob): WingmanServiceBlocked | null {
+    const wing = this.crew.wing
+    if (!wing || this.session.solo) return 'solo'
+    if (this.session.wingmanDeparture) return 'departing'
+    const observation = this.session.wingmanObservation()
+    if (!observation) {
+      const damage = this.session.aircraft('wingman').damage
+      return damage.destroyed ? 'lost' : 'not-landed'
+    }
+    return this.service.blocked(wing.pilot.id, wing.plane.id, home.id, observation, { kind: job })
+  }
+
+  /** Request one existing C12 job for the parked wingman through the shared service. */
+  serviceWingman(job: WingmanServiceJob): WingmanServiceBlocked | null {
+    const reason = this.wingmanServiceBlocked(job)
+    if (reason) return reason
+    const wing = this.crew.wing!
+    const observation = this.session.wingmanObservation()!
+    const result = this.service.request(wing.pilot.id, wing.plane.id, home.id, observation, { kind: job })
+    if (!result) this.wingEvent = undefined
+    return result
+  }
+
+  cancelWingmanService(): boolean {
+    const wing = this.crew.wing
+    if (!wing) return false
+    const event = this.service.cancel(wing.pilot.id)
+    if (!event) return false
+    this.onServiceEvent(event)
+    return true
+  }
+
+  /** Typed relaunch blocker for the DS28 context-sensitive orders. */
+  wingmanRejoinBlocked(): WingmanRejoinBlocked | null {
+    const wing = this.crew.wing
+    if (!wing || this.session.solo) return 'solo'
+    const session = this.session.wingmanRelaunchBlocked()
+    if (session && session !== 'not-parked') return session
+    if (this.wingServiceJob()) return 'servicing'
+    if (session) return session
+    const field = this.snapshot.fields.find(f => f.id === home.id)
+    if (!field) return 'unknown-field'
+    if (field.facility === 'destroyed') return 'destroyed-facility'
+    const position = this.session.aircraft('wingman').state.position
+    if (!isPointInServiceZone(position.x, position.z)) return 'outside-zone'
+    return null
+  }
+
+  /** Request departure from the actual parked service position after service. */
+  rejoinWingman(): WingmanRejoinBlocked | null {
+    const reason = this.wingmanRejoinBlocked()
+    if (reason) return reason
+    return this.session.relaunchWingman('form-up')
+  }
+
+  /** Typed action seam for the DS28 context-sensitive orders. */
+  wingmanAction(action: WingmanAction): WingmanServiceBlocked | WingmanRejoinBlocked | null {
+    switch (action.kind) {
+      case 'service': return this.serviceWingman(action.job)
+      case 'cancel-service':
+        this.cancelWingmanService()
+        return null
+      case 'rejoin': return this.rejoinWingman()
+    }
+  }
+
+  get wingmanService(): WingmanServiceSnapshot {
+    const wing = this.crew.wing
+    const returning = this.session.wingmanReturn
+    const departure = this.session.wingmanDeparture
+    if (!wing) {
+      return {
+        present: false, aircraftId: null, pilotId: null, parked: false, inServiceZone: false,
+        waitingForServiceSpot: false, serviceSpotOccupied: false, job: null, label: 'Solo flight',
+        lastEvent: null, rejoinBlocked: 'solo', fuel: null, stores: null,
+      }
+    }
+    const frame = this.snapshot.aircraft.find(a => a.id === wing.plane.id)
+    const job = this.wingServiceJob()
+    const kind = job && (job.action.kind === 'repair' || job.action.kind === 'treat' ||
+      job.action.kind === 'refuel' || job.action.kind === 'rearm') ? job.action.kind : null
+    const parked = !!returning?.parked
+    const position = this.session.aircraft('wingman').state.position
+    const label = kind ? WINGMAN_SERVICE_LABELS[kind]
+      : departure ? departure.label
+        : returning ? returning.label
+          : 'Airborne'
+    return {
+      present: true,
+      aircraftId: wing.plane.id,
+      pilotId: wing.pilot.id,
+      parked,
+      inServiceZone: isPointInServiceZone(position.x, position.z),
+      waitingForServiceSpot: returning?.status === 'waiting',
+      serviceSpotOccupied: returning?.serviceSpotOccupied ?? false,
+      job: job && kind ? {
+        kind,
+        progress: job.required > 0 ? Math.min(1, job.work / job.required) : 0,
+        work: job.work,
+        required: job.required,
+      } : null,
+      label,
+      lastEvent: this.wingEvent ? { ...this.wingEvent, action: { ...this.wingEvent.action } } : null,
+      rejoinBlocked: this.wingmanRejoinBlocked(),
+      fuel: frame?.fuel ?? null,
+      stores: frame?.stores ?? null,
+    }
   }
 
   afterTick(tick: CombatTick) {
