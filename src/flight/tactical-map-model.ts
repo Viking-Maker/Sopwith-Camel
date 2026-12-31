@@ -437,6 +437,11 @@ export function createSnapshotFromMission(
   world: CountrysideWorldSpec = WESTERN_FRONT_WORLD_SPEC,
 ): TacticalMapSnapshot {
   const playerRaw = readAircraft(team, 'player')
+  const wingmanRaw = readAircraft(team, 'wingman')
+  const wingmanService = mission.wingmanService
+  const wingman = wingmanService.job
+    ? { ...wingmanRaw, status: wingmanService.label, returningLabel: wingmanService.label }
+    : wingmanRaw
   const playerAltitude = game.grounded ? 0 : Math.max(0, game.clearance)
   const escortLive = mission.session.escort
   const reconLive = mission.reconProgress
@@ -468,7 +473,7 @@ export function createSnapshotFromMission(
         ...playerRaw,
         position: { ...playerRaw.position, y: playerAltitude },
       },
-      wingman: readAircraft(team, 'wingman'),
+      wingman,
       enemyLead: readAircraft(team, 'enemyLead'),
       enemyWing: readAircraft(team, 'enemyWing'),
     },

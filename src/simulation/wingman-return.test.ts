@@ -7,9 +7,13 @@ import { readGear, surface } from '../flight/ground'
 import { Flight, type Controls as FlightControls } from '../flight/simulation'
 import { TeamFlight } from '../flight/team-flight'
 import { createFlightState, STEP_SECONDS, type FlightState } from '../physics/flight'
-import { isPointInServiceZone } from '../world/terrain'
+import { isPointInServiceZone, sampleTerrainNormal } from '../world/terrain'
 import { CombatSession, aircraftIds, roles } from './combat-session'
-import { runwayOccupancy, type RunwayTraffic, type WingmanReturnTouchdown } from './wingman-return'
+import {
+  runwayOccupancy, serviceSpotOccupied, WINGMAN_SERVICE_SPOT, WINGMAN_SERVICE_WAIT,
+  type RunwayTraffic, type WingmanReturnTouchdown,
+} from './wingman-return'
+import { AIRFIELD_GROUND_OBSTACLES } from '../ai/wingman-departure-harness'
 
 const model = createSopwithCamel({ detailLevel: 'low' })
 const gear = readGear(model)
@@ -118,7 +122,7 @@ describe('DS20 wingman Return to Base', () => {
     expect(s.tick).toBe(4)
   })
 
-  test('lands from a start outside the DS19 manifest, taxis clear with ground controls and parks outside the service area', () => {
+  test('lands from a start outside the DS19 manifest, taxis clear with ground controls and parks on the west apron', () => {
     const { s, step } = setup()
     const statuses = new Set<string>()
     const positions: number[][] = []
@@ -167,7 +171,8 @@ describe('DS20 wingman Return to Base', () => {
     expect(maxTaxiStep).toBeLessThan(0.5)
     expect(positions.length).toBeGreaterThan(300)
     expect(isOnRunway(VERT_GALANT_FIELD, wing.state.position.x, wing.state.position.z)).toBe(false)
-    expect(isPointInServiceZone(wing.state.position.x, wing.state.position.z)).toBe(false)
+    expect(isPointInServiceZone(wing.state.position.x, wing.state.position.z)).toBe(true)
+    expect(snap.taxiSpot).toEqual(WINGMAN_SERVICE_SPOT)
     expect(Math.hypot(wing.state.position.x - snap.taxiSpot!.x, wing.state.position.z - snap.taxiSpot!.z)).toBeLessThan(2.2)
     expect(Math.hypot(snap.taxiSpot!.x - snap.touchdown!.x, snap.taxiSpot!.z - snap.touchdown!.z)).toBeGreaterThan(50)
     expect(wing.state.speed).toBe(0)
@@ -179,6 +184,89 @@ describe('DS20 wingman Return to Base', () => {
     for (let i = 0; i < 60; i++) step()
     expect(s.wingmanReturn?.parked).toBe(true)
     expect(s.aircraft('wingman').damage.destroyed).toBe(false)
+  })
+
+  test('service spot occupancy waits clear of runway and service zone, then retries physically', () => {
+    const spotPose = () => pose(WINGMAN_SERVICE_SPOT.x, WINGMAN_SERVICE_SPOT.z, 1.1, 0)
+    let occupant: FlightState | undefined = spotPose()
+    const traffic = () => occupant
+      ? [{ id: 'camel-1', state: occupant, destroyed: false }]
+      : []
+    expect(serviceSpotOccupied(VERT_GALANT_FIELD, WINGMAN_SERVICE_SPOT, traffic(), 'camel-2')).toBe(true)
+    expect(serviceSpotOccupied(VERT_GALANT_FIELD, WINGMAN_SERVICE_SPOT, [], 'camel-2')).toBe(false)
+    const { s, step } = setup({ player: () => occupant ?? safePlayer() })
+    let previous = s.aircraft('wingman').state.position.clone()
+    let maxStep = 0
+    const track = () => {
+      const current = s.aircraft('wingman').state.position
+      const status = s.aircraft('wingman').returningToBase?.status
+      if (status === 'taxiing' || status === 'waiting' || status === 'parked') {
+        maxStep = Math.max(maxStep, current.distanceTo(previous))
+      }
+      previous = current.clone()
+    }
+    let waitedAt = -1
+    for (let i = 0; i < 240 * 60; i++) {
+      step()
+      track()
+      const snap = s.aircraft('wingman').returningToBase!
+      if (snap.status === 'waiting') {
+        waitedAt = s.tick
+        expect(snap.waiting).toBe(true)
+        expect(snap.parked).toBe(false)
+        expect(snap.serviceSpotOccupied).toBe(true)
+        expect(isOnRunway(VERT_GALANT_FIELD, s.aircraft('wingman').state.position.x,
+          s.aircraft('wingman').state.position.z)).toBe(false)
+        expect(isPointInServiceZone(s.aircraft('wingman').state.position.x,
+          s.aircraft('wingman').state.position.z)).toBe(false)
+        expect(s.aircraft('wingman').state.speed).toBe(0)
+        expect(s.aircraft('wingman').throttle).toBe(0)
+        break
+      }
+    }
+    expect(waitedAt).toBeGreaterThan(0)
+    expect(Math.hypot(s.aircraft('wingman').state.position.x - WINGMAN_SERVICE_WAIT.x,
+      s.aircraft('wingman').state.position.z - WINGMAN_SERVICE_WAIT.z)).toBeLessThan(2.3)
+
+    // The occupied spot clearing is not enough while the player occupies the runway.
+    occupant = pose(0, 210, 1, 0)
+    for (let i = 0; i < 120; i++) { step(); track() }
+    const held = s.aircraft('wingman').returningToBase!
+    expect(held.status).toBe('waiting')
+    expect(isOnRunway(VERT_GALANT_FIELD, s.aircraft('wingman').state.position.x,
+      s.aircraft('wingman').state.position.z)).toBe(false)
+    expect(s.aircraft('wingman').state.speed).toBe(0)
+
+    // Clear both; the wingman physically crosses, reaches and parks at the service spot.
+    occupant = undefined
+    let minObstacle = Infinity
+    let parked = false
+    for (let i = 0; i < 120 * 60; i++) {
+      const wing = s.aircraft('wingman')
+      const point = wing.state.position
+      const clearance = point.y - VERT_GALANT_FIELD.surface(point.x, point.z)
+      if (wing.returningToBase?.status === 'taxiing' && clearance < 2) {
+        for (const obstacle of AIRFIELD_GROUND_OBSTACLES) {
+          minObstacle = Math.min(minObstacle,
+            Math.hypot(point.x - obstacle.x, point.z - obstacle.z) - obstacle.radius)
+        }
+        expect(sampleTerrainNormal(point.x, point.z)[1]).toBeCloseTo(1, 6)
+      }
+      step()
+      track()
+      if (s.aircraft('wingman').returningToBase?.parked) { parked = true; break }
+    }
+    expect(parked).toBe(true)
+    expect(maxStep).toBeLessThan(0.5)
+    expect(minObstacle).toBeGreaterThan(1)
+    const wing = s.aircraft('wingman')
+    expect(Math.hypot(wing.state.position.x - WINGMAN_SERVICE_SPOT.x,
+      wing.state.position.z - WINGMAN_SERVICE_SPOT.z)).toBeLessThan(2.2)
+    expect(isPointInServiceZone(wing.state.position.x, wing.state.position.z)).toBe(true)
+    expect(isOnRunway(VERT_GALANT_FIELD, wing.state.position.x, wing.state.position.z)).toBe(false)
+    expect(wing.returningToBase).toMatchObject({ status: 'parked', parked: true, serviceSpotOccupied: false })
+    expect(wing.state.speed).toBe(0)
+    expect(wing.throttle).toBe(0)
   })
 
   test('holds for a blocked field, then lands only after clearance', () => {

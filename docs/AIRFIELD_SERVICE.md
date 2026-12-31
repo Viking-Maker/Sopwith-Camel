@@ -33,7 +33,7 @@ Provisional drill-only capacities are 15 minutes at full throttle and 400 rounds
 
 ## Campaign integration
 
-[Astra18](CAMPAIGN.md#astra18--mission-orders) shares FieldOperations and the workshop. The mission binds campaign serials to the player and wingman, and reserves other serviceable Camels at Vert Galant for switches. The first available spare appears in the workshop. The drill's session storage stays isolated. Campaign supplies use the same consumption rates. The campaign simulates the two flying sides and the player's serviced aircraft. Separate attacks on parked reserves and facilities are deferred.
+[Astra18](CAMPAIGN.md#astra18--mission-orders) shares FieldOperations and the workshop. The mission binds campaign serials to the player and wingman, and reserves other serviceable Camels at Vert Galant for switches. The first available spare appears in the workshop. The drill's session storage stays isolated. Campaign supplies use the same consumption rates. The campaign simulates the two flying sides and the player's serviced aircraft. DS27 adds the campaign wingman as a second live observation in the same `service.step()` call: a returned wingman taxis to the west service spot and can use repair/treat/refuel/rearm jobs through typed mission actions, with cancellation, hits, facility state, early filing and loss handled by this contract; see [Wingman Service](WINGMAN_SERVICE.md). Separate attacks on parked reserves and facilities are deferred.
 
 ## Integration
 

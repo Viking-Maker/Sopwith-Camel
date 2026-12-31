@@ -135,8 +135,8 @@ describe('DS20 campaign Return to Base integration', () => {
     expect(wingSnap.touchdown).toMatchObject({ onRunway: true, runwayBlocked: false })
     expect(['Smooth', 'Acceptable']).toContain(wingSnap.touchdown!.grade)
     expect(isPointOnRunway(wingPosition.x, wingPosition.z)).toBe(false)
-    expect(isPointInServiceZone(wingPosition.x, wingPosition.z)).toBe(false)
-    expect(wingPosition.x).toBeGreaterThan(45)
+    expect(isPointInServiceZone(wingPosition.x, wingPosition.z)).toBe(true)
+    expect(wingPosition.x).toBeLessThan(-45)
     const beforeFiling = (await loadCampaigns()).campaigns.find(slot => slot.id === c.id)!
     expect(m.objective).toBe('completed')
     expect(beforeFiling.revision).toBe(c.revision)

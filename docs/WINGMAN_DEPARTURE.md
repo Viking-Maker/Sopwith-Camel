@@ -277,6 +277,10 @@ Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 chec
 - **AG17.5 expanded flight boundaries:** DS22's live adapter delegates physics and boundary guidance to the production `Flight`/`SectorTurn`/`ground` contracts and contains no hardcoded 1.6 km boundary. AG17.5 (#105) will derive the flyable envelope from terrain bounds and expand `SectorTurn`/`Flight.tick` range handling while preserving the 4 km fallback and 20 km experiment. DS22 live departure/join and DS20 Return to Base will inherit that envelope automatically; the isolated DS21 manifest/trials remain intentionally scoped to the 1.6 km field. The Vert Galant runway/east parking plateau (`maxX + 45 = 90 m`) and taxi survey should remain unchanged for the existing route. Shared dependency and re-test note was posted on PR #105; re-run the DS22 and DS20 tests after AG17.5 lands.
 - **Device coverage:** no physical Xbox Series X, Android phone or iPad mini 4 verification was performed here. Browser evidence is Chromium emulation only.
 
+### DS27 west-apron relaunch
+
+DS27 extends this live adapter for a wingman parked at the west service spot after [shared C12 service](WINGMAN_SERVICE.md). `CombatSession.relaunchWingman()` starts `WingmanDeparture` from the actual parked pose with a `form-up` order; no east-start assumption is used. The departure controller's west-apron route waits at the clear apron position while `taxiRunway` reports actual runway/final traffic, then crosses east to the existing corridor (`x = 82`), hold-short, lineup, takeoff, climb and join sequence. A player parked off the runway still gets the existing `lead-grounded` launch hold at hold-short. The isolated DS21 manifest and east-parking trials are unchanged. See [Wingman Service](WINGMAN_SERVICE.md) for the fixed-step trace, tests, limits and screenshots.
+
 ---
 
 # DS26 - Emergency wingman response during departure
