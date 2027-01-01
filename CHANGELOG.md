@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AG20 replaces the artificial hit confirmation tick with material-specific procedural impact audio (`canvas`, `wood`, `metal`, `neutral` fallback) driven by real damage components across Target Practice, First Contact / Quick Dogfight and 2v2 patrols. Distant impacts attenuate and dull with range, cockpit/chase views balance own-airframe hits, repeated hits are deduplicated, a limiter prevents clipping and a 16-voice ceiling protects player guns/impacts. See [Impact Audio](docs/IMPACT_AUDIO.md) and `docs/tasks/AG20.md`.
+
 - DS27 connects the campaign wingman to the shared [C12 airfield service](docs/WINGMAN_SERVICE.md): a returning wingman taxis to the surveyed west-apron service spot, waits outside the runway/service zone when it is occupied or the strip is busy, retries physically after clearance, and uses the existing repair/treat/refuel/rearm jobs once per fixed tick with the player's service. Cancellation, hits, facility state, early filing, pause, loss, reload, two service cycles and one filing preserve identity, supplies and reservations; ordinary Return to Base never auto-relaunches. Typed service/rejoin actions are exposed for DS28, and requested relaunch starts from the actual parked pose with a surveyed west-apron departure route and player-priority crossing. Fixed-step trace (`63082874`, 28,506 ticks) and browser evidence are in `docs/WINGMAN_SERVICE.md` and `docs/screenshots/ds27/`.
 
 - Astra20 proposes [persistent depot damage and rebuilding](docs/TARGET_RECOVERY.md) for design review. Gameplay and save formats are unchanged.
