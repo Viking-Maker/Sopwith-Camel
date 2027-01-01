@@ -1,5 +1,9 @@
 # Project status
 
+## DS30 · Follow a replacement into the next operation
+
+On `deepseek/ds30` (PR #122) synced with `develop` including Astra21 #119. Verifies pilot loss and capture separately through filing, the squadron roll, Continue and the next launch, compared with an injured survivor. The killed and captured cases retain archived P1's career, post one unique fresh player successor (P5, 2 April 1918), inherit the patrol sector turn and control, assign only ready aircraft to the successor and surviving wingman, and avoid a second recruit or extra turn across reload and repeated filing. The injured survivor keeps P1, health 0.76 and no replacement. Added `src/campaign/replacement-continuity.test.ts` and `e2e/campaign-replacement.spec.ts` with captures in `docs/screenshots/ds30/`. No gameplay, balance or save-format changes were needed. Typecheck, lint, 526 unit tests passed (7 skipped), build, dedicated replacement browser checks (3 passed), related campaign/campaign-service/campaign-missions/squadron-roll regressions (35 passed) and the full Playwright suite (238 passed) in Chromium/SwiftShader; physical Xbox Series X, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.
+
 ## Astra21 · Picardy sortie continuity
 
 [PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.

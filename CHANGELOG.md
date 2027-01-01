@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- DS30 adds replacement continuity coverage and browser evidence for pilot loss, capture and injury across filing, squadron roll, Continue and the next launch: archived careers stay intact, one fresh successor inherits the sector and ready aircraft without duplicate recruits on reload, and an injured survivor continues without replacement. See `docs/tasks/DS30.md` and `docs/screenshots/ds30/`.
 - Astra21 verifies [Picardy sortie continuity](docs/tasks/Astra21.md) after reload for solo and paired crews. Gameplay and tuning are unchanged.
 - AG21 adds historical research and owner-review recommendations for the August 1914 opening in [AIRCRAFT.md](docs/AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review) and [CAMPAIGN.md](docs/CAMPAIGN.md#ag21--proposed-august-1914-opening-owner-review), comparing the B.E.2a vs Blériot XI/XI-2 and mapping a compressed Maubeuge (Pont-Allant) → Quévy → Maubeuge *First Orders* route. Docs only; no fleet, art, or runtime changes.
 

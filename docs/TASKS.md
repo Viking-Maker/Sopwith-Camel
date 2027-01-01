@@ -1,5 +1,9 @@
 # Work queue
 
+## DS30 - Follow a replacement into the next operation - Merged in PR #122
+
+DeepSeek track follow-up to Astra21 #119. Verifies killed, captured and injured player continuity from the live two-pilot mission through the report, squadron roll, Continue and next launch. Loss and capture archive the old career without transferring rank, medals, victories or sorties, post one unique successor for 2 April 1918, inherit the sector turn and enemy stage, assign ready aircraft to the successor and surviving wingman, and never add a second recruit on reload or repeat filing. See [Campaign](CAMPAIGN.md), `src/campaign/replacement-continuity.test.ts`, `e2e/campaign-replacement.spec.ts` and `docs/screenshots/ds30/`. Physical Xbox Series X Edge, Android phone Chrome and iPad mini 4 Safari 15 checks remain pending.
+
 ## Astra21 · Picardy sortie continuity
 
 [PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
