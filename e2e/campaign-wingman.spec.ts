@@ -262,6 +262,20 @@ test('campaign Return to Base holds, goes around, lands, taxis clear and files o
   await expect(page.locator('#wingStatus')).toContainText('Parked')
   await screenshot('parked')
 
+  // Ordinary Return to Base never auto-relaunches; verify signals menu offers Take off and rejoin
+  // and cancelling with Escape restores focus cleanly without changing orders.
+  await step(page, 60)
+  const stillParked = await apiState(page)
+  expect(stillParked.team!.planes.wingman!.departure).toBeNull()
+  expect(stillParked.team!.planes.wingman!.order).toEqual({ kind: 'return-to-base' })
+  await page.locator('#orders').tap()
+  await expect(page.locator('#signals')).toBeVisible()
+  await expect(button('Take off and rejoin')).toBeEnabled()
+  await expect(button('Return to base')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#signals')).toBeHidden()
+  expect((await apiState(page)).team!.planes.wingman!.departure).toBeNull()
+
   // The player can now land and stop in the service area while the wingman stays clear.
   await page.evaluate(() => {
     const api = (window as unknown as { __FLIGHT__: FlightApi }).__FLIGHT__

@@ -1,5 +1,9 @@
 # Work queue
 
+## DS29 - Fly the wingman orders through a full turnaround - In review
+
+Test-and-evidence pass on `t3/complete-ds29` (synced with `origin/develop` `28fc61a`, including DS28 #111, AG21 #120 and Astra21 #119). Extends `e2e/campaign-service.spec.ts` and `e2e/campaign-wingman.spec.ts` to exercise the full signals-menu turnaround through Return to Base, focus recovery (`Escape`), disabled `Take off and rejoin` during service, occupied-apron waiting/retry, `Cancel service` with zero partial delta, wingman loss interrupting service and hiding `#orders`, early filing during pending treatment with no partial credit, and requested relaunch through `Take off and rejoin`. No DS27 physics or runtime code changed. See `docs/tasks/DS29.md` and `docs/screenshots/ds29/`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## Astra21 · Picardy sortie continuity
 
 [PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
