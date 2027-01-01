@@ -28,7 +28,7 @@ See [device settings and Xbox Edge recovery](SETTINGS.md) for saved controls, de
 
 Tap to start, drag to steer, hold the right-thumb **FIRE** button while steering on touch screens, tap **Cockpit** / **Chase** to toggle views, and use the pause button for settings. In pause, use up/down to move, left/right to change values, A to activate and B to return. Use Tab and native keyboard controls as alternatives. Release boost to refill it over six seconds. See [Free Flight](FREE_FLIGHT.md), [First Shots](FIRST_SHOTS.md) and [Cockpit View](COCKPIT_VIEW.md) for quality settings, gunnery integration, cockpit camera and screenshots.
 
-In 2v2, tap **Target** or **Orders** on touch screens. Select a signal with the D-pad or arrows and A or Enter. B or Escape cancels an order. A hold consumes the tap. Choosing a formation also recalls No. 2. After losing your aircraft choose **Spectate No. 2**, **Restart patrol** or **Main menu**.
+In 2v2 or campaign flights, tap **Target** or **Orders** on touch screens, or hold **X**. Select a signal with the D-pad or arrows and A or Enter. B or Escape cancels an order. A hold consumes the tap. Choosing a formation also recalls No. 2. In campaign missions the menu is phase-aware and adds Hold position, Circle airfield, Break off attack, Defend airfield, Return, service and rejoin, eligibility-checked Take off and rejoin, and the separate Return to Base; hold X while parked in a campaign to open orders without triggering a workshop tap. See [Wingman Orders](WINGMAN_ORDERS.md). After losing your aircraft choose **Spectate No. 2**, **Restart patrol** or **Main menu**.
 
 ## Planned game controls
 
