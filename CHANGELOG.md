@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Astra21 verifies [Picardy sortie continuity](docs/tasks/Astra21.md) after reload for solo and paired crews. Gameplay and tuning are unchanged.
 - AG21 adds historical research and owner-review recommendations for the August 1914 opening in [AIRCRAFT.md](docs/AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review) and [CAMPAIGN.md](docs/CAMPAIGN.md#ag21--proposed-august-1914-opening-owner-review), comparing the B.E.2a vs Blériot XI/XI-2 and mapping a compressed Maubeuge (Pont-Allant) → Quévy → Maubeuge *First Orders* route. Docs only; no fleet, art, or runtime changes.
 
 - DS28 adds context-sensitive [wingman orders](docs/WINGMAN_ORDERS.md): short phase-aware signals for Hold position, Circle airfield, Break off attack (reused disengage), Defend airfield, separate Return to Base, Return/service/rejoin and eligibility-checked Take off and rejoin. Ground holds brake safely, airborne holds use safe non-firing orbits, conflicting controllers are locked during ground/service phases, and HUD/tactical-map No. 2 status shares concise acknowledgements. Existing DS27 C12 jobs and relaunch are orchestrated automatically; controller, keyboard and touch navigation are preserved. Chromium evidence is in `docs/screenshots/ds28/`.

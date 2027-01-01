@@ -1,5 +1,9 @@
 # Work queue
 
+## Astra21 · Picardy sortie continuity
+
+[PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
+
 ## AG21 - Verify the August 1914 opening - In review
 
 Docs-only research on `antigravity/ag21-opening-research` (PR #120). Compares the **Royal Aircraft Factory B.E.2a** (No. 2 Squadron, RFC) against the **Blériot XI / XI-2** (No. 3 Squadron, RFC) with cited museum/archival sources, maps a compressed 3–4 min *First Orders* out-and-back route (**Maubeuge / Pont-Allant → Quévy → Maubeuge**), separates documented geography/equipment from compression, fiction and unresolved claims, and recommends **19 August 1914 · No. 2 Squadron · Maubeuge (Pont-Allant) · B.E.2a** for owner review in [AIRCRAFT.md](AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review) and [CAMPAIGN.md](CAMPAIGN.md#ag21--proposed-august-1914-opening-owner-review). No fleet or art commissioned yet.

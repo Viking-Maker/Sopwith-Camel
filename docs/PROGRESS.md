@@ -1,5 +1,9 @@
 # Project status
 
+## Astra21 · Picardy sortie continuity
+
+[PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
+
 ## AG21 · Verify the August 1914 opening — In review
 
 Docs-only research on `antigravity/ag21-opening-research` (PR #120) against `develop` (`97bc86f`). Compares **B.E.2a** vs **Blériot XI / XI-2** using cited RAF Museum and airfield archive material, notes the distinction between the 1914 **Pont-Allant** landing ground at Maubeuge and the later interwar Maubeuge–Élesmes aerodrome, outlines the compressed *First Orders* out-and-back route (**Maubeuge → Quévy → Maubeuge**), separates facts from distance compression, fictional orders and unresolved claims, and recommends **19 August 1914 · No. 2 Squadron RFC · Maubeuge (Pont-Allant) · B.E.2a** for owner review in [AIRCRAFT.md](AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review) and [CAMPAIGN.md](CAMPAIGN.md#ag21--proposed-august-1914-opening-owner-review). Commissions no fleet, art, or runtime code. `git diff --check` passed; code/browser/device checks skipped as docs-only.
