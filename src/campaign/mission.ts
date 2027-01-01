@@ -7,6 +7,7 @@ import { AirfieldService, type Observation, type ServiceEvent } from '../simulat
 import { CombatSession, aircraftIds, type CombatTick } from '../simulation/combat-session'
 import { wingmanDeparturePose } from '../simulation/wingman-departure'
 import {
+  WINGMAN_SERVICE_JOBS,
   WINGMAN_SERVICE_LABELS,
   type WingmanAction,
   type WingmanRejoinBlocked,
@@ -64,6 +65,7 @@ export class CampaignMission extends FieldOperations {
   private wingFuel: number
   private wingStores: number
   private wingEvent?: ServiceEvent
+  private wingAuto?: { active: boolean; blocked: string | null }
 
   constructor(readonly campaign: Campaign, readonly mission: Mission, flight: Flight, difficulty: Difficulty) {
     const crew = assignment(campaign)
@@ -188,13 +190,48 @@ export class CampaignMission extends FieldOperations {
     return result
   }
 
+  clearWingmanAutoOrder() {
+    this.wingAuto = undefined
+  }
+
+  get wingmanAutoOrder(): { readonly active: boolean; readonly blocked: string | null } | null {
+    return this.wingAuto ? { ...this.wingAuto } : null
+  }
+
+  /** Stop manual or automatic wingman service; leaves the aircraft parked and crewed. */
   cancelWingmanService(): boolean {
     const wing = this.crew.wing
     if (!wing) return false
+    const hadAuto = !!this.wingAuto
+    this.wingAuto = undefined
     const event = this.service.cancel(wing.pilot.id)
-    if (!event) return false
+    if (!event) return hadAuto
     this.onServiceEvent(event)
     return true
+  }
+
+  /**
+   * Request the complete DS28 cycle: return to Vert Galant, run needed C12 jobs,
+   * then relaunch and rejoin. Repeated requests during the same cycle are idempotent.
+   */
+  returnServiceRejoin(): WingmanServiceBlocked | WingmanRejoinBlocked | 'departing' | 'grounded' | null {
+    const wing = this.crew.wing
+    if (!wing || this.session.solo) return 'solo'
+    const state = this.session.aircraft('wingman')
+    if (state.damage.destroyed) return 'destroyed'
+    if (this.wingAuto?.active) return null
+    const departure = this.session.wingmanDeparture
+    const returning = this.session.wingmanReturn
+    if (departure) {
+      if (departure.grounded) return 'departing'
+      if (!this.session.command('return-to-base')) return 'lost'
+    } else if (!returning) {
+      if (!this.session.command('return-to-base')) return 'not-landed'
+    } else if (returning.offField || (returning.status === 'aborted' && !returning.parked)) {
+      return 'not-landed'
+    }
+    this.wingAuto = { active: true, blocked: null }
+    return null
   }
 
   /** Typed relaunch blocker for the DS28 context-sensitive orders. */
@@ -274,6 +311,37 @@ export class CampaignMission extends FieldOperations {
     }
   }
 
+  private updateWingmanAutoOrder() {
+    const auto = this.wingAuto
+    if (!auto || !auto.active) return
+    const wing = this.crew.wing
+    if (!wing || this.session.solo) { this.wingAuto = undefined; return }
+    const state = this.session.aircraft('wingman')
+    if (state.damage.destroyed) { this.wingAuto = undefined; return }
+    if (this.session.wingmanDeparture) { this.wingAuto = undefined; return }
+    const returning = this.session.wingmanReturn
+    if (!returning) {
+      if (state.order?.kind !== 'return-to-base') this.wingAuto = undefined
+      return
+    }
+    if (!returning.parked) return
+    if (this.wingServiceJob()) return
+    for (const job of WINGMAN_SERVICE_JOBS) {
+      const reason = this.wingmanServiceBlocked(job)
+      if (reason === 'not-needed') continue
+      if (reason === null) {
+        const result = this.serviceWingman(job)
+        if (result === null) { auto.blocked = null; return }
+        auto.blocked = result
+        return
+      }
+      auto.blocked = reason
+      return
+    }
+    const blocked = this.rejoinWingman()
+    auto.blocked = blocked
+  }
+
   afterTick(tick: CombatTick) {
     for (const id of this.used) {
       if (id !== this.aircraftId && id !== this.crew.wing?.plane.id) this.service.damageFor(id)!.step(STEP_SECONDS)
@@ -294,6 +362,7 @@ export class CampaignMission extends FieldOperations {
         this.wingStores -= ammo
         this.session.limitWing(this.wingFuel > 0, this.wingStores >= volley)
       }
+      this.updateWingmanAutoOrder()
     }
     if (this.objective) return
     if (this.flight.damage!.isLost) {

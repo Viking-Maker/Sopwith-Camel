@@ -14,6 +14,7 @@ import { presets } from '../ai/tuning'
 import { WESTERN_FRONT_WORLD_SPEC } from '../world/terrain'
 import type { CountrysideWorldSpec } from '../world/types'
 import type { Contact, Role } from '../simulation/combat-session'
+import { wingmanStageLabel } from './wingman-orders'
 
 export type TacticalMapMode = Mission | 'free-flight'
 
@@ -439,9 +440,18 @@ export function createSnapshotFromMission(
   const playerRaw = readAircraft(team, 'player')
   const wingmanRaw = readAircraft(team, 'wingman')
   const wingmanService = mission.wingmanService
-  const wingman = wingmanService.job
-    ? { ...wingmanRaw, status: wingmanService.label, returningLabel: wingmanService.label }
-    : wingmanRaw
+  const liveWing = team.planes.wingman
+  const wingman = {
+    ...wingmanRaw,
+    status: wingmanStageLabel({
+      serviceLabel: wingmanService.job ? wingmanService.label : null,
+      departureLabel: liveWing.departure?.label ?? null,
+      returningLabel: liveWing.returningToBase?.label ?? null,
+      order: liveWing.order,
+      status: liveWing.status,
+    }),
+    returningLabel: null,
+  }
   const playerAltitude = game.grounded ? 0 : Math.max(0, game.clearance)
   const escortLive = mission.session.escort
   const reconLive = mission.reconProgress

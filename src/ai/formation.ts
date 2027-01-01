@@ -4,7 +4,8 @@ import type { Guidance } from './index'
 
 export type Formation = 'v' | 'echelon-left' | 'echelon-right' | 'line-abreast' | 'trail'
 export type Order =
-  | { kind: 'form-up' | 'engage-freely' | 'disengage' | 'return-to-base' }
+  | { kind: 'form-up' | 'engage-freely' | 'disengage' | 'return-to-base'
+      | 'hold-position' | 'circle-airfield' | 'defend-airfield' }
   | { kind: 'attack-my-target', targetId: string }
   | { kind: 'cover-me' | 'help-me' | 'protect', allyId: string }
 
