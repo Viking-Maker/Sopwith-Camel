@@ -2,7 +2,11 @@
 
 ## DS29 · Fly the wingman orders through a full turnaround — In review
 
-On `t3/complete-ds29` (synced with `origin/develop` `dd4f523`, including DS28 #111 and AG21 #120), extended `e2e/campaign-service.spec.ts` and `e2e/campaign-wingman.spec.ts` to cover the full signals-menu turnaround (disabled orders, focus recovery, occupied apron hold/retry, `Cancel service` zero partial delta, wingman loss interrupting service and hiding `#orders`, early filing with pending treatment, no auto-takeoff after ordinary Return, and requested relaunch via `Take off and rejoin`). DS27 physics and runtime code are unchanged. Screenshots in `docs/screenshots/ds29/`. Typecheck, lint, 521 unit tests (7 skipped), production build, and Playwright suites (`campaign-wingman`, `campaign-orders`, and `campaign-service` 4/4 after test timing/contract fixes) passed in headless Chromium/SwiftShader; physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+On `t3/complete-ds29` (synced with `origin/develop` `28fc61a`, including DS28 #111, AG21 #120 and Astra21 #119), extended `e2e/campaign-service.spec.ts` and `e2e/campaign-wingman.spec.ts` to cover the full signals-menu turnaround (disabled orders, focus recovery, occupied apron hold/retry, `Cancel service` zero partial delta, wingman loss interrupting service and hiding `#orders`, early filing with pending treatment, no auto-takeoff after ordinary Return, and requested relaunch via `Take off and rejoin`). DS27 physics and runtime code are unchanged. Screenshots in `docs/screenshots/ds29/`. Typecheck, lint, 521 unit tests (7 skipped), production build, and Playwright suites (`campaign-wingman`, `campaign-orders`, and `campaign-service` 4/4 after test timing/contract fixes) passed in headless Chromium/SwiftShader; physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## Astra21 · Picardy sortie continuity
+
+[PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
 
 ## AG21 · Verify the August 1914 opening — In review
 
