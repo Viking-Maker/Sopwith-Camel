@@ -24,7 +24,7 @@ import { attitude, groundPose } from './ground'
 import { pollController } from '../diagnostics/live/devices'
 import { createPadNavigation } from '../diagnostics/gamepad-nav'
 import { Music } from '../audio/music'
-import { createGunAudio } from '../audio/gun-sfx'
+import { classifyImpactMaterial, createGunAudio } from '../audio/gun-sfx'
 import { Flight } from './simulation'
 import { readControls } from './input'
 import { createView } from './view'
@@ -515,6 +515,7 @@ async function start() {
   const setCameraMode = (next: CameraMode, persist = true) => {
     cameraMode = next
     view.setCameraMode(next)
+    gunAudio.setCameraMode(next)
     cameraSelect.value = next
     cameraBtn.setAttribute('aria-pressed', String(next === 'cockpit'))
     cameraBtn.setAttribute('aria-label', next === 'cockpit' ? 'Switch to chase view' : 'Toggle cockpit view')
@@ -1648,7 +1649,11 @@ async function start() {
     }
     for (const shot of shots) gunAudio.playShot(shot.gun, shot.tracer)
     for (const impact of impacts) {
-      if (impact.targetId) gunAudio.playTargetHit(impact.destroyedTarget)
+      if (!impact.targetId) continue
+      // Enemy aircraft hits play once via encounter damageApplied with real component material.
+      if (encounter.active && impact.targetId === encounter.enemyDamage.aircraftId) continue
+      const { distance, pan } = spatial(impact.position)
+      gunAudio.playTargetHit(impact.destroyedTarget, distance, pan, `balloon:${impact.projectileId}:${impact.targetId}`)
     }
     if (overheatJustTriggered) gunAudio.playOverheat()
 
@@ -1657,18 +1662,28 @@ async function start() {
       if (eEvents.shots.length > 0 || eEvents.impacts.length > 0) {
         view.ingestGunEvents(eEvents.shots, eEvents.impacts)
       }
+      const dist = encounter.lastSeparationMeters
       if (eEvents.damageApplied.length > 0) {
         view.ingestDamageEvents(eEvents.damageApplied)
         for (const dmg of eEvents.damageApplied) {
-          if (dmg.aircraftId === encounter.playerDamage.aircraftId) gunAudio.playWoodFabricDamage()
-          if (dmg.newlyDestroyed) gunAudio.playStructuralFailure()
+          const onPlayer = dmg.aircraftId === encounter.playerDamage.aircraftId
+          const { distance, pan } = onPlayer ? { distance: 0, pan: 0 } : spatial(dmg.worldHit)
+          const hitKey = `${dmg.aircraftId}:${Math.round(dmg.worldHit.x * 4)}:${Math.round(dmg.worldHit.y * 4)}:${Math.round(dmg.worldHit.z * 4)}:${dmg.component}`
+          gunAudio.playImpact({
+            material: classifyImpactMaterial(dmg.component),
+            onPlayer,
+            distanceMeters: distance,
+            pan,
+            hitKey,
+            targetId: dmg.aircraftId,
+            seed: Math.round(Math.abs(dmg.localHit.x * 97 + dmg.localHit.y * 193 + dmg.localHit.z * 389)),
+          })
+          if (dmg.newlyDestroyed) {
+            gunAudio.playStructuralFailure(onPlayer ? 0 : distance, onPlayer ? 0 : pan)
+          }
         }
       }
-      const dist = encounter.lastSeparationMeters
       for (const shot of eEvents.shots) gunAudio.playEnemyShot(shot.gun, shot.tracer, dist)
-      for (const impact of eEvents.impacts) {
-        if (impact.targetId === encounter.playerDamage.aircraftId) gunAudio.playIncomingHit()
-      }
       for (const nm of eEvents.nearMisses) {
         gunAudio.playNearMiss(nm.distanceMeters)
       }
@@ -1726,11 +1741,33 @@ async function start() {
         gunAudio.playEnemyShot(shot.gun, shot.tracer, distance, pan, shot.shooterId)
       }
     }
-    for (const hit of tick.hits) if (hit.event.targetId === team.observer.id) gunAudio.playIncomingHit()
+    for (const hit of tick.hits) {
+      const onPlayer = hit.event.targetId === team.observer.id
+      const { distance, pan } = onPlayer ? { distance: 0, pan: 0 } : spatial(hit.applied.worldHit)
+      gunAudio.playImpact({
+        material: classifyImpactMaterial(hit.applied.component),
+        onPlayer,
+        distanceMeters: distance,
+        pan,
+        hitKey: `${hit.event.projectileId}:${hit.event.targetId}`,
+        targetId: hit.event.targetId,
+        seed: hit.event.projectileId,
+      })
+    }
     for (const loss of tick.losses) {
       const role = roles.find(r => team?.planes[r].id === loss.aircraftId)
-      if (role) view.breakup(team.session.aircraft(role).state.position, loss.cause === 'burning')
-      if (loss.aircraftId === team.observer.id) gunAudio.playStructuralFailure()
+      if (role) {
+        const pos = team.session.aircraft(role).state.position
+        view.breakup(pos, loss.cause === 'burning')
+        if (loss.aircraftId === team.observer.id) {
+          gunAudio.playStructuralFailure(0, 0)
+        } else {
+          const { distance, pan } = spatial(pos)
+          gunAudio.playStructuralFailure(distance, pan)
+        }
+      } else if (loss.aircraftId === team.observer.id) {
+        gunAudio.playStructuralFailure(0, 0)
+      }
     }
   }
 
@@ -2035,6 +2072,7 @@ async function start() {
         damageEffects: view.damageEffectsStats(),
         visualDamage: view.visualDamageStats(),
         pilotPosture: view.pilotPostureStats(),
+        audio: gunAudio.getStats(),
         render: view.renderInfo(),
         gunsight: view.gunsight,
         cameraMode: view.cameraMode,

@@ -1,8 +1,12 @@
 # Project status
 
-## DS28 · Context-sensitive wingman orders — In review
+## DS28 · Context-sensitive wingman orders · PR #111
 
 On `deepseek/ds28` synced with `develop` (including merged DS27 #109) and building on the service/relaunch seams. The existing signals menu now presents short, phase-aware orders: Hold position (ground departure braking or airborne safe orbit), Circle airfield, Break off attack (reused `disengage`), Defend airfield, plain Return to Base kept separately, Return, service and rejoin, and eligibility-checked Take off and rejoin. New airborne orders cancel/replace the previous controller safely, ground/touchdown/taxi/service phases lock conflicting switches, and the shared HUD/tactical-map label reports concise acknowledgements and live No. 2 status without restoring the removed warning banner. Touch, keyboard, D-pad/confirm/back and desktop ground X-hold access are covered. `CampaignMission` orchestrates the existing DS27 C12 jobs and relaunch; no fire, launching or supply/damage change occurs outside completed jobs. New unit/integration tests and `e2e/campaign-orders.spec.ts` evidence (screenshots in `docs/screenshots/ds28/`) are documented in [Wingman Orders](WINGMAN_ORDERS.md). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## AG20 · Realistic impact sounds and audio refinement — In review
+
+On `antigravity/ag20-impact-audio` synced with latest `develop` (`0c5bbb1`, including DS27 #109), replaces the artificial sine-wave hit confirmation tick and duplicate player-hit playback with material-specific procedural Web Audio impact synthesis (`canvas`, `wood`, `metal`, and `neutral` fallback) driven by real `DamageComponent` hit events across Target Practice, First Contact / Quick Dogfight, and 2v2 patrols. Adds smooth distance attenuation with atmospheric low-pass darkening and stereo panning, cockpit vs chase balance, deterministic per-hit variation, bounded `hitKey` deduplication (checked after verifying the AudioContext is running), a `DynamicsCompressorNode` limiter on the SFX bus, and a `16`-voice ceiling that protects player shots and player impacts while tracking peak concurrent voices. Existing music, approved Xbox mix, weapons, scoring, and damage are unchanged. See [IMPACT_AUDIO.md](IMPACT_AUDIO.md). Typecheck, lint, 508 unit tests (7 skipped), build and targeted Chromium regressions (`gunnery`, `first-contact`, `aircraft-damage`, `patrol`; 8 passed) passed locally; physical Xbox Series X, Android phone, and iPad mini 4 checks remain pending.
 
 ## DS27 - Service and relaunch the campaign wingman - In review
 

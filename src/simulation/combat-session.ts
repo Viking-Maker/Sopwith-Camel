@@ -432,6 +432,7 @@ export class CombatSession {
 
   formation(layout: Layout) {
     if (this.solo || !this.canDirect || this.wingmanLanded || this.member('wingman').damage.isDestroyed) return false
+    if (this.returnPhaseLocked()) return false
     this.sim.formation(PLAYER_TEAM, layout)
     return true
   }
@@ -450,6 +451,7 @@ export class CombatSession {
     const wing = aircraftIds.wingman
     const target = this.sim.aircraft.get(wing)
     if (!target || target.damage.isDestroyed) return false
+    if (this.returnPhaseLocked()) return kind === 'return-to-base' && target.order.kind === kind
     if (kind === 'hold-position') {
       // Repeated command is idempotent and never resets an existing hold or orbit.
       if (target.order.kind === kind) return true
@@ -460,14 +462,10 @@ export class CombatSession {
           return true
         }
         this.departureSystem.stop()
-        if (this.returnSystem?.active) {
-          if (this.returnPhaseLocked()) return false
-          this.returnSystem.cancel()
-        }
+        this.returnSystem?.cancel()
         return this.sim.command(wing, { kind })
       }
       if (this.returnSystem?.active) {
-        if (this.returnPhaseLocked()) return false
         this.returnSystem.cancel()
       } else if (target.state.position.y - this.terrain(target.state.position.x, target.state.position.z) <= 2) {
         return false
@@ -483,10 +481,7 @@ export class CombatSession {
         if (this.departureSystem.grounded) return false
         this.departureSystem.stop()
       }
-      if (this.returnSystem?.active) {
-        if (this.returnPhaseLocked()) return false
-        this.returnSystem.cancel()
-      }
+      this.returnSystem?.cancel()
       return this.sim.command(wing, { kind })
     }
     let accepted: boolean

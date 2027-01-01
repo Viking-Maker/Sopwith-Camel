@@ -1,8 +1,12 @@
 # Work queue
 
-## DS28 · Context-sensitive wingman orders · In review
+## DS28 · Context-sensitive wingman orders · PR #111
 
 DeepSeek track follow-up to DS26 and merged DS27. The signals menu now filters by No. 2's live phase and offers Hold position (ground braking or safe orbit), Circle airfield, Break off attack (reusing `disengage`), Defend airfield, plain Return to Base separately, Return, service and rejoin, and eligibility-gated Take off and rejoin while keeping the airborne menu short and the existing controller bindings. Touch/keyboard/Xbox D-pad/confirm/back work in the menu; HUD and tactical map share concise acknowledgements and consistent No. 2 status; controller locking covers takeoff, touchdown, taxi and service. Added pure menu/simulation/campaign regression tests and Chromium evidence in [Wingman Orders](WINGMAN_ORDERS.md), `docs/screenshots/ds28/` and `e2e/campaign-orders.spec.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## AG20 - Realistic impact sounds and audio refinement - In review
+
+Implemented on `antigravity/ag20-impact-audio` (PR #101) synced with `develop` `0c5bbb1`. Material-specific procedural Web Audio impacts (`canvas`, `wood`, `metal`, `neutral` fallback) replace the sine-wave confirmation tick, with distance attenuation, stereo panning, cockpit/chase balance, deterministic variation, deduplicated playback, a limiter and a 16-voice distant ceiling protecting player guns and impacts. See [Impact Audio](IMPACT_AUDIO.md), `docs/tasks/AG20.md` and `src/audio/gun-sfx.test.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
 
 ## DS27 - Service and relaunch the campaign wingman - In review
 
