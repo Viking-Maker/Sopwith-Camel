@@ -85,6 +85,7 @@ export class Sortie {
   private readonly roster = new Map<string, Aircraft>()
   private readonly layouts = new Map<string, Layout>()
   private readonly used = new Set<string>()
+  private readonly anchors = new Map<string, { x: number, z: number }>()
   private dirty = true
   tick = 0
   paused = false
@@ -108,6 +109,9 @@ export class Sortie {
     const a = equip(spec, this.sectorSizeMeters)
     this.roster.set(a.id, a)
     this.used.add(a.id)
+    if (a.order.kind === 'hold-position') {
+      this.anchors.set(a.id, { x: a.state.position.x, z: a.state.position.z })
+    }
     this.dirty = true
     return a
   }
@@ -121,6 +125,7 @@ export class Sortie {
     this.roster.clear()
     this.layouts.clear()
     this.used.clear()
+    this.anchors.clear()
     this.overlaps.clear()
     this.hits.length = this.tick = 0
     this.paused = false
@@ -136,6 +141,13 @@ export class Sortie {
   command(id: string, order: Order) {
     const a = this.roster.get(id)
     if (!a || a.damage.isDestroyed) return false
+    if (order.kind === 'hold-position') {
+      if (a.order.kind !== 'hold-position' || !this.anchors.has(id)) {
+        this.anchors.set(id, { x: a.state.position.x, z: a.state.position.z })
+      }
+    } else {
+      this.anchors.delete(id)
+    }
     a.order = { ...order }
     this.dirty = true
     return true
@@ -160,7 +172,28 @@ export class Sortie {
       if (critical(a)) continue
       if (order.kind === 'return-to-base') a.status = 'returning'
       else if (order.kind === 'disengage') a.status = 'disengaging'
-      else if (order.kind !== 'form-up') {
+      else if (order.kind === 'hold-position' || order.kind === 'circle-airfield') {
+        a.status = 'holding'
+      } else if (order.kind === 'defend-airfield') {
+        let best = Infinity
+        for (const id of a.contacts) {
+          const enemy = this.roster.get(id)!
+          const threat = Math.hypot(enemy.state.position.x - a.base.x, enemy.state.position.z - a.base.z)
+          if (threat > 900) continue
+          const score = a.state.position.distanceTo(enemy.state.position) +
+            threat * 0.35 + (claims.get(id) ?? 0) * 600 - (id === previous ? 160 : 0)
+          if (score < best) {
+            best = score
+            a.targetId = id
+          }
+        }
+        if (a.targetId) {
+          a.status = 'engaging'
+          claims.set(a.targetId, (claims.get(a.targetId) ?? 0) + 1)
+        } else {
+          a.status = 'holding'
+        }
+      } else if (order.kind !== 'form-up') {
         const defended = 'allyId' in order ? this.roster.get(order.allyId) : undefined
         const requested = 'targetId' in order ? this.roster.get(order.targetId) : undefined
         if (('allyId' in order && (!defended || defended.team !== a.team || defended.damage.isDestroyed)) ||
@@ -201,6 +234,15 @@ export class Sortie {
       const from = threat ? this.roster.get(threat)!.state.position : this.area
       return { course: Math.atan2(p.x - from.x, from.z - p.z), elevation: 0.08, throttle: 1 }
     }
+    if (a.order.kind === 'hold-position' && !a.targetId) {
+      a.stationError = null
+      const anchor = this.anchors.get(a.id) ?? { x: a.base.x, z: a.base.z }
+      return this.orbit(a, anchor, 320)
+    }
+    if ((a.order.kind === 'circle-airfield' || a.order.kind === 'defend-airfield') && !a.targetId) {
+      a.stationError = null
+      return this.orbit(a, a.base, a.order.kind === 'circle-airfield' ? 450 : 360)
+    }
     if (a.targetId) return
     const escort = 'allyId' in a.order && a.status !== 'lost-assignment' ? a.order.allyId : a.leaderId
     if (escort === a.id) {
@@ -214,6 +256,37 @@ export class Sortie {
       a.status = a.stationError < 10 ? 'holding' : 'forming'
     }
     return join(a.state, leader, offset, a.config)
+  }
+
+  private orbit(a: Aircraft, center: { x: number, z: number }, radius: number): Guidance {
+    const p = a.state.position
+    const dx = p.x - center.x, dz = p.z - center.z
+    const distance = Math.max(1, Math.hypot(dx, dz))
+    const nose = new Vector3(0, 0, -1).applyQuaternion(a.state.orientation)
+    const heading = Math.atan2(nose.x, -nose.z)
+    const tangentA = Math.atan2(dz / distance, dx / distance)
+    const tangentB = Math.atan2(-dz / distance, -dx / distance)
+    const turn = (angle: number) => Math.abs(Math.atan2(Math.sin(angle - heading), Math.cos(angle - heading)))
+    const tangent = turn(tangentA) <= turn(tangentB) ? tangentA : tangentB
+    const radial = Math.max(-1, Math.min(1, (distance - radius) / Math.max(60, radius * 0.5)))
+    const toward = Math.atan2(-dx, dz) // course toward the orbit center
+    let vx = Math.sin(tangent)
+    let vz = -Math.cos(tangent)
+    const tx = Math.sin(toward), tz = -Math.cos(toward)
+    vx += tx * radial * 0.9
+    vz += tz * radial * 0.9
+    const course = Math.atan2(vx, -vz)
+    let terrainMax = this.terrain(center.x, center.z)
+    for (const [ox, oz] of [[radius, 0], [-radius, 0], [0, radius], [0, -radius],
+      [radius * 0.7, radius * 0.7], [-radius * 0.7, radius * 0.7],
+      [radius * 0.7, -radius * 0.7], [-radius * 0.7, -radius * 0.7]] as const) {
+      terrainMax = Math.max(terrainMax, this.terrain(center.x + ox, center.z + oz))
+    }
+    const floor = terrainMax + 120
+    const targetY = Math.max(p.y, floor)
+    const elevation = Math.max(-0.18, Math.min(0.24, (targetY - p.y) / 110))
+    const throttle = Math.max(0.35, Math.min(0.9, 0.64 + (30 - a.state.speed) * 0.035))
+    return { course, elevation, throttle }
   }
 
   step(manual?: ReadonlyMap<string, Controls>) {
