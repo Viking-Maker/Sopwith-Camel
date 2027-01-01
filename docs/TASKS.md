@@ -2,7 +2,11 @@
 
 ## DS29 - Fly the wingman orders through a full turnaround - In review
 
-Test-and-evidence pass on `t3/complete-ds29` (synced with `origin/develop` `650d708`, including DS28 #111). Extends `e2e/campaign-service.spec.ts` and `e2e/campaign-wingman.spec.ts` to exercise the full signals-menu turnaround through Return to Base, focus recovery (`Escape`), disabled `Take off and rejoin` during service, occupied-apron waiting/retry, `Cancel service` with zero partial delta, wingman loss interrupting service and hiding `#orders`, early filing during pending treatment with no partial credit, and requested relaunch through `Take off and rejoin`. No DS27 physics or runtime code changed. See `docs/tasks/DS29.md` and `docs/screenshots/ds29/`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+Test-and-evidence pass on `t3/complete-ds29` (synced with `origin/develop` `dd4f523`, including DS28 #111 and AG21 #120). Extends `e2e/campaign-service.spec.ts` and `e2e/campaign-wingman.spec.ts` to exercise the full signals-menu turnaround through Return to Base, focus recovery (`Escape`), disabled `Take off and rejoin` during service, occupied-apron waiting/retry, `Cancel service` with zero partial delta, wingman loss interrupting service and hiding `#orders`, early filing during pending treatment with no partial credit, and requested relaunch through `Take off and rejoin`. No DS27 physics or runtime code changed. See `docs/tasks/DS29.md` and `docs/screenshots/ds29/`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
+## AG21 - Verify the August 1914 opening - In review
+
+Docs-only research on `antigravity/ag21-opening-research` (PR #120). Compares the **Royal Aircraft Factory B.E.2a** (No. 2 Squadron, RFC) against the **Blériot XI / XI-2** (No. 3 Squadron, RFC) with cited museum/archival sources, maps a compressed 3–4 min *First Orders* out-and-back route (**Maubeuge / Pont-Allant → Quévy → Maubeuge**), separates documented geography/equipment from compression, fiction and unresolved claims, and recommends **19 August 1914 · No. 2 Squadron · Maubeuge (Pont-Allant) · B.E.2a** for owner review in [AIRCRAFT.md](AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review) and [CAMPAIGN.md](CAMPAIGN.md#ag21--proposed-august-1914-opening-owner-review). No fleet or art commissioned yet.
 
 ## DS28 · Context-sensitive wingman orders · PR #111
 

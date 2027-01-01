@@ -129,3 +129,44 @@ Suggested starting times in seconds: resupply or switch 3, minor repair 5, pilot
 - On death or capture, record the pilot's fate, name, portrait, rank, medals, victories, sorties and favorite aircraft. Introduce a fresh recruit. Preserve date, territory, aircraft, surviving wingmen, reputation, damaged targets and enemy aces. Never transfer personal rank or kills.
 - Progress from rookie to regular, experienced pilot, flight leader and squadron commander. Unlock wingman choice, aircraft assignment, formation size, rest and mission priority. Keep automatic assignments available.
 - Track individual wingmen and enemy rivals across encounters. Report promotions, losses, returning rivals, repairs and strategic shifts in the newspaper. Distinguish fictional reports from documented historical context.
+
+## AG21 · Proposed August 1914 opening (Owner review)
+
+> **Status:** Research recommendation only. Keeps the playable 1918 Picardy testbed unchanged and commissions no runtime, fleet, or art changes. Await owner approval of date, unit, field, and aircraft before starting Astra25 / AG25 / AG26.
+
+### Recommended opening
+
+| Element | Recommendation | Historical basis |
+| --- | --- | --- |
+| **Date** | **19 August 1914** | First official RFC wartime aerial reconnaissance flights over Belgium. |
+| **Unit** | **No. 2 Squadron, RFC** | Commanded by Major C. J. Burke; standardized on the B.E.2a (see [AIRCRAFT.md](AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review)). |
+| **Operating field** | **Maubeuge, France** (Pont-Allant landing ground) | Pre-war French military landing ground used as a BEF/RFC forward hub prior to the Battle of Mons (23 Aug) and the Great Retreat / Siege of Maubeuge (24 Aug). Distinct from the later 1930s Maubeuge–Élesmes aerodrome. |
+| **Aircraft** | **Royal Aircraft Factory B.E.2a** (unarmed) | Two-seat tractor biplane, observer in front, pilot in rear, ~70 mph (112 km/h) top speed, wing warping. |
+| **First sortie** | *First Orders* (out-and-back reconnaissance) | Short flight north from Maubeuge to observe a village on the approach toward Mons and return to land. |
+
+### Out-and-back route: *First Orders*
+
+```text
+Maubeuge (Pont-Allant)  ──[north, ~2.0–2.5 km in game]──▶  Quévy (observation village)
+      ▲                                                               │
+      └────────────────────[south, ~2.0–2.5 km in game]───────────────┘
+```
+
+- **Target flight time:** **3–4 minutes** including takeoff, climb, brief observation orbit/pass (observer confirms automatically when within radius at suitable altitude), return leg, and landing at Maubeuge.
+- **Flight math sanity check:** At ~70 mph (~31 m/s) cruise, a compressed **~4.5 km round trip** (2.25 km north to Quévy, 2.25 km south to Maubeuge) takes ~2.4 minutes in level flight, leaving ~1–1.5 minutes for takeoff roll, turn, observation pass, and generous landing approach — matching the 3–4 minute target in [ROADMAP.md](ROADMAP.md#chapter-1--the-dawn-of-air-warfare).
+- **Real-world corridor:** Quévy lies roughly **12 km** north of Maubeuge along the cross-border road corridor toward **Ciply / Harmignies** and **Mons** (~21–22 km direct road distance from Maubeuge). The **Sambre** river valley lies south/near Maubeuge; the **Mons–Condé Canal** lies immediately north of Mons (contested during the Battle of Mons on 23 August).
+
+### Separating fact, compression, fiction, and unresolved claims
+
+| Category | What belongs here |
+| --- | --- |
+| **Documented geography & equipment** | Maubeuge (Pont-Allant landing ground) as an RFC forward base in mid-August 1914; Mons ~21–22 km north across the Belgian border; Quévy (~12 km north of Maubeuge), Ciply, and Harmignies along the approach; No. 2 Squadron RFC equipped with unarmed 70 hp Renault B.E.2a biplanes; 19 August 1914 as the first RFC operational reconnaissance day; German *Taube* monoplanes operated by *Feldflieger-Abteilungen* with 1st Army and infantry rifle fire as realistic early hazards. |
+| **Compressed distance** | Scaling the ~12 km real-world Maubeuge–Quévy leg down to **~2.0–2.5 km** in-game (within the existing 4 km–8 km sector scale) so a ~70 mph aircraft completes the out-and-back sortie in **3–4 minutes** including takeoff and landing. |
+| **Fictional orders** | Assigning the player's specific rookie crew to observe Quévy as a lone, calm *First Orders* checkout flight; automatic observer confirmation after a few seconds near the village without manual camera or sketching mechanics; generous landing tolerance prompts; simplified absence of weather/mechanical abort rolls on the first sortie. |
+| **Unresolved claims** | Exact 1914 runway/grass-field dimensions, tent placements, and surrounding tree lines at **Pont-Allant** (do not conflate with interwar Maubeuge–Élesmes); which specific German *Feldflieger-Abteilung* detachment flew opposite No. 2 Squadron on 19 August specifically; exact individual B.E.2a airframe serial number and crew assigned to a village route near Quévy on that date; whether No. 2 Squadron's 19 August sortie departed Maubeuge itself or a nearby staging strip (sources place initial RFC ops across the BEF forward hubs around Maubeuge). |
+
+### Owner decision needed
+
+Before opening Astra25 / AG25 / AG26, confirm:
+1. Accept **19 August 1914 · No. 2 Squadron RFC · Maubeuge (Pont-Allant) · B.E.2a** for *First Orders*?
+2. Accept **Quévy** as the compressed (~2.0–2.5 km) observation village north of Maubeuge?
