@@ -313,6 +313,13 @@ describe('DS20 wingman Return to Base', () => {
       const snapBefore = before.returningToBase!
       if (!obstructing && blockedAt < 0 && snapBefore.controllerPhase === 'final' &&
           before.state.position.y - surface(before.state.position.x, before.state.position.z) <= 30) {
+        expect(s.command('return-to-base')).toBe(true)
+        for (const command of ['form-up', 'hold-position', 'circle-airfield', 'defend-airfield'] as const) {
+          expect(s.command(command)).toBe(false)
+        }
+        expect(s.formation({ shape: 'trail', spacing: 60 })).toBe(false)
+        expect(s.wingmanReturn).toEqual(snapBefore)
+        expect(s.aircraft('wingman').order?.kind).toBe('return-to-base')
         obstructing = true
         blockedAt = s.tick
       }
