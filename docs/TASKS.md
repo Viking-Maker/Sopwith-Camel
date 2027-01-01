@@ -1,5 +1,9 @@
 # Work queue
 
+## AG20 - Realistic impact sounds and audio refinement - In review
+
+Implemented on `antigravity/ag20-impact-audio` (PR #101) synced with `develop` `0c5bbb1`. Material-specific procedural Web Audio impacts (`canvas`, `wood`, `metal`, `neutral` fallback) replace the sine-wave confirmation tick, with distance attenuation, stereo panning, cockpit/chase balance, deterministic variation, deduplicated playback, a limiter and a 16-voice distant ceiling protecting player guns and impacts. See [Impact Audio](IMPACT_AUDIO.md), `docs/tasks/AG20.md` and `src/audio/gun-sfx.test.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## DS27 - Service and relaunch the campaign wingman - In review
 
 DeepSeek track follow-up to DS22/DS26. A returning wingman taxis from the runway to the surveyed west service spot `(-60, -30)`, waits clear of the strip/outside the service zone at `(70, -30)` when occupied, and retries physically after clearance. Shared C12 service advances once per fixed tick for player and wingman; repair/treat/refuel/rearm keep identities, inventories and durations; cancellation, hits, facility destruction/damage, early filing, pause, loss, reload and double reservations are covered. Typed service/rejoin actions and snapshot are exposed for DS28; requested relaunch starts from the actual parked pose with a surveyed west-apron route and player-priority runway crossing. See [Wingman Service](WINGMAN_SERVICE.md), `docs/tasks/DS27.md`, `docs/screenshots/ds27/` and the fixed-step trace (`DS27_TRACE=1 npx vitest run src/campaign/wingman-service-trace.test.ts --reporter=verbose --silent=false`). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
