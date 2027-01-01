@@ -10,6 +10,7 @@ import { currentPilot, newCampaign, resolveMission } from './campaign'
 import { CampaignMission } from './mission'
 import { orders, type Mission } from './orders'
 import { recruit } from './personnel'
+import { buildStrategicStakes } from './presentation/strategic-stakes'
 import { isCampaign, loadCampaigns, saveMission, saveNew, saveOutcome } from './storage'
 
 const model = createSopwithCamel({ detailLevel: 'low' })
@@ -250,4 +251,46 @@ test('migration preserves a v1 history and rejects corrupted supplies, damage an
   currentPilot(next).health = 0
   expect(isCampaign(next)).toBe(false)
   expect(isCampaign((await loadCampaigns()).campaigns.find(slot => slot.id === c.id))).toBe(true)
+})
+
+test.each([1, 2])('Picardy continuity across three filings with %i pilot(s)', async size => {
+  let c = create('continuity-' + size)
+  c.aircraft = c.aircraft.slice(0, size)
+  await saveNew(c)
+  const reload = async () => (await loadCampaigns()).campaigns.find(slot => slot.id === c.id)!
+  for (const [kind, objective, date, control, stage] of [
+    ['defence', 'failed', '1918-04-02', 35, 1],
+    ['patrol', 'withdrawn', '1918-04-03', 34, 1],
+    ['intercept', 'completed', '1918-04-04', 39, 0],
+  ] as const) {
+    const { m, flight, advance, land } = launch(kind, c)
+    expect(m.session.solo).toBe(size === 1)
+    advance(420, { pitch: .2, power: 1 })
+    if (kind === 'defence') flight.state.position.set(1050, 300, 0)
+    if (kind === 'intercept') m.session.aircraft('enemyLead').state.position.y = -10
+    advance(2)
+    land()
+    const report = m.result()
+    expect(report.crew).toHaveLength(size)
+    expect(report).toMatchObject({ id: 'mission-' + c.revision + '-' + kind, objective })
+    const filed = await saveMission(c.id, c.revision, report)
+    expect(filed).toMatchObject({ date, revision: c.revision + 1, battlefield: { control } })
+    expect(filed.history).toHaveLength(c.history.length + size)
+    expect(filed.sectorTurns).toHaveLength((c.sectorTurns?.length ?? 0) + 1)
+    expect(filed.sectorTurns!.at(-1)).toMatchObject({
+      missionId: report.id, objective, startControl: c.battlefield.control, endControl: control,
+      startStage: c.sectorTurns?.at(-1)?.endStage ?? 0, endStage: stage,
+    })
+    const saved = await reload()
+    expect(saved).toEqual(filed)
+    expect(await saveMission(c.id, c.revision, report)).toEqual(saved)
+    await expect(saveMission(c.id, c.revision, { ...report, id: report.id + '-other' }))
+      .rejects.toThrow('Campaign changed')
+    c = await reload()
+    expect(c).toEqual(saved)
+    expect(buildStrategicStakes(c)).toMatchObject({ control, enemyStage: stage, enemyAdvanceMetres: stage * 75 })
+    const next = launch('patrol', c).m
+    expect(next.session.aircraft('enemyLead').state.position.z).toBe(orders.patrol.z + stage * 75)
+    expect(next.pauseGuidance().includes('75 m closer')).toBe(stage === 1)
+  }
 })

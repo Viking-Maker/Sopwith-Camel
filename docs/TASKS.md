@@ -1,5 +1,9 @@
 # Work queue
 
+## Astra21 · Picardy sortie continuity
+
+[PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
+
 ## DS28 · Context-sensitive wingman orders · PR #111
 
 DeepSeek track follow-up to DS26 and merged DS27. The signals menu now filters by No. 2's live phase and offers Hold position (ground braking or safe orbit), Circle airfield, Break off attack (reusing `disengage`), Defend airfield, plain Return to Base separately, Return, service and rejoin, and eligibility-gated Take off and rejoin while keeping the airborne menu short and the existing controller bindings. Touch/keyboard/Xbox D-pad/confirm/back work in the menu; HUD and tactical map share concise acknowledgements and consistent No. 2 status; controller locking covers takeoff, touchdown, taxi and service. Added pure menu/simulation/campaign regression tests and Chromium evidence in [Wingman Orders](WINGMAN_ORDERS.md), `docs/screenshots/ds28/` and `e2e/campaign-orders.spec.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.

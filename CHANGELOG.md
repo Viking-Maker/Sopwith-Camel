@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Astra21 verifies [Picardy sortie continuity](docs/tasks/Astra21.md) after reload for solo and paired crews. Gameplay and tuning are unchanged.
 - DS28 adds context-sensitive [wingman orders](docs/WINGMAN_ORDERS.md): short phase-aware signals for Hold position, Circle airfield, Break off attack (reused disengage), Defend airfield, separate Return to Base, Return/service/rejoin and eligibility-checked Take off and rejoin. Ground holds brake safely, airborne holds use safe non-firing orbits, conflicting controllers are locked during ground/service phases, and HUD/tactical-map No. 2 status shares concise acknowledgements. Existing DS27 C12 jobs and relaunch are orchestrated automatically; controller, keyboard and touch navigation are preserved. Chromium evidence is in `docs/screenshots/ds28/`.
 - AG20 replaces the artificial hit confirmation tick with material-specific procedural impact audio (`canvas`, `wood`, `metal`, `neutral` fallback) driven by real damage components across Target Practice, First Contact / Quick Dogfight and 2v2 patrols. Distant impacts attenuate and dull with range, cockpit/chase views balance own-airframe hits, repeated hits are deduplicated, a limiter prevents clipping and a 16-voice ceiling protects player guns/impacts. See [Impact Audio](docs/IMPACT_AUDIO.md) and `docs/tasks/AG20.md`.
 

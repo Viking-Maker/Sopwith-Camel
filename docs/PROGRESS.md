@@ -1,5 +1,9 @@
 # Project status
 
+## Astra21 · Picardy sortie continuity
+
+[PR #119](https://github.com/Viking-Maker/Sopwith-Camel/pull/119) adds a [six-filing regression trace](tasks/Astra21.md) for solo and paired crews across failure, withdrawal and victory. Reload, duplicate and stale filings preserve the expected inventory, briefing and next enemy position. Physical checks remain pending.
+
 ## DS28 · Context-sensitive wingman orders · PR #111
 
 On `deepseek/ds28` synced with `develop` (including merged DS27 #109) and building on the service/relaunch seams. The existing signals menu now presents short, phase-aware orders: Hold position (ground departure braking or airborne safe orbit), Circle airfield, Break off attack (reused `disengage`), Defend airfield, plain Return to Base kept separately, Return, service and rejoin, and eligibility-checked Take off and rejoin. New airborne orders cancel/replace the previous controller safely, ground/touchdown/taxi/service phases lock conflicting switches, and the shared HUD/tactical-map label reports concise acknowledgements and live No. 2 status without restoring the removed warning banner. Touch, keyboard, D-pad/confirm/back and desktop ground X-hold access are covered. `CampaignMission` orchestrates the existing DS27 C12 jobs and relaunch; no fire, launching or supply/damage change occurs outside completed jobs. New unit/integration tests and `e2e/campaign-orders.spec.ts` evidence (screenshots in `docs/screenshots/ds28/`) are documented in [Wingman Orders](WINGMAN_ORDERS.md). Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
