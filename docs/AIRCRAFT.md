@@ -78,3 +78,43 @@ Measured via `/hangar/` (`getStats()` and `THREE.WebGLRenderer.info.render`, on-
 4. National Air and Space Museum (F.1 B6291) and Royal Air Force Museum London (F.1 F6314) archival specifications.
 5. Air Board Drawing AB644 (2.59 m Clerget 9B propeller) and Palmer Aero 700 × 75 mm tire specifications.
 
+## AG21 · August 1914 opening candidate (Owner review)
+
+> **Status:** Research recommendation only. **No fleet, 3D model, cockpit, or art assets are commissioned yet.** Await owner approval before starting Astra25 / AG25.
+
+To open [Chapter 1 — The Dawn of Air Warfare](ROADMAP.md#chapter-1--the-dawn-of-air-warfare) in August 1914 without depending on a late-war fighter, this comparison evaluates two documented Royal Flying Corps (RFC) reconnaissance aircraft that both participated in the RFC's opening operational reconnaissance on **19 August 1914** ([RAF Museum](https://www.rafmuseum.org.uk/blog/a-few-of-the-first-the-rfc-august-1914/)).
+
+### Side-by-side comparison: B.E.2a vs Blériot XI / XI-2
+
+| Criterion | Royal Aircraft Factory B.E.2a | Blériot XI / XI-2 (Militaire) |
+| --- | --- | --- |
+| **Date in service** | August 1914 (crossed Channel 13 Aug 1914; active ops 19 Aug 1914) | August 1914 (pre-war monoplane; active ops 19 Aug 1914 alongside B.E.2a) |
+| **Unit** | **No. 2 Squadron, RFC** (also No. 4 Sqn; both standardized on B.E.2a) | **No. 3 Squadron, RFC** (mixed unit of Blériot XI and Henri Farman) |
+| **Actual field (Aug 1914)** | **Maubeuge, France** (forward concentration hub; pre-war French military landing ground at Pont-Allant) | **Maubeuge, France** (shared BEF/RFC forward concentration area before the Great Retreat) |
+| **Configuration & crew** | Two-seat tractor biplane; **observer in front cockpit**, pilot in rear cockpit | Monoplane (XI single-seat / XI-2 tandem two-seat military tractor) |
+| **Reconnaissance role** | Standard tactical & strategic reconnaissance; stable observation platform | Early tactical scouting; mixed fleet supplemented by impressed civil aircraft |
+| **Lateral control** | **Wing warping** (pre-aileron; hinged ailerons arrived on late B.E.2b/B.E.2c) | **Wing warping** |
+| **Engine** | 1 × 70 hp Renault air-cooled V-8 | 1 × 50–70 hp Gnome 7-cylinder rotary (sub-variant dependent) |
+| **Approx. wingspan / length** | ~11.77 m (38 ft 7.5 in) / ~9.08 m (29 ft 6.5 in) | ~8.89–10.3 m (29 ft 2 in–33 ft 11 in) / ~7.62–8.5 m |
+| **Approx. max speed** | ~112 km/h (70 mph) at sea level | ~90–95 km/h (56–59 mph) |
+| **Approx. ceiling / endurance** | ~3,050 m (10,000 ft) / ~3 hours | Lower altitude & shorter endurance; sub-variant dependent |
+| **Armament (Aug 1914)** | **None fitted** (unarmed by design; observers occasionally carried personal firearms or light hand-dropped bombs) | **None fitted** (unarmed by design; personal firearms only if carried) |
+| **Plausible opposition** | Unarmed German **Etrich / Rumpler Taube** monoplanes (German *Feldflieger-Abteilungen* supporting 1st Army at Mons); German infantry rifle fire from the ground (e.g., 22 Aug 1914) | Same: unarmed German **Taube** reconnaissance monoplanes and ground infantry rifle fire |
+
+### Recommendation for owner review
+
+- **Recommend: Royal Aircraft Factory B.E.2a** (No. 2 Squadron, RFC) as the sole player aircraft for the Chapter 1 opening (*First Orders*).
+- **Why B.E.2a over Blériot XI:**
+  1. **Unit standardization & historical focus:** No. 2 Squadron was wholly equipped with the B.E.2a (rather than No. 3 Squadron's mixed Blériot/Farman fleet), matching the candidate already highlighted in [ROADMAP.md](ROADMAP.md#chapter-1--the-dawn-of-air-warfare).
+  2. **Clear visual contrast with the Camel:** A larger, slower (~70 mph), wing-warping, unarmed two-seat reconnaissance biplane makes the later progression to armed fighters and the Sopwith Camel feel dramatic.
+  3. **Gameplay fit:** The slightly higher speed (~31 m/s vs ~25–26 m/s) and stable two-seat layout support a crisp 3–4 minute out-and-back reconnaissance loop with automatic observer confirmation and no camera minigame.
+  4. **Historical encounter path:** No. 2 Squadron's B.E.2a crews actually participated in the 25 August 1914 forced landing of a German *Taube* (Lts. Harvey-Kelly and Mansfield), which neatly grounds the later *First Contact* scenario without inventing early dogfights.
+- **Opposition rule:** Keep German aircraft (starting with an AI-only *Taube* for *First Contact*) strictly non-playable per [Decision 07](DECISIONS.md#revisions).
+
+### Cited sources
+
+1. Royal Air Force Museum, [*A Few of the First: The RFC, August 1914*](https://www.rafmuseum.org.uk/blog/a-few-of-the-first-the-rfc-august-1914/) — No. 2 Squadron B.E.2a deployment (13 Aug 1914), 19 Aug 1914 opening reconnaissance alongside a Blériot XI, and the Retreat to the Marne.
+2. Royal Air Force Museum, Renault 70 hp / B.E.2 series archival replica references ([rafmuseum.org.uk](https://www.rafmuseum.org.uk/)).
+3. *Anciens Aérodromes*, Maubeuge — Pont-Allant (1914 French military landing ground) vs. interwar Maubeuge-Élesmes / La Salmagne ([anciens-aerodromes.com](https://www.anciens-aerodromes.com/)).
+4. Secondary specification cross-checks (for provisional dimensions/performance prior to modeling): B.E.2a wing warping, tandem crew layout, and 70 hp Renault V-8; Blériot XI / XI-2 military rotary dimensions; Etrich/Rumpler Taube role in German *Feldflieger-Abteilungen* supporting 1st Army near Mons. **Re-verify exact airframe serials and manufacturing sub-variant drawings before building the 3D model in AG25.**
+

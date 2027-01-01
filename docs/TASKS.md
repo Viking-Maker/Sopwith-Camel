@@ -1,5 +1,9 @@
 # Work queue
 
+## AG21 - Verify the August 1914 opening - In review
+
+Docs-only research on `antigravity/ag21-opening-research` (PR #120). Compares the **Royal Aircraft Factory B.E.2a** (No. 2 Squadron, RFC) against the **Blériot XI / XI-2** (No. 3 Squadron, RFC) with cited museum/archival sources, maps a compressed 3–4 min *First Orders* out-and-back route (**Maubeuge / Pont-Allant → Quévy → Maubeuge**), separates documented geography/equipment from compression, fiction and unresolved claims, and recommends **19 August 1914 · No. 2 Squadron · Maubeuge (Pont-Allant) · B.E.2a** for owner review in [AIRCRAFT.md](AIRCRAFT.md#ag21--august-1914-opening-candidate-owner-review) and [CAMPAIGN.md](CAMPAIGN.md#ag21--proposed-august-1914-opening-owner-review). No fleet or art commissioned yet.
+
 ## AG20 - Realistic impact sounds and audio refinement - In review
 
 Implemented on `antigravity/ag20-impact-audio` (PR #101) synced with `develop` `0c5bbb1`. Material-specific procedural Web Audio impacts (`canvas`, `wood`, `metal`, `neutral` fallback) replace the sine-wave confirmation tick, with distance attenuation, stereo panning, cockpit/chase balance, deterministic variation, deduplicated playback, a limiter and a 16-voice distant ceiling protecting player guns and impacts. See [Impact Audio](IMPACT_AUDIO.md), `docs/tasks/AG20.md` and `src/audio/gun-sfx.test.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
