@@ -1,5 +1,9 @@
 # Work queue
 
+## DS29 - Fly the wingman orders through a full turnaround - In review
+
+Test-and-evidence pass on `t3/complete-ds29` (synced with `origin/develop` `650d708`, including DS28 #111). Extends `e2e/campaign-service.spec.ts` and `e2e/campaign-wingman.spec.ts` to exercise the full signals-menu turnaround through Return to Base, focus recovery (`Escape`), disabled `Take off and rejoin` during service, occupied-apron waiting/retry, `Cancel service` with zero partial delta, wingman loss interrupting service and hiding `#orders`, early filing during pending treatment with no partial credit, and requested relaunch through `Take off and rejoin`. No DS27 physics or runtime code changed. See `docs/tasks/DS29.md` and `docs/screenshots/ds29/`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
+
 ## DS28 · Context-sensitive wingman orders · PR #111
 
 DeepSeek track follow-up to DS26 and merged DS27. The signals menu now filters by No. 2's live phase and offers Hold position (ground braking or safe orbit), Circle airfield, Break off attack (reusing `disengage`), Defend airfield, plain Return to Base separately, Return, service and rejoin, and eligibility-gated Take off and rejoin while keeping the airborne menu short and the existing controller bindings. Touch/keyboard/Xbox D-pad/confirm/back work in the menu; HUD and tactical map share concise acknowledgements and consistent No. 2 status; controller locking covers takeoff, touchdown, taxi and service. Added pure menu/simulation/campaign regression tests and Chromium evidence in [Wingman Orders](WINGMAN_ORDERS.md), `docs/screenshots/ds28/` and `e2e/campaign-orders.spec.ts`. Physical Xbox Series X, Android phone and iPad mini 4 checks remain pending.
