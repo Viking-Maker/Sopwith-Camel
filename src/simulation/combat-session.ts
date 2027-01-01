@@ -288,6 +288,7 @@ export class CombatSession {
       targetId: role === 'player' ? this.selected : a.targetId,
       order: role === 'player' ? null : { ...a.order }, status: role === 'player' ? null : a.status,
       leaderId: a.leaderId, slot: a.slot, stationError: a.stationError,
+      grounded: a.state.position.y - this.terrain(a.state.position.x, a.state.position.z) <= 2,
       avoiding: role !== 'player' && a.avoiding, behavior: role === 'player' ? null : a.pilot.behavior,
       returningToBase: role === 'wingman' ? this.returnSystem?.snapshot() ?? null : null,
       departure: role === 'wingman' ? this.departureSystem?.snapshot() ?? null : null,
@@ -431,13 +432,58 @@ export class CombatSession {
 
   formation(layout: Layout) {
     if (this.solo || !this.canDirect || this.wingmanLanded || this.member('wingman').damage.isDestroyed) return false
+    if (this.returnPhaseLocked()) return false
     this.sim.formation(PLAYER_TEAM, layout)
     return true
+  }
+
+  private returnPhaseLocked() {
+    const snap = this.returnSystem?.snapshot()
+    if (!snap) return false
+    return !!snap.touchdown || snap.status === 'taxiing' || snap.status === 'waiting' ||
+      snap.status === 'parked' || snap.controllerPhase === 'final' ||
+      snap.controllerPhase === 'flare' || snap.controllerPhase === 'rollout' ||
+      snap.controllerPhase === 'parked'
   }
 
   command(kind: WingmanCommand) {
     if (!this.canDirect || this.wingmanLanded) return false
     const wing = aircraftIds.wingman
+    const target = this.sim.aircraft.get(wing)
+    if (!target || target.damage.isDestroyed) return false
+    if (this.returnPhaseLocked()) return kind === 'return-to-base' && target.order.kind === kind
+    if (kind === 'hold-position') {
+      // Repeated command is idempotent and never resets an existing hold or orbit.
+      if (target.order.kind === kind) return true
+      if (this.departureSystem?.active) {
+        if (this.departureSystem.grounded) {
+          if (!this.sim.command(wing, { kind })) return false
+          this.departureSystem.holdForReturn()
+          return true
+        }
+        this.departureSystem.stop()
+        this.returnSystem?.cancel()
+        return this.sim.command(wing, { kind })
+      }
+      if (this.returnSystem?.active) {
+        this.returnSystem.cancel()
+      } else if (target.state.position.y - this.terrain(target.state.position.x, target.state.position.z) <= 2) {
+        return false
+      }
+      return this.sim.command(wing, { kind })
+    }
+    if (kind === 'circle-airfield' || kind === 'defend-airfield') {
+      if (target.order.kind === kind) return true
+      if (target.state.position.y - this.terrain(target.state.position.x, target.state.position.z) <= 2) {
+        return false
+      }
+      if (this.departureSystem?.active) {
+        if (this.departureSystem.grounded) return false
+        this.departureSystem.stop()
+      }
+      this.returnSystem?.cancel()
+      return this.sim.command(wing, { kind })
+    }
     let accepted: boolean
     switch (kind) {
       case 'attack-my-target':
@@ -453,17 +499,16 @@ export class CombatSession {
     }
     if (!accepted) return false
     if (kind === 'return-to-base') {
-      const aircraft = this.sim.aircraft.get(wing)
       if (this.departureSystem?.active) {
         if (this.departureSystem.grounded) {
           // A grounded wingman brakes and waits in place; no landing controller starts from the ground.
           this.departureSystem.holdForReturn()
         } else {
           this.departureSystem.stop()
-          if (this.returnSystem && aircraft && !aircraft.damage.isDestroyed) this.beginReturn(aircraft)
+          if (this.returnSystem && !target.damage.isDestroyed) this.beginReturn(target)
         }
-      } else if (this.returnSystem && aircraft && !aircraft.damage.isDestroyed) {
-        this.beginReturn(aircraft)
+      } else if (this.returnSystem && !target.damage.isDestroyed) {
+        this.beginReturn(target)
       }
     } else {
       this.returnSystem?.cancel()
@@ -500,7 +545,8 @@ export class CombatSession {
 
   private emergencyInput(wing: Aircraft, player: Aircraft): WingmanDepartureEmergencyInput {
     const order = wing.order.kind
-    const threatResponseAllowed = order !== 'form-up' && order !== 'disengage' && order !== 'return-to-base'
+    const threatResponseAllowed = order !== 'form-up' && order !== 'disengage' &&
+      order !== 'return-to-base' && order !== 'hold-position' && order !== 'circle-airfield'
     const attackMemoryTicks = Math.round(WINGMAN_EMERGENCY_CRITERIA.attackMemorySeconds / STEP_SECONDS)
     const leadAttacked = !player.damage.isDestroyed &&
       this.sim.tick - this.playerAttackTick <= attackMemoryTicks

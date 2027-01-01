@@ -7,6 +7,7 @@ import { CombatSession, aircraftIds, roles, type CombatTick } from '../simulatio
 import type { WingmanServiceJob } from '../simulation/wingman-service'
 import { TeamFlight } from './team-flight'
 import { signalMenu, teamReport } from './signals'
+import { wingmanHudLabel } from './wingman-orders'
 import {
   createFreeFlightSnapshot,
   createSnapshotFromMission,
@@ -835,7 +836,7 @@ async function start() {
     if (team) team.session.paused = paused || inReport || !signals.hidden
     document.body.classList.toggle('patrol', !!team && !team.spectating)
     element('cycle').hidden = !team || team.spectating
-    element('orders').hidden = !team || team.session.solo || team.spectating || team.session.wingmanLanded || team.planes.wingman.damage.destroyed
+    element('orders').hidden = !team || team.session.solo || team.spectating || team.planes.wingman.damage.destroyed
     element('focusBtn').hidden = !encounter.active || game.grounded || !!team?.spectating
     element('brakeBtn').hidden = !!team?.spectating || (!game.grounded && game.clearance > 45)
     armed = false
@@ -1032,18 +1033,19 @@ async function start() {
 
   function openSignals(loss = false) {
     if (!team || team.session.solo || game.mode !== 'flying' || team.session.phase !== 'active' ||
-      team.spectating || team.session.wingmanLanded || team.planes.wingman.damage.destroyed) return
+      team.spectating || team.planes.wingman.damage.destroyed) return
     game.mode = 'ready'
     signalMenu(team, () => {
       signals.hidden = true
       if (loss) view.snapCamera()
       fly()
-    }, () => fly(true))
+    }, () => fly(true), mission)
     sync()
   }
 
   function sampleX(held: boolean, now: number) {
     if (!team || team.spectating || game.mode !== 'flying') return
+    const ready = !!ground?.ready
     if (held && xSince === undefined) xSince = now
     if (xSince === undefined) return
     if (held && now - xSince >= 380 && !team.session.solo && !team.planes.wingman.damage.destroyed) {
@@ -1051,7 +1053,8 @@ async function start() {
       openSignals()
     } else if (!held) {
       xSince = undefined
-      team.session.cycleTarget(1)
+      if (ready && workshop) workshop.input('confirm')
+      else team.session.cycleTarget(1)
     }
   }
 
@@ -1218,8 +1221,11 @@ async function start() {
       if (event.code === 'Escape' && !team?.planes.player.damage.destroyed) element('closeSignals').click()
       return
     }
-    if (team && !ground?.ready && game.mode === 'flying' && event.code === 'KeyX' && !event.repeat) {
+    if (team && game.mode === 'flying' && event.code === 'KeyX' && !event.repeat) {
+      event.preventDefault()
       sampleX(true, performance.now())
+      keys.add('KeyX')
+      return
     }
     if (event.repeat && (event.code === 'Enter' || event.code === 'Space')) {
       event.preventDefault()
@@ -1571,14 +1577,21 @@ async function start() {
       const wing = team.planes.wingman
       const signal = team.signalUntil > team.session.tick
       const wingmanService = mission?.wingmanService
-      const servicing = wingmanService?.job ? wingmanService.label : null
       const status = element('wingStatus')
       status.hidden = !display.flightInstruments && !signal && !team.spectating
-      status.textContent = !wing.present ? 'Solo flight' : team.spectating ? 'Spectating · No. 2' : wing.damage.destroyed ? 'No. 2 down'
-        : signal ? (mission ? 'No. 2 · ' : 'No. 2 rocks wings · ') + team.signal
-          : servicing ? 'No. 2 · ' + servicing
-            : wing.departure ? 'No. 2 · ' + wing.departure.label : wing.returningToBase ? 'No. 2 · ' + wing.returningToBase.label : 'No. 2 · ' + wing.status
-      element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating || team.session.wingmanLanded
+      status.textContent = wingmanHudLabel({
+        present: wing.present,
+        destroyed: wing.damage.destroyed,
+        spectating: team.spectating,
+        signal: signal ? team.signal : null,
+        mission: !!mission,
+        serviceLabel: wingmanService?.job ? wingmanService.label : null,
+        departureLabel: wing.departure?.label ?? null,
+        returningLabel: wing.returningToBase?.label ?? null,
+        order: wing.order,
+        status: wing.status,
+      })
+      element('orders').hidden = !wing.present || wing.damage.destroyed || team.spectating
       element('enemyRange').textContent = team.target
         ? 'Dr.I ' + team.target.id.slice(-1) + ' · ' + Math.round(team.hud.distanceMeters) + ' m' : '—'
       element('combatHits').textContent = String(team.observer.stats.hits)
@@ -1902,7 +1915,7 @@ async function start() {
     } else {
       if (ground?.ready && workshop) {
         if (action === 'left' || action === 'right') workshop.input(action)
-        if (practiceRestartPad && !previousPracticeRestart) workshop.input('confirm')
+        if (!team && practiceRestartPad && !previousPracticeRestart) workshop.input('confirm')
       }
       if (gunnery.practiceComplete && practiceRestartPad && !previousPracticeRestart) {
         fly(true)
@@ -1916,7 +1929,7 @@ async function start() {
           preferences.update({ chaseDistance: (view.chase.distance + 1) % 3 })
         }
         if (team) {
-          if (!ground?.ready) sampleX(practiceRestartPad || keys.has('KeyX'), now)
+          sampleX(practiceRestartPad || keys.has('KeyX'), now)
           advanceTeam(dt, { ...controls, boost: armed && controls.boost })
         } else {
           game.advance(dt, { ...controls, boost: armed && controls.boost }, (flight, tickControls) => {
@@ -1981,11 +1994,11 @@ async function start() {
       planes: Object.fromEntries(roles.map(role => {
         const {
           id, state, stats, status, order, damage, returningToBase, departure,
-          departureHandoff, targetId, throttle, stationError,
+          departureHandoff, targetId, throttle, stationError, grounded,
         } = current.planes[role]
         return [role, {
           id, position: state.position.toArray(), stats, status, order, damage, returningToBase, departure,
-          departureHandoff, targetId, throttle, stationError,
+          departureHandoff, targetId, throttle, stationError, grounded,
         }]
       })),
     }
@@ -2000,6 +2013,7 @@ async function start() {
       return {
         airfield: ground?.snapshot,
         wingmanService: mission?.wingmanService ?? null,
+        wingmanAuto: mission?.wingmanAutoOrder ?? null,
         objective: mission?.objective,
         practiceRangeVisible: view.practiceRangeVisible,
         team: team && structuredTeamState(team),
